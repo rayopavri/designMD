@@ -220,6 +220,9 @@ export interface ExtractedColor {
   hex: string;
   /** Where this color is used and why. Becomes prose bullet in Colors section. */
   rationale: string;
+  /** Where this color must NOT be used, grounded in what the page shows
+   *  (e.g. "Never a large background; only on CTAs"). Optional. */
+  boundary?: string;
   confidence?: ExtractionConfidence;
 }
 
@@ -235,6 +238,8 @@ export interface ExtractedTypography {
   letterSpacing?: string;
   /** Plain-language role for this level. */
   rationale: string;
+  /** Where this level must NOT be used (e.g. "Never inside cards or tables"). Optional. */
+  boundary?: string;
   confidence?: ExtractionConfidence;
 }
 
@@ -251,6 +256,9 @@ export interface ExtractedComponent {
   width?: string;
   borderColor?: string; // focus rings, hover/active borders, card borders
   outlineOffset?: string; // focus outline offset ("2px", "4px")
+  /** When to use this component, and when to reach for something else instead.
+   *  Prose only — never written to the YAML (unknown component properties warn). */
+  usage?: string;
   confidence?: ExtractionConfidence;
 }
 
@@ -323,6 +331,11 @@ export interface ExtractedBrand {
   shortDescription: string;
   /** Two-or-three-sentence brand & style overview. Becomes the ## Overview section. */
   overview: string;
+  /** Who uses the product and in what context, as stated or implied by the page copy.
+   *  Opens the ## Overview section (the spec says Overview covers target audience). */
+  audience?: string;
+  /** The single most important job the UI does for that audience. */
+  primaryJob?: string;
   /** Two or three adjectives describing the brand voice. */
   brandTone: string;
   /** Colors as an ordered list of role-bound tokens. */
@@ -372,6 +385,7 @@ const colorItemSchema: Schema = {
     name: { type: Type.STRING },
     hex: { type: Type.STRING },
     rationale: { type: Type.STRING },
+    boundary: { type: Type.STRING, nullable: true },
     confidence: confidenceFieldSchema,
   },
   required: ['name', 'hex', 'rationale'],
@@ -387,6 +401,7 @@ const typographyItemSchema: Schema = {
     lineHeight: { type: Type.STRING, nullable: true },
     letterSpacing: { type: Type.STRING, nullable: true },
     rationale: { type: Type.STRING },
+    boundary: { type: Type.STRING, nullable: true },
     confidence: confidenceFieldSchema,
   },
   required: ['name', 'fontFamily', 'fontSize', 'rationale'],
@@ -416,6 +431,7 @@ const componentItemSchema: Schema = {
     width: { type: Type.STRING, nullable: true },
     borderColor: { type: Type.STRING, nullable: true },
     outlineOffset: { type: Type.STRING, nullable: true },
+    usage: { type: Type.STRING, nullable: true },
     confidence: confidenceFieldSchema,
   },
   required: ['name'],
@@ -486,6 +502,8 @@ const EXTRACTION_SCHEMA: Schema = {
     tagline: { type: Type.STRING, nullable: true },
     shortDescription: { type: Type.STRING },
     overview: { type: Type.STRING },
+    audience: { type: Type.STRING, nullable: true },
+    primaryJob: { type: Type.STRING, nullable: true },
     brandTone: { type: Type.STRING },
     colors: { type: Type.ARRAY, items: colorItemSchema },
     typography: { type: Type.ARRAY, items: typographyItemSchema },
@@ -609,6 +627,11 @@ Elevation (REQUIRED — always provide at least sm, md, lg):
 
 Prose sections — be terse, factual, designer-focused. No marketing copy.
 - overview: 2-3 sentences on visual vibe, brand tone, emotional response.
+- audience: one sentence on who uses the product and in what context, taken from the page
+  copy (who it addresses, pricing tiers, use cases). Example: "Finance teams at mid-size
+  companies reconciling spend, mostly on desktop." Null if the page gives no signal.
+- primaryJob: one sentence on the single most important thing the UI must do for that
+  audience. Example: "Make spend status legible at a glance." Null if unclear.
 - layoutNotes: 1-2 short paragraphs OR bullets on grid + spacing strategy.
 - elevationNotes: 1-2 paragraphs on how depth is conveyed.
 - shapesNotes: 1-2 paragraphs on radius philosophy and component shape.
@@ -706,6 +729,17 @@ Elevation — MINIMUM 3 entries (sm, md, lg). This section is REQUIRED — never
 
 Motion — optional. If CSS transitions are observable, include 3+
   entries: duration-short, duration-medium, easing-standard.
+
+USAGE BOUNDARIES — the most valuable guidance for a coding agent is where a token must NOT
+go. Fill these ONLY from what the page actually shows; leave them null rather than invent:
+- colors[].boundary: where this color is never used. Example for a primary seen only on
+  buttons: "Only on CTAs and active states; never a section background or body text."
+  Status colors (error/success/warning/info): "Status only; never decorative or for emphasis."
+- typography[].boundary: where this level is never used. Example for display-lg seen only in
+  the hero: "Hero and page titles only; never inside cards, tables, or components."
+- components[].usage: one or two sentences on when to use this component and when to use a
+  different one instead. Example for card: "For browsable items the user picks between;
+  use list rows for sequential content read top to bottom." Ground it in how the page uses it.
 
 TOKEN CONFIDENCE — mark each color, typography level, scale entry, component, and motion
 token with a "confidence" field:
@@ -1004,6 +1038,12 @@ TOKEN CONFIDENCE — mark each color, typography, scale, component, and motion t
 "inferred" — that's expected and honest. Use "observed" sparingly, only when the screenshot
 contains a literal color swatch chip, a visible CSS class label, or other unambiguous
 evidence. Omit confidence entirely only when you genuinely cannot judge.
+
+AUDIENCE & BOUNDARIES — fill audience (who the product is for) and primaryJob (the main
+thing the UI must do) only when the screenshot's text makes them clear; otherwise null.
+Fill colors[].boundary, typography[].boundary and components[].usage only from what the
+screenshot shows (e.g. the accent appears only on buttons); leave them null rather than
+invent. Status colors (error/success/warning/info) are always "status only; never decorative".
 
 VOICE & CONTENT (voiceAndContent) — fill from observable text in the screenshot when
 present: ctaStyle (button label conventions), headingTone (headline phrasing), copyDensity
@@ -1425,6 +1465,20 @@ function normaliseConfidence<T extends { confidence?: ExtractionConfidence }>(it
   return item;
 }
 
+/**
+ * Trims an optional free-text field in place, caps its length, and deletes it
+ * when the model returned null, a non-string, or only whitespace — so prompts
+ * downstream never see "null" or empty guidance.
+ */
+function withOptionalText<T extends object>(item: T, key: keyof T & string, max: number): T {
+  const record = item as Record<string, unknown>;
+  const value = record[key];
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (text) record[key] = text.slice(0, max);
+  else delete record[key];
+  return item;
+}
+
 function sanitize(parsed: ExtractedBrand): ExtractedBrand {
   // Colors: normalize hex (accept #RGB, #RRGGBB, #RRGGBBAA), uppercase,
   // dedupe by name. Previously a strict /^#[0-9a-fA-F]{6}$/ regex silently
@@ -1438,13 +1492,13 @@ function sanitize(parsed: ExtractedBrand): ExtractedBrand {
     )
     .map((c) => {
       seen.add(c.name);
-      return normaliseConfidence({ ...c, name: kebab(c.name) });
+      return withOptionalText(normaliseConfidence({ ...c, name: kebab(c.name) }), 'boundary', 240);
     })
     .slice(0, 32);
   // Typography names kebab.
   parsed.typography = (parsed.typography ?? [])
     .filter((t) => t && t.name && t.fontFamily && t.fontSize)
-    .map((t) => normaliseConfidence({ ...t, name: kebab(t.name) }))
+    .map((t) => withOptionalText(normaliseConfidence({ ...t, name: kebab(t.name) }), 'boundary', 240))
     .slice(0, 16);
   // Scales. Kebab the names so component refs (which we also kebab when
   // comparing in pruneInvalidComponentRefs) line up regardless of whether
@@ -1461,8 +1515,11 @@ function sanitize(parsed: ExtractedBrand): ExtractedBrand {
   // here — the pruner normalises ref names on its own when comparing.
   parsed.components = (parsed.components ?? [])
     .filter((c) => c.name)
-    .map((c) => normaliseConfidence({ ...c, name: kebab(c.name) }))
+    .map((c) => withOptionalText(normaliseConfidence({ ...c, name: kebab(c.name) }), 'usage', 360))
     .slice(0, 24);
+  // Audience / primary job: optional one-liners that open ## Overview.
+  withOptionalText(parsed, 'audience', 300);
+  withOptionalText(parsed, 'primaryJob', 240);
   // Motion.
   if (parsed.motion) {
     parsed.motion = parsed.motion
@@ -1659,3 +1716,6 @@ function kebab(s: string): string {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 }
+
+/** Exposed for tests: the post-parse normaliser applied to every extraction. */
+export const sanitizeExtractedBrand = sanitize;

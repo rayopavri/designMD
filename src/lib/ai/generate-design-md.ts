@@ -42,7 +42,10 @@ gives the tokens human-readable rationale and context.
 
 You will be given:
 - The structured tokens (already in YAML), so you can reference token names accurately.
-- The brand's extracted overview, layout notes, elevation notes, shapes notes, dos/donts.
+- The brand's extracted overview, audience, primaryJob, layout notes, elevation notes,
+  shapes notes, dos/donts.
+- Per-token usage boundaries (colors[].boundary, typography[].boundary) and per-component
+  usage guidance (components[].usage), when the extractor observed them.
 - Optional: voiceAndContent (CTA + heading + copy style), imageryStyle (treatment + notes),
   pagePatterns (section order, hero pattern, responsive behaviour).
 - Per-token confidence flags (observed vs inferred) on colors / typography / components.
@@ -53,8 +56,11 @@ and headings:
 
 ## Overview
 
-<2-3 sentences describing visual vibe, brand tone, emotional response. Plain English,
-designer voice. No tokens here.>
+<Open with a product brief: one sentence on what the product is and who uses it (from
+audience), and what the UI must do for them (from primaryJob). Then 2 sentences on visual
+vibe, brand tone, emotional response. Plain English, designer voice. No tokens here. If
+audience and primaryJob are both null, describe only what the page shows — do not invent
+an audience.>
 
 ## Colors
 
@@ -62,6 +68,10 @@ designer voice. No tokens here.>
 
 <Bulleted list of the most important colors with their hex and role. Reference the YAML
 token name in the prose, e.g. "Primary (#1A1C1E): Deep ink for headlines.">
+
+<When a color has a boundary, end its bullet with that boundary as a short "never" clause:
+"Primary (#1B4DFF): CTAs and active states. Never a section background or body text."
+Only state boundaries that are given — do not invent one for colors without it.>
 
 <For any color whose source token has confidence: "inferred", append "(inferred)" to the
 bullet's role label, e.g. "Primary (inferred) (#1A1C1E): Deep ink for headlines." Skip the
@@ -72,7 +82,9 @@ annotation when confidence is "observed" or missing — only mark the ones that 
 <1-2 sentence intro on font choices and rationale.>
 
 <Bulleted list of key typography levels. Reference families and roles, NOT exhaustive
-sizes — the tokens have those. Apply the same "(inferred)" rule as Colors.>
+sizes — the tokens have those. Apply the same "(inferred)" rule as Colors. When a level has
+a boundary, add it as a "never" clause, e.g. "display-lg: hero and page titles only. Never
+inside cards or tables.">
 
 ## Layout
 
@@ -102,7 +114,8 @@ elevationNotes states the values were inferred, note that briefly.>
 > \`→ Deep reference: src/components/Button/metadata.ts\`
 
 <For each major component listed in the YAML, 2-3 sentences on its anatomy, states, and
-"use when" rule. Use ### subheadings for each component.>
+"use when" rule. Use ### subheadings for each component. When the component has a usage
+field, base its "use when / use something else when" rule on it rather than inventing one.>
 
 ## Do's and Don'ts
 
@@ -187,7 +200,7 @@ export interface GeneratedDesignMd {
 
 export async function generateDesignMd(input: Input): Promise<GeneratedDesignMd> {
   const yaml = buildYamlFrontMatter(input.brand);
-  const body = await generateMarkdownBody(input, yaml);
+  const body = appendReservedStatusRows(await generateMarkdownBody(input, yaml), input.brand.colors);
 
   const content = `---\n${yaml}---\n\n${body.trim()}\n`;
   return { content, yamlFrontMatter: yaml };
@@ -195,7 +208,7 @@ export async function generateDesignMd(input: Input): Promise<GeneratedDesignMd>
 
 // ─── YAML construction (deterministic, no AI) ───────────────
 
-function buildYamlFrontMatter(brand: ExtractedBrand): string {
+export function buildYamlFrontMatter(brand: ExtractedBrand): string {
   const obj: Record<string, unknown> = {
     version: 'alpha',
     name: brand.name,
@@ -303,6 +316,8 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
       name: brand.name,
       tagline: brand.tagline,
       overview: brand.overview,
+      audience: brand.audience ?? null,
+      primaryJob: brand.primaryJob ?? null,
       brandTone: brand.brandTone,
       designStyles: brand.designStyles,
       layoutNotes: brand.layoutNotes,
@@ -314,15 +329,17 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
         name: c.name,
         hex: c.hex,
         rationale: c.rationale,
+        boundary: c.boundary ?? null,
         confidence: c.confidence,
       })),
       typographyByName: brand.typography.map((t) => ({
         name: t.name,
         fontFamily: t.fontFamily,
         rationale: t.rationale,
+        boundary: t.boundary ?? null,
         confidence: t.confidence,
       })),
-      componentNames: brand.components.map((c) => c.name),
+      components: brand.components.map((c) => ({ name: c.name, usage: c.usage ?? null })),
       elevation: brand.elevation ?? null,
       voiceAndContent: brand.voiceAndContent ?? null,
       imageryStyle: brand.imageryStyle ?? null,
@@ -379,6 +396,27 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
 }
 
 /**
+ * Locates the Do's and Don'ts section and the end of its last table row.
+ *
+ * The section runs from its heading to the next "## " heading or end of file.
+ * (An earlier pattern used a multiline `$` as the end anchor, which matched
+ * the end of the heading line itself — so no table row was ever found and
+ * WCAG rows were silently never appended.)
+ */
+function findDosAndDontsTable(markdown: string): { section: string; insertOffset: number } | null {
+  const heading = /^##\s+Do['’]s and Don['’]ts[^\n]*$/im.exec(markdown);
+  if (!heading) return null;
+  const start = heading.index;
+  const next = markdown.slice(start + heading[0].length).search(/\n##\s+/);
+  const end = next === -1 ? markdown.length : start + heading[0].length + next;
+  const section = markdown.slice(start, end);
+  const rows = [...section.matchAll(/^\|[^\n]+\|[ \t]*$/gm)];
+  if (rows.length === 0) return null;
+  const last = rows[rows.length - 1];
+  return { section, insertOffset: start + last.index! + last[0].length };
+}
+
+/**
  * Append WCAG-derived "don't" rows to the Do's and Don'ts table.
  *
  * These are produced by the @google/design.md linter AFTER the markdown body
@@ -395,21 +433,9 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
 export function appendWcagRows(markdown: string, derivedDonts: string[]): string {
   if (derivedDonts.length === 0) return markdown;
 
-  // Find the Do's and Don'ts section and locate the last table row in it.
-  // The section ends at the next ## heading or end-of-string.
-  const sectionRe = /(^##\s+Do[''’]s and Don[''’]ts[^\n]*\n[\s\S]*?)(?=\n##\s+|$)/mi;
-  const match = markdown.match(sectionRe);
-  if (!match || match.index === undefined) return markdown;
-
-  const sectionStart = match.index;
-  const section = match[1];
-
-  // Find the index of the last `| … |` row within the section.
-  const tableRows = [...section.matchAll(/^\|[^\n]+\|\s*$/gm)];
-  if (tableRows.length === 0) return markdown;
-
-  const lastRow = tableRows[tableRows.length - 1];
-  const insertOffset = sectionStart + lastRow.index! + lastRow[0].length;
+  const table = findDosAndDontsTable(markdown);
+  if (!table) return markdown;
+  const { insertOffset } = table;
 
   const newRows = derivedDonts
     .map((dont) => {
@@ -418,6 +444,53 @@ export function appendWcagRows(markdown: string, derivedDonts: string[]): string
     })
     .join('');
 
+  return markdown.slice(0, insertOffset) + newRows + markdown.slice(insertOffset);
+}
+
+// Status color token names whose meaning is a signal. Using them decoratively
+// trains users to ignore them, so every DESIGN.md that defines one states the
+// reservation explicitly — deterministically, not left to the author model.
+const STATUS_COLOR_PATTERN = /^(error|danger|success|warning|caution|info)$/;
+const STATUS_MEANING: Record<string, string> = {
+  error: 'errors and failed states',
+  danger: 'errors and destructive states',
+  success: 'success and completed states',
+  warning: 'warnings and at-risk states',
+  caution: 'warnings and at-risk states',
+  info: 'neutral system information',
+};
+
+/**
+ * Appends a "reserved for status" row to the Do's and Don'ts table for each
+ * base status color (error, success, warning, info, …) defined in the YAML,
+ * unless the table already reserves that token. No-op when the section or its
+ * table is missing.
+ */
+export function appendReservedStatusRows(
+  markdown: string,
+  colors: ReadonlyArray<Pick<ExtractedColor, 'name'>>,
+): string {
+  const statusNames = colors.map((c) => c.name).filter((name) => STATUS_COLOR_PATTERN.test(name));
+  if (statusNames.length === 0) return markdown;
+
+  const table = findDosAndDontsTable(markdown);
+  if (!table) return markdown;
+  const { section, insertOffset } = table;
+
+  // Already reserved if any single line names the token AND says reserve/only.
+  const lines = section.split('\n');
+  const missing = statusNames.filter((name) => {
+    const token = new RegExp(`colors\\.${name}\\b`, 'i');
+    return !lines.some((line) => token.test(line) && /\b(reserv\w*|only)\b/i.test(line));
+  });
+  if (missing.length === 0) return markdown;
+
+  const newRows = missing
+    .map(
+      (name) =>
+        `\n| Reserve \`{colors.${name}}\` for ${STATUS_MEANING[name]} only | Don't use \`{colors.${name}}\` for branding, decoration, or emphasis — it stops reading as a signal |`,
+    )
+    .join('');
   return markdown.slice(0, insertOffset) + newRows + markdown.slice(insertOffset);
 }
 

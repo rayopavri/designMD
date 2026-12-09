@@ -1,0 +1,127 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { appendReservedStatusRows, appendWcagRows, buildYamlFrontMatter } from './generate-design-md';
+import { sanitizeExtractedBrand, type ExtractedBrand } from './gemini';
+
+const BODY = [
+  '## Components',
+  '',
+  'Buttons and cards.',
+  '',
+  "## Do's and Don'ts",
+  '',
+  "| Do | Don't |",
+  '| --- | --- |',
+  '| Use `{colors.primary}` for CTAs | Use it for body text |',
+  '',
+  '## Content Style',
+  '',
+  'Short labels.',
+  '',
+].join('\n');
+
+function dosSection(markdown: string): string {
+  return markdown.slice(markdown.indexOf("## Do's"), markdown.indexOf('## Content Style'));
+}
+
+function brand(overrides: Partial<ExtractedBrand> = {}): ExtractedBrand {
+  return {
+    name: 'Acme',
+    tagline: null,
+    shortDescription: 'Acme makes things.',
+    overview: 'Calm and precise.',
+    brandTone: 'calm, precise',
+    colors: [{ name: 'primary', hex: '#1B4DFF', rationale: 'CTAs' }],
+    typography: [],
+    rounded: [],
+    spacing: [],
+    components: [],
+    elevation: [{ name: 'sm', value: '0 1px 2px rgba(0,0,0,0.1)' }],
+    layoutNotes: '',
+    elevationNotes: 'Subtle.',
+    shapesNotes: '',
+    dos: [],
+    donts: [],
+    designStyles: [],
+    category: null,
+    ...overrides,
+  };
+}
+
+describe('appendWcagRows', () => {
+  it('adds rows inside the table, before the next section', () => {
+    const out = appendWcagRows(BODY, ['white on #FFFF00 fails WCAG AA']);
+    const section = dosSection(out);
+    assert.match(section, /\| ⚠️ WCAG: white on #FFFF00 fails WCAG AA \|/);
+    assert.ok(out.indexOf('⚠️ WCAG') < out.indexOf('## Content Style'));
+  });
+
+  it('works when the table is the last thing in the file', () => {
+    const md = "## Do's and Don'ts\n\n| Do | Don't |\n| --- | --- |\n| a | b |\n";
+    assert.match(appendWcagRows(md, ['x fails']), /\| ⚠️ WCAG: x fails \|/);
+  });
+
+  it('leaves the file unchanged when there is no table', () => {
+    const md = "## Do's and Don'ts\n\nNo table here.\n";
+    assert.equal(appendWcagRows(md, ['x fails']), md);
+  });
+});
+
+describe('appendReservedStatusRows', () => {
+  const colors = [{ name: 'primary' }, { name: 'error' }, { name: 'success' }, { name: 'error-container' }];
+
+  it('reserves each base status color that the table does not already reserve', () => {
+    const section = dosSection(appendReservedStatusRows(BODY, colors));
+    assert.match(section, /Reserve `\{colors\.error\}` for errors and failed states only/);
+    assert.match(section, /Reserve `\{colors\.success\}` for success and completed states only/);
+    assert.doesNotMatch(section, /colors\.error-container/);
+    assert.doesNotMatch(section, /Reserve `\{colors\.primary\}`/);
+  });
+
+  it('does not duplicate a reservation the author already wrote', () => {
+    const md = BODY.replace(
+      '| Use `{colors.primary}` for CTAs | Use it for body text |',
+      '| Reserve `{colors.error}` for form errors | Use `{colors.error}` decoratively |',
+    );
+    const section = dosSection(appendReservedStatusRows(md, [{ name: 'error' }]));
+    assert.equal(section.match(/colors\.error/g)?.length, 2);
+  });
+
+  it('is a no-op without status colors', () => {
+    assert.equal(appendReservedStatusRows(BODY, [{ name: 'primary' }]), BODY);
+  });
+});
+
+describe('new extraction fields', () => {
+  it('keeps component usage out of the YAML front-matter', () => {
+    const yaml = buildYamlFrontMatter(
+      brand({
+        components: [
+          { name: 'card', backgroundColor: '{colors.primary}', usage: 'For browsable items.' },
+        ],
+      }),
+    );
+    assert.match(yaml, /card:/);
+    assert.doesNotMatch(yaml, /usage|browsable/);
+  });
+
+  it('trims boundaries, usage and audience, and drops empty or null ones', () => {
+    const cleaned = sanitizeExtractedBrand(
+      brand({
+        audience: '  Finance teams on desktop.  ',
+        primaryJob: '   ',
+        colors: [
+          { name: 'primary', hex: '#1b4dff', rationale: 'CTAs', boundary: '  Never a background. ' },
+          { name: 'surface', hex: '#FFFFFF', rationale: 'Page', boundary: null as unknown as string },
+        ],
+        components: [{ name: 'card', usage: '' }],
+      }),
+    );
+    assert.equal(cleaned.audience, 'Finance teams on desktop.');
+    assert.equal('primaryJob' in cleaned, false);
+    assert.equal(cleaned.colors[0].boundary, 'Never a background.');
+    assert.equal('boundary' in cleaned.colors[1], false);
+    assert.equal('usage' in cleaned.components[0], false);
+  });
+});
