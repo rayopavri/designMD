@@ -62,6 +62,13 @@ describe('appendWcagRows', () => {
     assert.match(appendWcagRows(md, ['x fails']), /\| ⚠️ WCAG: x fails \|/);
   });
 
+  it('accepts the "Dos and Donts" and "Do\'s & Don\'ts" heading spellings', () => {
+    for (const heading of ['## Dos and Donts', "## Do's & Don'ts"]) {
+      const md = `${heading}\n\n| Do | Don't |\n| --- | --- |\n| a | b |\n`;
+      assert.match(appendWcagRows(md, ['x fails']), /\| ⚠️ WCAG: x fails \|/);
+    }
+  });
+
   it('leaves the file unchanged when there is no table', () => {
     const md = "## Do's and Don'ts\n\nNo table here.\n";
     assert.equal(appendWcagRows(md, ['x fails']), md);
@@ -86,6 +93,19 @@ describe('appendReservedStatusRows', () => {
     );
     const section = dosSection(appendReservedStatusRows(md, [{ name: 'error' }]));
     assert.equal(section.match(/colors\.error/g)?.length, 2);
+  });
+
+  it('is not fooled by a reservation of a longer token like error-container', () => {
+    const md = BODY.replace(
+      '| Use `{colors.primary}` for CTAs | Use it for body text |',
+      '| Reserve `{colors.error-container}` for banners only | Use it for text |',
+    );
+    assert.match(dosSection(appendReservedStatusRows(md, [{ name: 'error' }])), /Reserve `\{colors\.error\}`/);
+  });
+
+  it('adds one row per token even when a color name repeats', () => {
+    const section = dosSection(appendReservedStatusRows(BODY, [{ name: 'error' }, { name: 'error' }]));
+    assert.equal(section.match(/Reserve `\{colors\.error\}`/g)?.length, 1);
   });
 
   it('is a no-op without status colors', () => {

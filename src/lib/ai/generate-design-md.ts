@@ -32,6 +32,7 @@ import {
   type ExtractedElevation,
 } from './gemini';
 import { safePerfDiagnosticValue } from '@/lib/security/diagnostics';
+import { findDosAndDontsSection } from './dos-and-donts';
 
 const SYSTEM_PROMPT = `You write the markdown body of canonical Google DESIGN.md files.
 
@@ -56,11 +57,11 @@ and headings:
 
 ## Overview
 
-<Open with a product brief: one sentence on what the product is and who uses it (from
-audience), and what the UI must do for them (from primaryJob). Then 2 sentences on visual
-vibe, brand tone, emotional response. Plain English, designer voice. No tokens here. If
-audience and primaryJob are both null, describe only what the page shows — do not invent
-an audience.>
+<If audience or primaryJob is given, open with a product brief: one sentence on who uses
+the product (from audience) and what the UI must do for them (from primaryJob), using only
+the fields that are given. If both are null, skip the brief — do not invent an audience.
+Then 2 sentences on visual vibe, brand tone, emotional response. Plain English, designer
+voice. No tokens here.>
 
 ## Colors
 
@@ -404,12 +405,9 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
  * WCAG rows were silently never appended.)
  */
 function findDosAndDontsTable(markdown: string): { section: string; insertOffset: number } | null {
-  const heading = /^##\s+Do['’]s and Don['’]ts[^\n]*$/im.exec(markdown);
-  if (!heading) return null;
-  const start = heading.index;
-  const next = markdown.slice(start + heading[0].length).search(/\n##\s+/);
-  const end = next === -1 ? markdown.length : start + heading[0].length + next;
-  const section = markdown.slice(start, end);
+  const found = findDosAndDontsSection(markdown);
+  if (!found) return null;
+  const { section, start } = found;
   const rows = [...section.matchAll(/^\|[^\n]+\|[ \t]*$/gm)];
   if (rows.length === 0) return null;
   const last = rows[rows.length - 1];
@@ -470,7 +468,7 @@ export function appendReservedStatusRows(
   markdown: string,
   colors: ReadonlyArray<Pick<ExtractedColor, 'name'>>,
 ): string {
-  const statusNames = colors.map((c) => c.name).filter((name) => STATUS_COLOR_PATTERN.test(name));
+  const statusNames = [...new Set(colors.map((c) => c.name))].filter((name) => STATUS_COLOR_PATTERN.test(name));
   if (statusNames.length === 0) return markdown;
 
   const table = findDosAndDontsTable(markdown);
@@ -480,8 +478,8 @@ export function appendReservedStatusRows(
   // Already reserved if any single line names the token AND says reserve/only.
   const lines = section.split('\n');
   const missing = statusNames.filter((name) => {
-    const token = new RegExp(`colors\\.${name}\\b`, 'i');
-    return !lines.some((line) => token.test(line) && /\b(reserv\w*|only)\b/i.test(line));
+    const token = new RegExp(`\\{colors\\.${name}\\}`, 'i');
+    return !lines.some((line) => token.test(line) && /\breserv\w*\b/i.test(line));
   });
   if (missing.length === 0) return markdown;
 

@@ -627,9 +627,10 @@ Elevation (REQUIRED — always provide at least sm, md, lg):
 
 Prose sections — be terse, factual, designer-focused. No marketing copy.
 - overview: 2-3 sentences on visual vibe, brand tone, emotional response.
-- audience: one sentence on who uses the product and in what context, taken from the page
-  copy (who it addresses, pricing tiers, use cases). Example: "Finance teams at mid-size
-  companies reconciling spend, mostly on desktop." Null if the page gives no signal.
+- audience: one sentence on who uses the product and in what context, only when the page
+  copy states it explicitly (e.g. "for finance teams", "built for developers"). Do not
+  guess from visuals or pricing alone. Example: "Finance teams at mid-size companies
+  reconciling spend, mostly on desktop." Null if the page does not say.
 - primaryJob: one sentence on the single most important thing the UI must do for that
   audience. Example: "Make spend status legible at a glance." Null if unclear.
 - layoutNotes: 1-2 short paragraphs OR bullets on grid + spacing strategy.
@@ -1043,7 +1044,7 @@ AUDIENCE & BOUNDARIES — fill audience (who the product is for) and primaryJob 
 thing the UI must do) only when the screenshot's text makes them clear; otherwise null.
 Fill colors[].boundary, typography[].boundary and components[].usage only from what the
 screenshot shows (e.g. the accent appears only on buttons); leave them null rather than
-invent. Status colors (error/success/warning/info) are always "status only; never decorative".
+invent.
 
 VOICE & CONTENT (voiceAndContent) — fill from observable text in the screenshot when
 present: ctaStyle (button label conventions), headingTone (headline phrasing), copyDensity
