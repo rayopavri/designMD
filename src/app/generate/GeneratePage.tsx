@@ -29,6 +29,25 @@ import {
 } from "@/lib/image/compress";
 
 type Status = "idle" | "running" | "done" | "failed";
+
+// Public failure codes from publicGenerationError() (src/lib/auth/job-access.ts)
+// mapped to copy a person can act on. The raw codes are never shown.
+const JOB_ERROR_MESSAGES: Record<string, string> = {
+  site_not_supported:
+    "We can't read this website automatically — our scraping provider doesn't support it. Upload a screenshot of the site instead.",
+  site_blocks_automation:
+    "This website blocks automated visits, so we couldn't read it. Upload a screenshot of the site instead.",
+  generation_timed_out: "This took too long and was stopped. Try again, or upload a screenshot instead.",
+  generation_failed: "Something went wrong generating this design skill. Try again, or try another URL.",
+};
+
+// Failures where a screenshot upload is the reliable way forward.
+const SCREENSHOT_FALLBACK_CODES = new Set(["site_not_supported", "site_blocks_automation", "generation_timed_out"]);
+
+function friendlyJobError(code: string | null | undefined): string {
+  return (code && JOB_ERROR_MESSAGES[code]) || JOB_ERROR_MESSAGES.generation_failed;
+}
+
 interface JobPollResult {
   jobId: string;
   status: "queued" | "running" | "completed" | "failed";
@@ -181,6 +200,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const timersRef = useRef<number[]>([]);
   const [existingSlug, setExistingSlug] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Public failure code from the job poll; drives the "upload instead" action.
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [companionStartedAt, setCompanionStartedAt] = useState<string | null>(null);
   const [companionDoneAt, setCompanionDoneAt] = useState<string | null>(null);
   const pollRef = useRef<number | null>(null);
@@ -315,6 +336,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       setPalette([]);
       setExistingSlug(null);
       setErrorMsg(null);
+      setErrorCode(null);
       void startBundleUpload(uploadFile, brandName.trim());
       return;
     }
@@ -345,6 +367,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     setPalette([]);
     setExistingSlug(null);
     setErrorMsg(null);
+    setErrorCode(null);
 
     void startBundleJob(parsedUrl.toString());
   }
@@ -466,7 +489,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         }
         if (job.status === "failed") {
           clearActiveGenJob();
-          setErrorMsg(job.errorMessage || `Failed at ${job.errorStep ?? "unknown step"}`);
+          setErrorCode(job.errorMessage ?? null);
+          setErrorMsg(friendlyJobError(job.errorMessage));
           setStatus("failed");
           return;
         }
@@ -518,6 +542,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     setValidation(null);
     setExistingSlug(null);
     setErrorMsg(null);
+    setErrorCode(null);
     setCompanionStartedAt(null);
     setCompanionDoneAt(null);
     // Keep bundleMode + uploadFile + brandName so a "Try another" doesn't
@@ -763,6 +788,21 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
             >
               <span style={{ color: PEACH }}>error</span>
               <span>{errorMsg}</span>
+              {errorCode && SCREENSHOT_FALLBACK_CODES.has(errorCode) && bundleMode === "url" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBundleMode("upload");
+                    setStatus("idle");
+                    setErrorMsg(null);
+                    setErrorCode(null);
+                  }}
+                  className="shrink-0 underline underline-offset-4"
+                  style={{ color: INK }}
+                >
+                  upload a screenshot
+                </button>
+              ) : null}
             </div>
           ) : null}
 

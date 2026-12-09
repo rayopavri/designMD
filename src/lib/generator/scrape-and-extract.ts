@@ -185,6 +185,14 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
       // failure — surface an actionable message pointing at the manual
       // screenshot-upload path instead of the raw scrape error.
       const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('SITE_UNSUPPORTED')) {
+        return failJob(
+          jobId,
+          'scraping-unsupported',
+          new Error('The scraping provider does not support this site. Upload a screenshot instead.'),
+          job.batchId,
+        );
+      }
       if (msg.includes('SITE_BLOCKED')) {
         return failJob(
           jobId,

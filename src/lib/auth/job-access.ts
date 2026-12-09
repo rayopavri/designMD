@@ -69,6 +69,7 @@ export function publicGenerationError(status: string, step: string | null): stri
   if (status !== 'failed') return 'generation_failed';
   if (step === 'watchdog' || step === 'supervisor-reap') return 'generation_timed_out';
   if (step === 'scraping-blocked') return 'site_blocks_automation';
+  if (step === 'scraping-unsupported') return 'site_not_supported';
   return 'generation_failed';
 }
 

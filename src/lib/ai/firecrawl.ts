@@ -393,6 +393,22 @@ function looksBlocked(
   return false;
 }
 
+// ─── Provider-unsupported sites ──────────────────────────────
+//
+// Firecrawl maintains its own list of sites it will not scrape and rejects
+// them immediately ("Firecrawl can't scrape this site because it is currently
+// not supported" / "This website is no longer supported"). No retry, proxy or
+// option change gets past it, so the worker points the user at screenshot
+// upload instead.
+export const SITE_UNSUPPORTED_MESSAGE =
+  'SITE_UNSUPPORTED: the scraping provider does not support this site';
+
+const UNSUPPORTED_SITE_PATTERN = /(?:currently|no longer)\s+not\s+supported|no longer supported|site is not supported/i;
+
+export function isUnsupportedSiteError(message: string): boolean {
+  return UNSUPPORTED_SITE_PATTERN.test(message);
+}
+
 export async function scrapeUrl(url: string): Promise<ScrapeResult> {
   // blockAds skips third-party trackers and speeds first paint. waitFor +
   // PREP_ACTIONS let web fonts/hero animations settle and dismiss cookie
@@ -434,6 +450,13 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
     result = await scrapeUrlOnce(url, richOpts);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+
+    // Firecrawl refuses some sites outright (e.g. aa.com). This is a fixed
+    // provider policy, not a transient failure, so retrying only burns time.
+    if (isUnsupportedSiteError(msg)) {
+      console.warn(`[firecrawl] ${safeDiagnosticUrl(url)} is not supported by Firecrawl; not retrying.`);
+      throw new Error(SITE_UNSUPPORTED_MESSAGE);
+    }
 
     // Hard bot-block (4xx/429/challenge surfaced as an error). Retry once on the
     // enhanced proxy — Firecrawl's strongest anti-bot path, better than stealth
