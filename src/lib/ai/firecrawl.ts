@@ -393,20 +393,65 @@ function looksBlocked(
   return false;
 }
 
-// ─── Provider-unsupported sites ──────────────────────────────
+// ─── Sites we cannot read ────────────────────────────────────
 //
-// Firecrawl maintains its own list of sites it will not scrape and rejects
-// them immediately ("Firecrawl can't scrape this site because it is currently
-// not supported" / "This website is no longer supported"). No retry, proxy or
-// option change gets past it, so the worker points the user at screenshot
-// upload instead.
+// Two kinds of permanent refusal, both pointed at screenshot upload:
+//   • SITE_UNSUPPORTED — Firecrawl keeps its own list of sites it will not
+//     scrape (e.g. aa.com) and rejects them instantly, whatever the options.
+//   • SITE_BLOCKED — the site itself refuses automated visitors (HTTP 403 or
+//     an anti-bot challenge), even after the enhanced-proxy retry.
+// The SDK puts Firecrawl's response text on `message` and the HTTP status on
+// `status`; the wording is not a stable API, so both are checked.
 export const SITE_UNSUPPORTED_MESSAGE =
   'SITE_UNSUPPORTED: the scraping provider does not support this site';
+export const SITE_BLOCKED_MESSAGE =
+  'SITE_BLOCKED: automated access was blocked by an anti-bot challenge';
 
-const UNSUPPORTED_SITE_PATTERN = /(?:currently|no longer)\s+not\s+supported|no longer supported|site is not supported/i;
+const UNSUPPORTED_SITE_PATTERN =
+  /\bnot\s+(?:currently\s+)?supported\b|no longer supported|(?:do|does)\s+not\s+support\s+this\s+(?:site|website|domain|url)/i;
+const ACCESS_REFUSED_PATTERN = /\b403\b|forbidden|blocked|access denied|captcha|challenge/i;
 
-export function isUnsupportedSiteError(message: string): boolean {
-  return UNSUPPORTED_SITE_PATTERN.test(message);
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** HTTP status the Firecrawl SDK attached to an error, if any. */
+export function scrapeErrorStatus(err: unknown): number | null {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === 'number' ? status : null;
+}
+
+export function isUnsupportedSiteError(err: unknown): boolean {
+  return UNSUPPORTED_SITE_PATTERN.test(errorMessage(err));
+}
+
+// 4xx statuses that describe OUR request or Firecrawl account (bad key,
+// out of credits, timeout, rate limit) rather than the target website.
+const ACCOUNT_OR_REQUEST_STATUSES = new Set([400, 401, 402, 408, 429]);
+
+/**
+ * The target site (or Firecrawl's policy for it) refused us: an HTTP 4xx that
+ * is not about our own account, or refusal wording in the response.
+ */
+export function isAccessRefusedError(err: unknown): boolean {
+  const status = scrapeErrorStatus(err);
+  if (status != null && status >= 400 && status < 500 && !ACCOUNT_OR_REQUEST_STATUSES.has(status)) {
+    return true;
+  }
+  return ACCESS_REFUSED_PATTERN.test(errorMessage(err));
+}
+
+/** Converts a permanent refusal into its tagged error; anything else passes through. */
+function classifyScrapeFailure(err: unknown): unknown {
+  if (isUnsupportedSiteError(err)) return new Error(SITE_UNSUPPORTED_MESSAGE);
+  if (isAccessRefusedError(err)) return new Error(SITE_BLOCKED_MESSAGE);
+  return err;
+}
+
+/** Log-safe failure summary: allowlisted error type plus the numeric HTTP status. */
+function scrapeFailureDetail(err: unknown): string {
+  const status = scrapeErrorStatus(err);
+  return `${safeDiagnosticErrorDetail(err)}${status != null ? ` status=${status}` : ''}`;
 }
 
 export async function scrapeUrl(url: string): Promise<ScrapeResult> {
@@ -449,28 +494,32 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
   try {
     result = await scrapeUrlOnce(url, richOpts);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorMessage(err);
 
     // Firecrawl refuses some sites outright (e.g. aa.com). This is a fixed
     // provider policy, not a transient failure, so retrying only burns time.
-    if (isUnsupportedSiteError(msg)) {
-      console.warn(`[firecrawl] ${safeDiagnosticUrl(url)} is not supported by Firecrawl; not retrying.`);
+    if (isUnsupportedSiteError(err)) {
+      console.warn(
+        `[firecrawl] ${safeDiagnosticUrl(url)} is not supported by Firecrawl (${scrapeFailureDetail(err)}); not retrying.`,
+      );
       throw new Error(SITE_UNSUPPORTED_MESSAGE);
     }
 
-    // Hard bot-block (4xx/429/challenge surfaced as an error). Retry once on the
+    // Hard bot-block (403/429/challenge surfaced as an error). Retry once on the
     // enhanced proxy — Firecrawl's strongest anti-bot path, better than stealth
-    // on Cloudflare/DataDome. If it also fails, surface the original error.
-    if (/\b40[13]\b|\b429\b|forbidden|blocked|denied|captcha|challenge/i.test(msg)) {
-      console.warn(`[firecrawl] ${safeDiagnosticUrl(url)} looks bot-blocked; retrying with enhanced proxy.`);
+    // on Cloudflare/DataDome. If it is still refused, tag it SITE_BLOCKED.
+    if (isAccessRefusedError(err) || scrapeErrorStatus(err) === 429 || /\b429\b/.test(msg)) {
+      console.warn(
+        `[firecrawl] ${safeDiagnosticUrl(url)} looks bot-blocked (${scrapeFailureDetail(err)}); retrying with enhanced proxy.`,
+      );
       try {
         result = await scrapeUrlOnce(url, { ...richOpts, timeout: 35_000, proxy: 'enhanced' });
         escalated = true;
       } catch (enhancedErr) {
         console.warn(
-          `[firecrawl] enhanced retry failed for ${safeDiagnosticUrl(url)}: ${safeDiagnosticErrorDetail(enhancedErr)}`,
+          `[firecrawl] enhanced retry failed for ${safeDiagnosticUrl(url)}: ${scrapeFailureDetail(enhancedErr)}`,
         );
-        throw err;
+        throw classifyScrapeFailure(isAccessRefusedError(enhancedErr) ? enhancedErr : err);
       }
     } else if (/408|timed out|timeout/i.test(msg)) {
       // Timed out (often JS-heavy sites): drop screenshot/branding/actions and
@@ -481,9 +530,16 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
       // Any other failure (e.g. a Firecrawl plan that gates executeJavascript) —
       // retry once WITHOUT actions so we never regress below a plain screenshot.
       console.warn(
-        `[firecrawl] scrape with actions failed for ${safeDiagnosticUrl(url)} (${safeDiagnosticErrorDetail(err)}); retrying without actions.`,
+        `[firecrawl] scrape with actions failed for ${safeDiagnosticUrl(url)} (${scrapeFailureDetail(err)}); retrying without actions.`,
       );
-      return await scrapeUrlOnce(url, { formats: primaryFormats, waitFor: 1_500, timeout: 25_000 });
+      try {
+        return await scrapeUrlOnce(url, { formats: primaryFormats, waitFor: 1_500, timeout: 25_000 });
+      } catch (plainErr) {
+        console.warn(
+          `[firecrawl] scrape without actions failed for ${safeDiagnosticUrl(url)}: ${scrapeFailureDetail(plainErr)}`,
+        );
+        throw classifyScrapeFailure(plainErr);
+      }
     }
   }
 
@@ -503,13 +559,11 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
         console.warn(
           `[firecrawl] enhanced soft-block retry failed for ${safeDiagnosticUrl(url)}: ${safeDiagnosticErrorDetail(enhancedErr)}`,
         );
-        throw new Error('SITE_BLOCKED: automated access was blocked by an anti-bot challenge');
+        throw new Error(SITE_BLOCKED_MESSAGE);
       }
     }
     if (looksBlocked(result)) {
-      throw new Error(
-        'SITE_BLOCKED: automated access was blocked by an anti-bot challenge',
-      );
+      throw new Error(SITE_BLOCKED_MESSAGE);
     }
   }
 

@@ -1,25 +1,96 @@
-import { describe, it } from 'node:test';
+import { after, afterEach, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isUnsupportedSiteError } from './firecrawl';
+import Firecrawl, { SdkError } from '@mendable/firecrawl-js';
 
-describe('isUnsupportedSiteError', () => {
-  it('recognises Firecrawl refusals for unsupported sites', () => {
-    assert.equal(
-      isUnsupportedSiteError(
-        "Firecrawl can't scrape this site because it is currently not supported.",
-      ),
-      true,
-    );
-    assert.equal(
-      isUnsupportedSiteError('This website is no longer supported, please reach out to support.'),
-      true,
-    );
+// env.ts validates at import time, so the key must exist before firecrawl.ts loads.
+process.env.FIRECRAWL_API_KEY ??= 'test-firecrawl-key';
+
+type FirecrawlModule = typeof import('./firecrawl');
+let fc: FirecrawlModule;
+
+const originalScrape = Firecrawl.prototype.scrape;
+let scrapeCalls = 0;
+
+/** Each scrape call throws the next error in the list (the last one repeats). */
+function rejectScrapes(...errors: Error[]): void {
+  scrapeCalls = 0;
+  Firecrawl.prototype.scrape = (async () => {
+    const error = errors[Math.min(scrapeCalls, errors.length - 1)];
+    scrapeCalls += 1;
+    throw error;
+  }) as typeof Firecrawl.prototype.scrape;
+}
+
+async function scrapeFailure(url: string): Promise<string> {
+  try {
+    await fc.scrapeUrl(url);
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+  assert.fail('scrapeUrl should have thrown');
+}
+
+describe('Firecrawl refusal classification', () => {
+  before(async () => {
+    fc = await import('./firecrawl');
   });
 
-  it('ignores ordinary scrape failures', () => {
-    assert.equal(isUnsupportedSiteError('Request failed with status code 403'), false);
-    assert.equal(isUnsupportedSiteError('firecrawl scrape timed out after 38000ms'), false);
-    assert.equal(isUnsupportedSiteError('Unsupported image format'), false);
+  afterEach(() => {
+    Firecrawl.prototype.scrape = originalScrape;
+  });
+
+  after(() => {
+    Firecrawl.prototype.scrape = originalScrape;
+  });
+
+  it('recognises unsupported-site wording in its known variants', () => {
+    for (const message of [
+      "Firecrawl can't scrape this site because it is currently not supported.",
+      'This website is not currently supported.',
+      'This website is no longer supported, please reach out to help@firecrawl.com.',
+      'We do not support this site.',
+    ]) {
+      assert.equal(fc.isUnsupportedSiteError(new Error(message)), true, message);
+    }
+    assert.equal(fc.isUnsupportedSiteError(new Error('Unsupported image format')), false);
+  });
+
+  it('treats a site-specific 4xx as refused, but not our own account errors', () => {
+    assert.equal(fc.isAccessRefusedError(new SdkError('Some new wording', 403)), true);
+    assert.equal(fc.isAccessRefusedError(new SdkError('Some new wording', 451)), true);
+    for (const status of [400, 401, 402, 408, 429]) {
+      assert.equal(fc.isAccessRefusedError(new SdkError('Some new wording', status)), false, String(status));
+    }
+    assert.equal(fc.isAccessRefusedError(new SdkError('Internal error', 500)), false);
+  });
+
+  it('fails an unsupported site fast with SITE_UNSUPPORTED', async () => {
+    rejectScrapes(new SdkError('This website is not currently supported.', 403));
+    const message = await scrapeFailure('https://aa.com');
+    assert.match(message, /^SITE_UNSUPPORTED/);
+    assert.equal(scrapeCalls, 1, 'no retries for a provider-unsupported site');
+  });
+
+  it('tags an unrecognised 403 refusal as SITE_BLOCKED after the enhanced retry', async () => {
+    rejectScrapes(new SdkError('Wording we have never seen', 403));
+    const message = await scrapeFailure('https://blocked.example');
+    assert.match(message, /^SITE_BLOCKED/);
+  });
+
+  it('classifies a refusal that only appears on the no-actions retry', async () => {
+    rejectScrapes(
+      new SdkError('Something odd happened', 500),
+      new SdkError('Wording we have never seen', 451),
+    );
+    const message = await scrapeFailure('https://refused.example');
+    assert.match(message, /^SITE_BLOCKED/);
+    assert.equal(scrapeCalls, 2);
+  });
+
+  it('leaves our own account problems as ordinary failures', async () => {
+    rejectScrapes(new SdkError('Insufficient credits', 402));
+    const message = await scrapeFailure('https://example.com');
+    assert.doesNotMatch(message, /^SITE_/);
   });
 });

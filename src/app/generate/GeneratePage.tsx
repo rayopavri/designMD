@@ -32,14 +32,18 @@ type Status = "idle" | "running" | "done" | "failed";
 
 // Public failure codes from publicGenerationError() (src/lib/auth/job-access.ts)
 // mapped to copy a person can act on. The raw codes are never shown.
+const SITE_BLOCKS_BOTS_MESSAGE =
+  "This website blocks bots and automated tools, so we can't read it from the link. UIUXskills is working fine — upload a screenshot of the site instead.";
+
 const JOB_ERROR_MESSAGES: Record<string, string> = {
-  site_not_supported:
-    "We can't read this website automatically — our scraping provider doesn't support it. Upload a screenshot of the site instead.",
-  site_blocks_automation:
-    "This website blocks automated visits, so we couldn't read it. Upload a screenshot of the site instead.",
+  site_not_supported: SITE_BLOCKS_BOTS_MESSAGE,
+  site_blocks_automation: SITE_BLOCKS_BOTS_MESSAGE,
   generation_timed_out: "This took too long and was stopped. Try again, or upload a screenshot instead.",
   generation_failed: "Something went wrong generating this design skill. Try again, or try another URL.",
 };
+
+// Failures caused by the target website, not by UIUXskills.
+const SITE_REFUSED_CODES = new Set(["site_not_supported", "site_blocks_automation"]);
 
 // Failures where a screenshot upload is the reliable way forward.
 const SCREENSHOT_FALLBACK_CODES = new Set(["site_not_supported", "site_blocks_automation", "generation_timed_out"]);
@@ -786,7 +790,9 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[11.5px] max-w-2xl text-left"
               style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
             >
-              <span style={{ color: PEACH }}>error</span>
+              <span style={{ color: PEACH }}>
+                {errorCode && SITE_REFUSED_CODES.has(errorCode) ? "blocked" : "error"}
+              </span>
               <span>{errorMsg}</span>
               {errorCode && SCREENSHOT_FALLBACK_CODES.has(errorCode) && bundleMode === "url" ? (
                 <button
@@ -825,7 +831,9 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               : status === "running"
               ? `${(elapsedMs / 1000).toFixed(1)}s · step ${stepIdx + 1} of ${steps.length} · ${steps[Math.max(0, Math.min(stepIdx, steps.length - 1))]?.label ?? "starting"}`
               : status === "failed"
-              ? "pipeline failed — try another URL or refresh"
+              ? errorCode && SITE_REFUSED_CODES.has(errorCode)
+                ? "site blocks automated access — upload a screenshot instead"
+                : "pipeline failed — try another URL or refresh"
               : `done · ${(elapsedMs / 1000).toFixed(1)}s · opening design skill…`}
           </div>
         </div>
