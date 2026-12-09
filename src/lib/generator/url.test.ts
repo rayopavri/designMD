@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractDomain, normalizeUrl } from './url';
+import { extractDomain, normalizeUrl, parseSiteInput } from './url';
 
 describe('normalizeUrl', () => {
   it('lowercases the host', () => {
@@ -63,5 +63,39 @@ describe('extractDomain', () => {
 
   it('returns host for root URL', () => {
     assert.equal(extractDomain('https://linear.app'), 'linear.app');
+  });
+});
+
+describe('parseSiteInput', () => {
+  const accepts: Array<[string, string]> = [
+    ['aa.com', 'https://aa.com/'],
+    ['www.aa.com', 'https://www.aa.com/'],
+    ['https://aa.com', 'https://aa.com/'],
+    ['http://aa.com', 'http://aa.com/'],
+    ['HTTPS://AA.COM', 'https://aa.com/'],
+    ['Https://www.aa.com', 'https://www.aa.com/'],
+    ['WWW.AA.COM', 'https://www.aa.com/'],
+    ['https//aa.com', 'https://aa.com/'],
+    ['https:/aa.com', 'https://aa.com/'],
+    ['https:aa.com', 'https://aa.com/'],
+    ['//aa.com', 'https://aa.com/'],
+    ['  aa.com  ', 'https://aa.com/'],
+    ['aa.com/about', 'https://aa.com/about'],
+    ['httpie.io', 'https://httpie.io/'],
+    ['http.cat', 'https://http.cat/'],
+    ['github.com/owner/repo', 'https://github.com/owner/repo'],
+  ];
+  for (const [input, expected] of accepts) {
+    it(`accepts ${JSON.stringify(input)}`, () => {
+      assert.deepEqual(parseSiteInput(input), { ok: true, url: expected });
+    });
+  }
+
+  it('rejects empty, host-less and non-web input', () => {
+    assert.deepEqual(parseSiteInput('   '), { ok: false, reason: 'empty' });
+    assert.deepEqual(parseSiteInput('stripe'), { ok: false, reason: 'host' });
+    assert.deepEqual(parseSiteInput('www.com'), { ok: false, reason: 'host' });
+    assert.deepEqual(parseSiteInput('ftp://aa.com'), { ok: false, reason: 'invalid' });
+    assert.deepEqual(parseSiteInput('https://'), { ok: false, reason: 'invalid' });
   });
 });

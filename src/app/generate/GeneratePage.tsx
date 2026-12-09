@@ -27,6 +27,7 @@ import {
   MAX_RAW_BYTES,
   MAX_UPLOAD_BYTES,
 } from "@/lib/image/compress";
+import { parseSiteInput } from "@/lib/generator/url";
 
 type Status = "idle" | "running" | "done" | "failed";
 
@@ -260,10 +261,11 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const host = (() => {
     try {
       if (!url) return "";
-      const u = url.startsWith("http") ? url : `https://${url}`;
-      return new URL(u).hostname.replace(/^www\./, "");
+      const site = parseSiteInput(url);
+      if (!site.ok) throw new Error(site.reason);
+      return new URL(site.url).hostname.replace(/^www\./, "");
     } catch {
-      return url.replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+      return url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split("/")[0];
     }
   })();
 
@@ -346,21 +348,16 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     }
 
     // ─── URL mode ─────────────────────────────────────────
-    const raw = url.trim();
-    if (!raw) {
-      setValidation("Paste a URL to begin.");
-      return;
-    }
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
-    } catch {
-      setValidation("That doesn't look like a valid URL. Try https://linear.app or github.com/owner/repo.");
-      return;
-    }
-    const parsedHost = parsedUrl.hostname.replace(/^www\./, "");
-    if (!parsedHost.includes(".") || parsedHost.length < 4) {
-      setValidation("URL needs a real host (e.g. https://linear.app).");
+    // "https://" and "www." are optional — see parseSiteInput.
+    const site = parseSiteInput(url);
+    if (!site.ok) {
+      setValidation(
+        site.reason === "empty"
+          ? "Type or paste a website to begin — e.g. stripe.com."
+          : site.reason === "host"
+          ? "Include the full site name with its ending, like stripe.com or linear.app."
+          : "That doesn't look like a website. Try something like stripe.com or github.com/owner/repo.",
+      );
       return;
     }
 
@@ -373,7 +370,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     setErrorMsg(null);
     setErrorCode(null);
 
-    void startBundleJob(parsedUrl.toString());
+    void startBundleJob(site.url);
   }
 
   async function startBundleJob(submitUrl: string) {

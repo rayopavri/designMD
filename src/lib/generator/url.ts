@@ -61,3 +61,48 @@ export function extractDomain(input: string): string {
   if (host.startsWith('www.')) host = host.slice(4);
   return host;
 }
+
+// ─── User-typed site input ───────────────────────────────────
+
+export type ParsedSiteInput =
+  | { ok: true; url: string }
+  | { ok: false; reason: 'empty' | 'invalid' | 'host' };
+
+// A present scheme ("https://", "HTTP://", "ftp://") — matched case-insensitively.
+const SCHEME_PATTERN = /^[a-z][a-z\d+.-]*:\/\//i;
+// A mistyped http(s) prefix: "https//", "https:/", "http:", "https:". The
+// lookahead requires ":" or "/" right after "http(s)", so real hosts that
+// merely start with "http" (httpie.io, http.cat) are left alone.
+const MISTYPED_HTTP_PREFIX = /^https?(?::\/{0,2}|\/{1,2})(?=[^/])/i;
+
+/**
+ * Turns whatever a person typed into the site box into an absolute http(s)
+ * URL. "https://" and "www." are optional and case-insensitive: "aa.com",
+ * "www.aa.com", "HTTPS://AA.COM", "https//aa.com" and "//aa.com" all work.
+ * The host keeps its "www." here; normalizeUrl() strips it for dedupe.
+ */
+export function parseSiteInput(input: string): ParsedSiteInput {
+  let raw = input.trim().replace(/\s+/g, '');
+  if (!raw) return { ok: false, reason: 'empty' };
+
+  if (!SCHEME_PATTERN.test(raw)) {
+    raw = raw.replace(MISTYPED_HTTP_PREFIX, '').replace(/^\/+/, '');
+    raw = `https://${raw}`;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, reason: 'invalid' };
+  }
+
+  const host = parsed.hostname.replace(/^www\./, '');
+  if (!host.includes('.') || host.length < 4 || host.startsWith('.') || host.endsWith('.')) {
+    return { ok: false, reason: 'host' };
+  }
+  return { ok: true, url: parsed.toString() };
+}
