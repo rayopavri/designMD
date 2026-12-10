@@ -30,9 +30,14 @@ function runWithEnvironment(
     if (value === undefined) delete childEnv[name];
   }
 
+  // The package is CommonJS, so tsx hands a dynamic import of a .ts file back
+  // with its named exports wrapped under `default`. Unwrap it for the snippet.
+  const prelude =
+    'const importModule = async (path) => { const mod = await import(path); return mod.default ?? mod; };\n';
+
   return spawnSync(
     process.execPath,
-    ['--import', 'tsx', '--input-type=module', '--eval', source],
+    ['--import', 'tsx', '--input-type=module', '--eval', prelude + source],
     { cwd: process.cwd(), encoding: 'utf8', env: childEnv },
   );
 }
@@ -104,7 +109,7 @@ describe('assertInternalTaskAuth', () => {
 
   it('accepts an explicit false INLINE_TASKS production setting', () => {
     const result = runWithEnvironment(`
-      const { env } = await import('./src/lib/env.ts');
+      const { env } = await importModule('./src/lib/env.ts');
       process.exitCode = env.INLINE_TASKS === false ? 0 : 1;
     `);
 
@@ -113,7 +118,7 @@ describe('assertInternalTaskAuth', () => {
 
   it('rejects the internal worker token in production', () => {
     const result = runWithEnvironment(`
-      const { assertTaskAuth } = await import('./src/lib/queue/index.ts');
+      const { assertTaskAuth } = await importModule('./src/lib/queue/index.ts');
       const req = new Request('https://uiuxskills.com/api/internal/tasks/scrape-and-extract', {
         method: 'POST',
         headers: {
@@ -135,7 +140,7 @@ describe('assertInternalTaskAuth', () => {
 
   it('uses signature verification rather than the internal token in production', () => {
     const result = runWithEnvironment(`
-      const { assertTaskAuth } = await import('./src/lib/queue/index.ts');
+      const { assertTaskAuth } = await importModule('./src/lib/queue/index.ts');
       const req = new Request('https://uiuxskills.com/api/internal/tasks/scrape-and-extract', {
         method: 'POST',
         headers: {
