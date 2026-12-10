@@ -6,19 +6,22 @@
  *   persisting-design-md  → commit design.md (companion already running in parallel)
  *   linting               → @google/design.md linter parses & validates
  *   scoring               → coverage scorer derives 7 section scores
- *   ready_for_review      → promote bundle status (skipped on re-run)
+ *   ready_for_review /    → label the finished run (the draft stays private
+ *   held_as_draft            until its owner submits it; re-runs keep status)
+ *   done_unchecked        → DESIGN.md saved but lint/scoring failed to run
  *
- * Split off from scrape-and-extract because the author call alone can
- * take 25-35s and was blowing past Vercel Hobby's 60s function cap when
- * combined with Firecrawl + Gemini in a single worker.
+ * A separate worker (not part of scrape-and-extract) for parallelism and
+ * retry isolation: each worker has its own 300s Vercel budget and is resumed
+ * on its own by the supervisor (see AGENTS.md: don't collapse workers).
  *
  * Phase 1 (scrape-and-extract) persists the brand object + trimmed scraped
  * markdown + draft bundleId onto generation_jobs.phase_payload, then enqueues
- * this worker AND the companion-prompt worker (Phase 3) with a thin { jobId }.
- * Both run concurrently and hydrate their inputs from the DB, so the supervisor
- * can resume either one after a dropped message without re-scraping.
+ * this worker and, for fresh runs, the companion-prompt worker (Phase 3) with a
+ * thin { jobId }. Re-runs enqueue the companion from here, after the new
+ * DESIGN.md is saved. Workers hydrate their inputs from the DB, so the
+ * supervisor can resume either one after a dropped message without re-scraping.
  */
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { generateDesignMd, appendWcagRows } from '@/lib/ai/generate-design-md';
@@ -37,6 +40,13 @@ import {
   type LintSummary,
 } from '@/lib/generator/lint-design-md';
 import { CHECKS_DID_NOT_RUN_NOTE, SUBMIT_MIN_COVERAGE } from '@/lib/generator/owner-actions';
+import { failGenerationJob, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
+const TAG = 'author-design-md';
+const setJobStep = (jobId: string, step: string, stamps?: Partial<typeof generationJobs.$inferInsert>) =>
+  setJobStepShared(TAG, jobId, step, stamps);
+const failJob = (jobId: string, step: string, err: unknown, batchId?: string | null, emptyDraftBundleId?: string | null) =>
+  failGenerationJob({ tag: TAG, jobId, step, err, batchId, emptyDraftBundleId });
+
 
 export interface AuthorDesignMdPayload {
   jobId: string;
@@ -296,71 +306,4 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
   }
 }
 
-async function setJobStep(
-  jobId: string,
-  step: string,
-  stamps?: Partial<typeof generationJobs.$inferInsert>,
-): Promise<void> {
-  try {
-    await db
-      .update(generationJobs)
-      .set({ status: 'running', currentStep: step, updatedAt: new Date(), ...stamps })
-      .where(eq(generationJobs.id, jobId));
-  } catch (err) {
-    if (!stamps) throw err;
-    console.warn(
-      `[author-design-md] setJobStep with stamps failed (${safeGenerationErrorDetail(err)}) — retrying without telemetry columns`,
-    );
-    await db
-      .update(generationJobs)
-      .set({ status: 'running', currentStep: step, updatedAt: new Date() })
-      .where(eq(generationJobs.id, jobId));
-  }
-}
 
-async function failJob(
-  jobId: string,
-  step: string,
-  err: unknown,
-  batchId?: string | null,
-  emptyDraftBundleId?: string | null,
-): Promise<void> {
-  const message = safeGenerationErrorDetail(err);
-  console.error(`[author-design-md] job ${jobId} failed at ${step}:`, message);
-  if (emptyDraftBundleId) await archiveEmptyDraft(emptyDraftBundleId);
-  await db
-    .update(generationJobs)
-    .set({
-      status: 'failed',
-      errorStep: step,
-      errorMessage: message.slice(0, 1000),
-      phasePayload: null,
-      // An uploaded screenshot is only needed while the run is going.
-      imageData: null,
-      updatedAt: new Date(),
-    })
-    .where(eq(generationJobs.id, jobId));
-  if (batchId) {
-    await dispatchReady().catch((dispatchErr) =>
-      console.error(
-        `[author-design-md] dispatchReady after fail (${jobId}) failed:`,
-        safeGenerationErrorDetail(dispatchErr),
-      ),
-    );
-  }
-}
-
-// A fresh generation that fails before any DESIGN.md is saved leaves a
-// content-less personal draft. That draft holds the URL's unique slot, so
-// every later attempt by anyone would be refused. Archive it — only while it
-// is still empty and personal, so a real bundle is never touched.
-async function archiveEmptyDraft(bundleId: string): Promise<void> {
-  try {
-    await db
-      .update(bundles)
-      .set({ status: 'archived', updatedAt: new Date() })
-      .where(and(eq(bundles.id, bundleId), eq(bundles.status, 'personal'), isNull(bundles.designMd)));
-  } catch (err) {
-    console.error(`[author-design-md] archiving empty draft ${bundleId} failed:`, safeGenerationErrorDetail(err));
-  }
-}

@@ -50,6 +50,8 @@ const EnvSchema = z.object({
   // Must be on a domain verified in Resend (SPF/DKIM/DMARC) or mail lands in
   // spam / is rejected. Change this once uiuxskills.com is verified.
   EMAIL_FROM: z.string().min(1).default('UIUXskills <hello@uiuxskills.com>'),
+  // Where to send "generations are failing" alerts (failure-alert.ts). Off when unset.
+  ALERT_EMAIL: z.string().email().optional(),
 
   // Rate limiting
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),

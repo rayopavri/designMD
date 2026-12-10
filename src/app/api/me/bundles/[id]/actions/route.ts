@@ -30,6 +30,7 @@ import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { checkOwnerAction, checkSubmitQuality } from '@/lib/generator/owner-actions';
 import { draftSlug } from '@/lib/generator/slug';
 import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
+import { UUID_RE } from '@/lib/security/uuid';
 
 export const runtime = 'nodejs';
 
@@ -37,7 +38,6 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const Body = z.object({ action: z.enum(['delete', 'unpublish', 'regenerate', 'submit', 'withdraw']) });
 
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BG, BORDER, INK, LIME, MONO, SUB, SURFACE_2 } from "@/lib/ui-data/tokens";
+import { BG, BORDER, DANGER, INK, LIME, MONO, SUB, SURFACE_2 } from "@/lib/ui-data/tokens";
 import { openAuthModal, useAuth } from "@/lib/ui-data/mockAuth";
 
 type Status = "personal" | "pending_review" | "published" | "flagged" | "rejected" | undefined;
@@ -174,7 +174,7 @@ export function DraftStatusBar({ slug, status }: { slug: string; status: Status 
       ) : null}
 
       {state.message ? (
-        <div className="mt-2" style={{ color: state.error ? "#E5484D" : LIME }}>
+        <div className="mt-2" style={{ color: state.error ? DANGER : LIME }}>
           {state.message}
         </div>
       ) : null}

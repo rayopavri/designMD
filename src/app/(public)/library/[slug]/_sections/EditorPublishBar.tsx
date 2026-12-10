@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BG, BORDER, INK, LIME, MONO, SUB, SURFACE_2 } from "@/lib/ui-data/tokens";
+import { BG, BORDER, DANGER, INK, LIME, MONO, SUB, SURFACE_2 } from "@/lib/ui-data/tokens";
 import { useAuth } from "@/lib/ui-data/mockAuth";
 
 type Status = "personal" | "pending_review" | "published" | "flagged" | "rejected" | undefined;
@@ -81,7 +81,7 @@ export function EditorPublishBar({ slug, status }: { slug: string; status: Statu
         </button>
       )}
       {state === "error" ? (
-        <span className="w-full" style={{ color: "#E5484D" }}>
+        <span className="w-full" style={{ color: DANGER }}>
           Couldn&apos;t publish. Try again, or use the admin review queue.
         </span>
       ) : null}

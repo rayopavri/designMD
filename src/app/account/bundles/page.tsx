@@ -10,6 +10,7 @@ import {
   BG,
   BORDER,
   BORDER_SOFT,
+  DANGER,
   INK,
   LIME,
   MONO,
@@ -81,8 +82,8 @@ const STATUS_VISUALS: Record<string, StatusVisual> = {
   personal: { label: "draft", color: MUTED },
   pending_review: { label: "in review", color: "#F5A623" },
   published: { label: "published", color: LIME },
-  flagged: { label: "flagged", color: "#E5484D" },
-  rejected: { label: "rejected", color: "#E5484D" },
+  flagged: { label: "flagged", color: DANGER },
+  rejected: { label: "rejected", color: DANGER },
   archived: { label: "archived", color: MUTED },
 };
 
@@ -204,7 +205,7 @@ function OwnerActions({
             className="rounded-md border px-2.5 py-1 text-[11.5px] disabled:opacity-50"
             style={{
               borderColor: BORDER,
-              color: a === "delete" ? "#E5484D" : a === "submit" ? INK : SUB,
+              color: a === "delete" ? DANGER : a === "submit" ? INK : SUB,
               fontFamily: MONO,
             }}
           >
@@ -216,7 +217,7 @@ function OwnerActions({
         <span
           role="status"
           className="text-[11.5px] w-full sm:w-auto"
-          style={{ color: message.error ? "#E5484D" : SUB }}
+          style={{ color: message.error ? DANGER : SUB }}
         >
           {message.text}
         </span>

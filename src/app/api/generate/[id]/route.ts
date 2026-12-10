@@ -17,6 +17,7 @@ import {
 } from '@/lib/auth/generation-job-status-route';
 import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
 import { refundFreeGenerationForJob } from '@/lib/rate-limit';
+import { UUID_RE } from '@/lib/security/uuid';
 
 export const runtime = 'nodejs';
 
@@ -24,7 +25,6 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const productionDependencies: GenerationJobStatusDependencies = {
   async findJob(id) {

@@ -6,18 +6,19 @@
  *   parsing-computed     → pull CSS vars + dominant hexes + tailwind classes
  *   extracting           → Gemini Flash (vision + computed): structured tokens
  *   resolving-orphans    → wire unmounted color/typography tokens
- *   persisting           → write draft bundle (status=personal)
+ *   persisting           → write draft bundle (status=personal, unguessable slug)
  *
- * Phase 2 (Sonnet design.md + lint + score) lives in author-design-md.ts.
- * Splitting was forced by Vercel's function cap — the Sonnet call alone takes
- * 25-35s. Phase 1 persists its outputs (brand, trimmed markdown, draft
- * bundleId) onto generation_jobs.phase_payload, sets phase='author', then
- * enqueues Phase 2 + Phase 3 with a thin { jobId }. Those workers hydrate from
+ * Phase 2 (Gemini DESIGN.md + lint + score) lives in author-design-md.ts and
+ * Phase 3 (Claude companion prompt) in generate-companion-task.ts; they are
+ * separate workers for parallelism and retry isolation. Phase 1 persists its
+ * outputs (brand, trimmed markdown, draft bundleId) onto
+ * generation_jobs.phase_payload, sets phase='author', then enqueues Phase 2
+ * (and Phase 3 for fresh runs) with a thin { jobId }. Those workers hydrate from
  * the DB, so a dropped message is recovered by the supervisor as a resume of
  * the current phase — never a re-scrape.
  */
 import { normalizePageLanguage } from '@/lib/ai/provenance';
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { isUniqueViolation } from '@/lib/db/errors';
 import { bundles, categories, generationJobs } from '@/lib/db/schema';
@@ -35,10 +36,16 @@ import {
 import { resolveOrphans } from '@/lib/generator/resolve-orphans';
 import { extractDomain } from '@/lib/generator/url';
 import { draftSlug } from '@/lib/generator/slug';
-import { dispatchReady } from '@/lib/generator/batch';
 import type { AuthorPhasePayload, RerunBundleFields } from '@/lib/generator/phase-payload';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { safeDiagnosticUrl } from '@/lib/security/diagnostics';
+import { failGenerationJob, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
+const TAG = 'scrape-and-extract';
+const setJobStep = (jobId: string, step: string, stamps?: Partial<typeof generationJobs.$inferInsert>) =>
+  setJobStepShared(TAG, jobId, step, stamps);
+const failJob = (jobId: string, step: string, err: unknown, batchId?: string | null) =>
+  failGenerationJob({ tag: TAG, jobId, step, err, batchId });
+
 
 // QStash payloads are capped at 1MB. Trim the scraped markdown before
 // passing to Phase 2 — design.md authoring only needs a representative
@@ -347,60 +354,6 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
 
   // Phase 1 ends here. The job stays `running` with phase='author' until Phase
   // 2 picks it up (or the supervisor resumes it) and advances the step.
-}
-
-// ─── Helpers ─────────────────────────────────────────────────
-
-async function setJobStep(
-  jobId: string,
-  step: string,
-  stamps?: Partial<typeof generationJobs.$inferInsert>,
-): Promise<void> {
-  try {
-    await db
-      .update(generationJobs)
-      .set({ status: 'running', currentStep: step, updatedAt: new Date(), ...stamps })
-      .where(eq(generationJobs.id, jobId));
-  } catch (err) {
-    // If the per-stage telemetry columns don't exist yet (migration not
-    // applied), retry without stamps so the pipeline keeps moving. Only
-    // bail if even the bare update fails.
-    if (!stamps) throw err;
-    console.warn(
-      `[scrape-and-extract] setJobStep with stamps failed (${safeGenerationErrorDetail(err)}) — retrying without telemetry columns`,
-    );
-    await db
-      .update(generationJobs)
-      .set({ status: 'running', currentStep: step, updatedAt: new Date() })
-      .where(eq(generationJobs.id, jobId));
-  }
-}
-
-async function failJob(jobId: string, step: string, err: unknown, batchId?: string | null): Promise<void> {
-  const message = safeGenerationErrorDetail(err);
-  console.error(`[scrape-and-extract] job ${jobId} failed at ${step}:`, message);
-  await db
-    .update(generationJobs)
-    .set({
-      status: 'failed',
-      errorStep: step,
-      errorMessage: message.slice(0, 1000),
-      phasePayload: null,
-      // An uploaded screenshot is only needed while the run is going.
-      imageData: null,
-      updatedAt: new Date(),
-    })
-    .where(eq(generationJobs.id, jobId));
-  // Batch job failed → its slot is now free. Refill immediately rather than
-  // waiting for the next cron tick. Best-effort: the supervisor backstops this.
-  if (batchId) {
-    await dispatchReady().catch((dispatchErr) =>
-      console.error(
-        `[scrape-and-extract] dispatchReady after fail (${jobId}) failed:`,
-        safeGenerationErrorDetail(dispatchErr),
-      ),
-    );
-  }
 }
 
 async function writeDraftBundle(input: {

@@ -15,6 +15,7 @@ import {
   VIOLET,
 } from "@/lib/ui-data/tokens";
 import { useAuth } from "@/lib/ui-data/mockAuth";
+import { ANON_FREE_RUNS, SIGNED_IN_RUNS_PER_HOUR } from "@/lib/rate-limit/config";
 
 export function HomeSignIn() {
   const { user } = useAuth();
@@ -31,7 +32,7 @@ export function HomeSignIn() {
               Pick up where you left off.
             </p>
             <p className="text-[13px]" style={{ color: MUTED }}>
-              10 generations/hour · saved to your account · byline on every design skill you publish
+              {SIGNED_IN_RUNS_PER_HOUR} generations/hour · saved to your account · byline on every design skill you publish
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
@@ -78,8 +79,8 @@ export function HomeSignIn() {
               <span style={{ color: SUB }}>Get credited.</span>
             </h2>
             <p className="text-[16px] leading-[1.65]" style={{ color: SUB }}>
-              Submit a design skill under your name. Build a public profile. 10 generations per hour instead of 3 — your work
-              persists and is saved to your account.
+              Submit a design skill under your name. Build a public profile. {SIGNED_IN_RUNS_PER_HOUR} generations an hour instead of{" "}
+              {ANON_FREE_RUNS} free run, and your work is saved to your account.
             </p>
           </div>
 

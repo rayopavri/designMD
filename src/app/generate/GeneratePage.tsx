@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Globe, Image as ImageIcon, Loader2, RefreshCw, ShieldCheck, Upload, X as XIcon } from "lucide-react";
+import { Check, Globe, Image as ImageIcon, Loader2, RefreshCw, Upload, X as XIcon } from "lucide-react";
 import { SectionLabel } from "@/components/ui/Shell";
 import { saveActiveGenJob, clearActiveGenJob, readStoredJob } from "@/hooks/useActiveGenJob";
 import {
@@ -28,6 +28,7 @@ import {
   MAX_UPLOAD_BYTES,
 } from "@/lib/image/compress";
 import { parseSiteInput } from "@/lib/generator/url";
+import { ANON_FREE_RUNS, SIGNED_IN_RUNS_PER_HOUR } from "@/lib/rate-limit/config";
 import { NETWORK_ERROR_MESSAGE, existingBundleMessage, rateLimitSignInPrompt, startErrorMessage } from "@/lib/generator/start-errors";
 
 type Status = "idle" | "running" | "done" | "failed";
@@ -284,7 +285,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const [status, setStatus] = useState<Status>("idle");
   const [stepIdx, setStepIdx] = useState(-1);
   const [validation, setValidation] = useState<string | null>(null);
-  const timersRef = useRef<number[]>([]);
   const [existingSlug, setExistingSlug] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [backgroundMsg, setBackgroundMsg] = useState<string | null>(null);
@@ -426,7 +426,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         setValidation("Give the brand a name so we can title the design skill.");
         return;
       }
-      clearTimers();
       stopPolling();
       setStatus("running");
       setStepIdx(0);
@@ -452,7 +451,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       return;
     }
 
-    clearTimers();
     stopPolling();
     setStatus("running");
     setStepIdx(0);
@@ -643,7 +641,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   }
 
   function reset({ keepJob = false }: { keepJob?: boolean } = {}) {
-    clearTimers();
     stopPolling();
     if (!keepJob) clearActiveGenJob();
     setBackgroundMsg(null);
@@ -660,11 +657,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     // wipe what the user just configured; they can clear manually.
   }
 
-  function clearTimers() {
-    timersRef.current.forEach((t) => clearTimeout(t));
-    timersRef.current = [];
-  }
-  useEffect(() => () => { clearTimers(); stopPolling(); }, []);
+  useEffect(() => () => stopPolling(), []);
 
   // Record step transitions for the real-time timer. Closes the previous
   // step's endedAt and opens the new one. Resets cleanly when stepIdx
@@ -957,7 +950,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
 
           <div className="mt-4 text-[11px]" style={{ fontFamily: MONO, color: MUTED }}>
             {status === "idle"
-              ? "1 free run · sign in for 10 an hour · results start as private drafts"
+              ? `${ANON_FREE_RUNS} free run · sign in for ${SIGNED_IN_RUNS_PER_HOUR} an hour · results start as private drafts`
               : status === "running"
               ? `${(elapsedMs / 1000).toFixed(1)}s · step ${stepIdx + 1} of ${steps.length} · ${steps[Math.max(0, Math.min(stepIdx, steps.length - 1))]?.label ?? "starting"}`
               : status === "failed"
@@ -996,7 +989,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                         endedAt: companionDoneAt ? new Date(companionDoneAt).getTime() : null,
                       }
                     : undefined;
-                const isCompliance = s.id === "compliance";
                 return (
                   <div
                     key={s.id}
@@ -1017,8 +1009,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                         <Check className="h-3 w-3" style={{ color: LIME }} />
                       ) : state === "active" ? (
                         <Loader2 className="h-3 w-3 animate-spin" style={{ color: meta.accent }} />
-                      ) : isCompliance ? (
-                        <ShieldCheck className="h-3 w-3" style={{ color: MUTED }} />
                       ) : (
                         <span
                           className="text-[10px]"
@@ -1043,9 +1033,9 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                           className="text-[10.5px] px-1.5 py-0.5 rounded uppercase tracking-[0.18em]"
                           style={{
                             fontFamily: MONO,
-                            color: isCompliance ? LIME : meta.accent,
-                            border: `1px solid ${isCompliance ? LIME : meta.accent}55`,
-                            background: isCompliance ? `${LIME}10` : `${meta.accent}10`,
+                            color: meta.accent,
+                            border: `1px solid ${meta.accent}55`,
+                            background: `${meta.accent}10`,
                           }}
                         >
                           {s.tool}

@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
     // the cookie authorizes later polling of the job it creates.
     const { token: anonToken, isNew } = await getOrCreateAnonToken(userId);
 
-    // Rate-limit gate. Editors are unmetered; signed-in get 10/hour by userId;
+    // Rate-limit gate. Editors are unmetered; signed-in get SIGNED_IN_RUNS_PER_HOUR by userId;
     // anonymous get a single free generation per visitor. The handlers call it
     // only once a new run is really about to start, after input checks, the
     // "already exists" check and in-flight reuse, so a refusal never spends

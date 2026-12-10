@@ -30,7 +30,7 @@ import { Redis } from '@upstash/redis';
 import { env } from '@/lib/env';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { getClientIp } from './ip';
-import { redisRateLimitConfiguration } from './config';
+import { ANON_NETWORK_RUNS_PER_HOUR, SIGNED_IN_RUNS_PER_HOUR, redisRateLimitConfiguration } from './config';
 
 export interface RateLimitResult {
   ok: boolean;
@@ -133,7 +133,7 @@ function signedInLimiter(): Ratelimit | null {
   if (_signedInLimiter) return _signedInLimiter;
   _signedInLimiter = new Ratelimit({
     redis,
-    limiter: Ratelimit.slidingWindow(10, '1 h'),
+    limiter: Ratelimit.slidingWindow(SIGNED_IN_RUNS_PER_HOUR, '1 h'),
     analytics: true,
     prefix: 'rl:generate:user',
   });
@@ -149,7 +149,7 @@ function anonIpLimiter(): Ratelimit | null {
   if (_anonIpLimiter) return _anonIpLimiter;
   _anonIpLimiter = new Ratelimit({
     redis,
-    limiter: Ratelimit.slidingWindow(3, '1 h'),
+    limiter: Ratelimit.slidingWindow(ANON_NETWORK_RUNS_PER_HOUR, '1 h'),
     analytics: true,
     prefix: 'rl:generate:anon-ip',
   });

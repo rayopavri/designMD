@@ -8,6 +8,7 @@ import { cache } from 'react';
 import { and, arrayOverlaps, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles, categories, generationJobs } from '@/lib/db/schema';
+import { UUID_RE } from '@/lib/security/uuid';
 
 export interface BundleListFilters {
   category?: string; // category slug
@@ -382,7 +383,6 @@ const bundleDetailColumns = {
   updatedAt: bundles.updatedAt,
 } as const;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Returns the bundle if it exists AND belongs to `userId`. Bypasses
@@ -486,11 +486,6 @@ export const getVisibleBundleBySlug = cache(async (slug: string): Promise<Bundle
     return row ? ({ ...row, previewImageUrl: null } as BundleDetail) : null;
   }
 });
-
-/** @deprecated use getVisibleBundleBySlug. Kept as an alias for any
- * callers we haven't migrated yet — same query path now returns
- * non-archived too. */
-export const getPublishedBundleBySlug = getVisibleBundleBySlug;
 
 // ─── Owner list query ─────────────────────────────────────────
 // Used by /account/bundles — returns every bundle the user created,

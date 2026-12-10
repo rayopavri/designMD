@@ -22,6 +22,7 @@ import { db } from '@/lib/db/client';
 import { generationJobs } from '@/lib/db/schema';
 import { isCronAuthorized } from '@/lib/security/cron-auth';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { checkGenerationFailures } from '@/lib/generator/failure-alert';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -107,12 +108,16 @@ export async function GET(req: NextRequest) {
       )
       .returning({ id: generationJobs.id });
 
+    // 4. Email an alert if generations are failing on our side (at most hourly).
+    const alerted = await checkGenerationFailures();
+
     const elapsedMs = Date.now() - startedAt;
     return NextResponse.json({
       ok: true,
       ping: row?.ping ?? null,
       expiredJobs: expired.length,
       purgedScreenshots: purged.length,
+      failureAlertSent: alerted,
       elapsedMs,
     });
   } catch (err) {

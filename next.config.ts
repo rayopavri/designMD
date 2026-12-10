@@ -75,7 +75,13 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // SAMEORIGIN rather than DENY — see the frame-ancestors comment above.
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'Content-Security-Policy-Report-Only', value: csp },
+          // Report-only until CSP_ENFORCE=true is set in Vercel (then
+          // redeploy): flip it once the browser console on the live site
+          // shows no CSP reports for sign-in, generate and a library page.
+          {
+            key: process.env.CSP_ENFORCE === 'true' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only',
+            value: csp,
+          },
         ],
       },
     ];

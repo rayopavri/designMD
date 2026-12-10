@@ -2,8 +2,8 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles, categories, userFavorites } from '@/lib/db/schema';
 import type { UserBundleListItem } from './bundles';
+import { UUID_RE } from '@/lib/security/uuid';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function listUserFavorites(userId: string): Promise<UserBundleListItem[]> {
   if (!UUID_RE.test(userId)) return [];
