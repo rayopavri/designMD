@@ -22,6 +22,7 @@ import { generateCompanionPrompt } from '@/lib/ai/generate-companion-prompt';
 import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generator/phase-payload';
 import { perf } from '@/lib/generator/perf-log';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
+import { revalidateBundlePages } from '@/lib/generator/revalidate-bundle';
 
 const RETRY_IF_FAILED_WITHIN_MS = 25_000;
 const RETRY_DELAY_MS = 3_000;
@@ -122,6 +123,8 @@ export async function runGenerateCompanion(payload: GenerateCompanionPayload): P
     await markFailed(bundleId, message);
     await stampJob(jobId, { companionDoneAt: new Date() });
   }
+  // Show the new companion (or its failure) on the page right away.
+  await revalidateBundlePages(bundleId);
 }
 
 async function markFailed(bundleId: string, reason: string): Promise<void> {

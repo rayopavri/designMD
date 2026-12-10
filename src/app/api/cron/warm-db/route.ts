@@ -17,6 +17,7 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 import { db } from '@/lib/db/client';
 import { generationJobs } from '@/lib/db/schema';
 import { isCronAuthorized } from '@/lib/security/cron-auth';
@@ -33,7 +34,8 @@ export const maxDuration = 15;
 // last-resort caps; healthy workers advance updatedAt between provider
 // substages, each of which is bounded at 150s or less. Five minutes without
 // progress therefore indicates a stale single-generation job.
-const STUCK_JOB_AGE_MS = 5 * 60_000;
+// Same lease as the batch supervisor (run-timing.ts).
+const STUCK_JOB_AGE_MS = RUN_LEASE_MS;
 
 export async function GET(req: NextRequest) {
   const nodeEnv = process.env.NODE_ENV ?? 'development';

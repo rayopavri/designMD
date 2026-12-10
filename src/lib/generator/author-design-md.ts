@@ -26,6 +26,7 @@ import { dispatchReady } from '@/lib/generator/batch';
 import { enqueueTask } from '@/lib/queue';
 import { liveBundleWhere } from '@/lib/generator/bundle-guards';
 import { publishedSlug } from '@/lib/generator/slug';
+import { revalidateBundlePages } from '@/lib/generator/revalidate-bundle';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generator/phase-payload';
 import { scoreFromLint } from '@/lib/generator/coverage';
@@ -270,6 +271,9 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
         updatedAt: new Date(),
       })
       .where(eq(generationJobs.id, jobId));
+
+    // Show the finished DESIGN.md (or re-run) on its page right away.
+    await revalidateBundlePages(bundleId);
 
     // Re-runs write the companion only now, after the new DESIGN.md is in, so a
     // failed re-run never pairs the old DESIGN.md with a new companion.

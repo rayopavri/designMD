@@ -18,7 +18,7 @@
  */
 import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
@@ -29,6 +29,7 @@ import { invalidateSearchIndex } from '@/lib/search';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { checkOwnerAction, checkSubmitQuality } from '@/lib/generator/owner-actions';
 import { draftSlug } from '@/lib/generator/slug';
+import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 
 export const runtime = 'nodejs';
 
@@ -38,11 +39,22 @@ interface RouteContext {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const Body = z.object({ action: z.enum(['delete', 'unpublish', 'regenerate', 'submit', 'withdraw']) });
-// Same rule as the admin re-run: a running job silent for 4+ minutes is stuck.
-const STUCK_JOB_MS = 4 * 60 * 1000;
-const STUCK_QUEUED_MS = 10 * 60 * 1000;
+
 
 export async function POST(req: NextRequest, ctx: RouteContext) {
+  try {
+    return await handleAction(req, ctx);
+  } catch (err) {
+    if (err instanceof Response) return err;
+    console.error('[me/bundles actions] failed:', safeDiagnosticErrorDetail(err));
+    return NextResponse.json(
+      { error: 'action_failed', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
+      { status: 500 },
+    );
+  }
+}
+
+async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Response> {
   let user;
   try {
     user = await requireAuth();
@@ -163,7 +175,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   if (inFlight) {
     const silentFor = Date.now() - new Date(inFlight.updatedAt).getTime();
     // A queued job that never started (lost queue message) is stuck too.
-    const stuck = silentFor > (inFlight.status === 'running' ? STUCK_JOB_MS : STUCK_QUEUED_MS);
+    const stuck = silentFor > RUN_LEASE_MS;
     if (!stuck) {
       return NextResponse.json(
         { error: 'in_progress', message: 'This design skill is already being re-run. Check back in a few minutes.' },
@@ -240,7 +252,14 @@ async function findActiveRun(bundleId: string): Promise<boolean> {
   const [run] = await db
     .select({ id: generationJobs.id })
     .from(generationJobs)
-    .where(and(eq(generationJobs.targetBundleId, bundleId), inArray(generationJobs.status, ['queued', 'running'])))
+    .where(
+      and(
+        eq(generationJobs.targetBundleId, bundleId),
+        inArray(generationJobs.status, ['queued', 'running']),
+        // A run silent past the lease is dead: it must not block Submit.
+        gt(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
+      ),
+    )
     .limit(1);
   return Boolean(run);
 }

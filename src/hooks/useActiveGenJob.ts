@@ -1,21 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { RUN_REPORTED_TIMEOUT_MS } from "@/lib/generator/run-timing";
 
 const STORAGE_KEY = "gen_job";
 // Fired when the stored job changes in this tab, so the top-bar pill (mounted
 // once in the root layout) picks up a run started or stopped after load.
 const CHANGE_EVENT = "gen-job-change";
 const POLL_MS = 3000;
-// On Vercel Hobby each phase caps at 60s; with QStash hops plus one retry per
-// phase a healthy run still finishes well under ~5 min.
+// A healthy run finishes in a few minutes (see run-timing.ts).
 // MAX_AGE_MS gates cold page-load recovery from localStorage.
 // MAX_POLL_MS stops an in-progress polling loop so it never runs forever.
 const MAX_AGE_MS = 10 * 60 * 1000;
-const MAX_POLL_MS = 8 * 60 * 1000;
+const MAX_POLL_MS = RUN_REPORTED_TIMEOUT_MS;
 
 export interface ActiveGenJob {
   jobId: string;
+  /** The run ended (or we stopped waiting); /generate no longer watches it. */
+  finished: boolean;
   url: string;
   status: "queued" | "running" | "completed" | "failed";
   currentStep: string | null;
@@ -101,10 +103,11 @@ export function useActiveGenJob(): ActiveGenJob | null {
       // also detects stuck rows via its own staleness check, but this ensures
       // the UI never loops forever even if both checks race.
       if (!stored!.finishedAt && Date.now() - stored!.startedAt > MAX_POLL_MS) {
-        clearActiveGenJob();
+        // Keep it, marked finished, so the "may still finish" link stays.
+        markStoredJobFinished(stored!.jobId);
         setJob((prev) =>
           prev
-            ? { ...prev, status: "failed", currentStep: "Taking longer than usual, may still finish" }
+            ? { ...prev, finished: true, status: "failed", currentStep: "Taking longer than usual, may still finish" }
             : null
         );
         return;
@@ -128,6 +131,7 @@ export function useActiveGenJob(): ActiveGenJob | null {
         };
         const next: ActiveGenJob = {
           jobId: stored!.jobId,
+          finished: Boolean(stored!.finishedAt) || data.status === "completed" || data.status === "failed",
           url: stored!.url,
           status: data.status,
           currentStep: data.currentStep,

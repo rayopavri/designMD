@@ -23,6 +23,7 @@ import { bundles, generationJobs } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
 import { enqueueTask } from '@/lib/queue';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 
 export const runtime = 'nodejs';
 
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     // worker was terminated before it wrote a terminal
     // status, and the supervisor's 7-min reaper hasn't caught it yet). Allow the
     // replacement by marking it failed first; queued jobs are always live.
-    const STUCK_THRESHOLD_MS = 4 * 60 * 1000;
+    const STUCK_THRESHOLD_MS = RUN_LEASE_MS;
     const isStuck =
       inFlight.status === 'running' &&
       Date.now() - new Date(inFlight.updatedAt).getTime() > STUCK_THRESHOLD_MS;

@@ -1,3 +1,4 @@
+import { RUN_REPORTED_TIMEOUT_MS } from '@/lib/generator/run-timing';
 import {
   canReadGenerationJob,
   type GenerationJobAccess,
@@ -6,7 +7,6 @@ import {
   safeGenerationErrorDetail,
 } from './job-access';
 
-const STALE_JOB_MS = 8 * 60 * 1000;
 
 type GenerationJobStatusRecord = GenerationJobForPublicStatus & GenerationJobAccess;
 
@@ -34,7 +34,7 @@ export async function getAuthorizedGenerationJobStatus(
     const isStuck =
       (job.status === 'running' || job.status === 'queued') &&
       job.updatedAt != null &&
-      dependencies.now() - new Date(job.updatedAt).getTime() > STALE_JOB_MS;
+      dependencies.now() - new Date(job.updatedAt).getTime() > RUN_REPORTED_TIMEOUT_MS;
     const resultBundleSlug = job.resultBundleId
       ? await dependencies.findBundleSlug(job.resultBundleId)
       : null;

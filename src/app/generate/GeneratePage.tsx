@@ -32,6 +32,9 @@ import { NETWORK_ERROR_MESSAGE, existingBundleMessage, rateLimitSignInPrompt, st
 
 type Status = "idle" | "running" | "done" | "failed";
 
+// Upload runs are stored for the progress pill as "upload:<brand name>".
+const UPLOAD_JOB_PREFIX = "upload:";
+
 // Public failure codes from publicGenerationError() (src/lib/auth/job-access.ts)
 // mapped to copy a person can act on. The raw codes are never shown.
 interface JobErrorCopy {
@@ -312,8 +315,15 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   // page visit and reconnect to it so the user doesn't lose progress.
   useEffect(() => {
     const stored = readStoredJob();
-    if (!stored) return;
-    setUrl(stored.url);
+    // A run that already ended is shown by the top-bar pill (with its link);
+    // reopening it here would bounce a new visit to the old result.
+    if (!stored || stored.finishedAt) return;
+    if (stored.url.startsWith(UPLOAD_JOB_PREFIX)) {
+      setBundleMode("upload");
+      setBrandName(stored.url.slice(UPLOAD_JOB_PREFIX.length));
+    } else {
+      setUrl(stored.url);
+    }
     setStatus("running");
     setStepIdx(0);
     pollJob(stored.jobId);
@@ -535,7 +545,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         return;
       }
       const body = (await res.json()) as { jobId: string };
-      saveActiveGenJob(body.jobId, `upload:${name}`);
+      saveActiveGenJob(body.jobId, `${UPLOAD_JOB_PREFIX}${name}`);
       pollJob(body.jobId);
     } catch (err) {
       setErrorMsg(NETWORK_ERROR_MESSAGE);
@@ -876,6 +886,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
 
           {validation ? (
             <div
+              role="alert"
               className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[11.5px]"
               style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
             >
@@ -885,6 +896,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
 
           {status === "failed" && errorMsg ? (
             <div
+              role="alert"
               className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[11.5px] max-w-2xl text-left"
               style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
             >
@@ -909,6 +921,15 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               ) : null}
             </div>
           ) : null}
+
+          {/* Screen readers hear each pipeline step as it starts. */}
+          <div aria-live="polite" className="sr-only">
+            {status === "running" && stepIdx >= 0 && stepIdx < steps.length
+              ? `Step ${stepIdx + 1} of ${steps.length}: ${steps[stepIdx]?.label}`
+              : status === "done"
+                ? "Done. Opening your design skill."
+                : ""}
+          </div>
 
           {backgroundMsg ? (
             <div role="status" className="mt-4 text-[11.5px] leading-[1.6]" style={{ fontFamily: MONO, color: SUB }}>

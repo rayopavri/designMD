@@ -7,7 +7,6 @@ import {
   BORDER_SOFT,
   INK,
   INK_ON_LIGHT,
-  LIME,
   MONO,
   MUTED,
   SUB,
@@ -17,6 +16,7 @@ import {
 } from "@/lib/ui-data/tokens";
 import { type Bundle } from "@/lib/ui-data/bundles";
 import { PreviewPane } from "./PreviewPane";
+import { COMPANION_GIVE_UP_MS } from "@/lib/generator/run-timing";
 
 export type CompanionTab = "preview" | "design.md" | "companion";
 
@@ -36,6 +36,8 @@ export function CompanionSection({
   setTab: (t: CompanionTab) => void;
   n: string;
 }) {
+  // Only private drafts made from a URL can be re-run (owner-actions.ts).
+  const canRerun = Boolean(bundle.url) && bundle.lifecycleStatus === "personal";
   return (
     <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
       <div className="mx-auto max-w-6xl px-6 lg:px-8 py-16">
@@ -92,18 +94,18 @@ export function CompanionSection({
                   <>
                     <span>{bundle.tokens.toLocaleString()} tokens</span>
                     <span className="inline-flex items-center gap-1.5" style={{ color: INK }}>
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
-                      {bundle.coverage}% coverage
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: MUTED }} />
+                      {bundle.coverage}% complete
                     </span>
                   </>
                 }
               />
             ) : bundle.companionStatus === "pending" && companionLooksStuck(bundle.updatedAt) ? (
-              <CompanionFailed stuck />
+              <CompanionFailed stuck canRerun={canRerun} />
             ) : bundle.companionStatus === "pending" ? (
               <CompanionPending />
             ) : bundle.companionStatus === "failed" ? (
-              <CompanionFailed />
+              <CompanionFailed canRerun={canRerun} />
             ) : (
               <CodePanel
                 title={`${bundle.name.toLowerCase()} / companion.md`}
@@ -148,7 +150,7 @@ function CompanionPending() {
 
 // A companion still "pending" this long after the bundle last changed is not
 // coming: the worker's whole budget is 3 minutes. Say so instead of spinning.
-const COMPANION_STUCK_AFTER_MS = 8 * 60 * 1000;
+const COMPANION_STUCK_AFTER_MS = COMPANION_GIVE_UP_MS;
 
 function companionLooksStuck(updatedAt: string | undefined): boolean {
   if (!updatedAt) return false;
@@ -156,7 +158,7 @@ function companionLooksStuck(updatedAt: string | undefined): boolean {
   return Number.isFinite(t) && Date.now() - t > COMPANION_STUCK_AFTER_MS;
 }
 
-function CompanionFailed({ stuck = false }: { stuck?: boolean }) {
+function CompanionFailed({ stuck = false, canRerun }: { stuck?: boolean; canRerun: boolean }) {
   return (
     <div
       className="rounded-lg border p-8 flex flex-col items-center justify-center gap-3 text-center"
@@ -167,8 +169,10 @@ function CompanionFailed({ stuck = false }: { stuck?: boolean }) {
       </div>
       <div className="text-[11px] max-w-sm" style={{ color: SUB, fontFamily: MONO }}>
         {stuck ? "It didn't finish. " : "It couldn't be written. "}
-        The design.md is complete and usable on its own. If this design skill is yours, re-run it from Your design
-        skills to try again.
+        The design.md is complete and usable on its own.
+        {canRerun
+          ? " If this design skill is yours, re-run it from Your design skills to try again."
+          : " You can still give the DESIGN.md to your AI tool directly."}
       </div>
     </div>
   );

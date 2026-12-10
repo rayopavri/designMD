@@ -22,7 +22,7 @@
  */
 import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
@@ -39,6 +39,7 @@ import {
   type ExistingBundleReason,
 } from '@/lib/generator/existing-bundle';
 import { enqueueTask } from '@/lib/queue';
+import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 import { linkFreeGenerationToJob, rateLimitGenerate, releaseFreeGeneration } from '@/lib/rate-limit';
 import {
   isMultipartFormData,
@@ -172,7 +173,6 @@ async function handleUrl(
   // resumes watching it, instead of linking to its half-written draft or
   // starting a second one. Skip runs silent for 4+ min: they exceed every
   // provider timeout and the supervisor's 7-min lease takes over from there.
-  const STALE_JOB_MS = 4 * 60 * 1000;
   const viewerJobs = userId
     ? eq(generationJobs.userId, userId)
     : anonToken
@@ -195,7 +195,7 @@ async function handleUrl(
       const isStale =
         inflight &&
         inflight.updatedAt != null &&
-        Date.now() - new Date(inflight.updatedAt).getTime() > STALE_JOB_MS;
+        Date.now() - new Date(inflight.updatedAt).getTime() > RUN_LEASE_MS;
       if (inflight && !isStale) {
         return NextResponse.json(
           { jobId: inflight.id, status: inflight.status, currentStep: inflight.currentStep ?? null },
@@ -249,16 +249,20 @@ async function handleUrl(
     // The viewer's own draft with no DESIGN.md yet: if a run (a re-run, say)
     // is still writing it, hand that run back so the page keeps watching it
     // instead of linking to an empty draft.
+    let ownEmptyDraftFreed = false;
     if (decision.kind === 'block' && decision.reason === 'yours' && !existing.hasDesignMd) {
-      const running = await activeRunForBundle(existing.id).catch(() => null);
+      const running = await activeRunForBundle(existing.id).catch(() => undefined);
       if (running) {
         return NextResponse.json(
           { jobId: running.id, status: running.status, currentStep: running.currentStep ?? null },
           { status: 202 },
         );
       }
+      // Their own draft, still empty, and nothing is writing it: the run that
+      // made it died. Clear it so "try again" works right away.
+      if (running === null) ownEmptyDraftFreed = await archiveFreedDraft(existing, 'own_empty');
     }
-    if (decision.kind === 'block' || !(await archiveFreedDraft(existing, decision.why))) {
+    if (!ownEmptyDraftFreed && (decision.kind === 'block' || !(await archiveFreedDraft(existing, decision.why)))) {
       return existingBundleResponse(
         existing,
         decision.kind === 'block' ? decision.reason : decision.why === 'abandoned' ? 'in_progress' : 'draft_held',
@@ -467,10 +471,12 @@ async function anonViewerMadeBundle(bundleId: string, anonToken: string): Promis
 // conditions so a draft that changed in the meantime is left alone.
 async function archiveFreedDraft(
   existing: ExistingBundle,
-  why: 'abandoned' | 'stale_draft',
+  why: 'abandoned' | 'stale_draft' | 'own_empty',
 ): Promise<boolean> {
   const conditions =
-    why === 'abandoned'
+    why === 'own_empty'
+      ? isNull(bundles.designMd)
+      : why === 'abandoned'
       ? and(
           isNull(bundles.designMd),
           lt(bundles.createdAt, new Date(Date.now() - ABANDONED_DRAFT_AGE_MS)),
@@ -506,7 +512,7 @@ async function activeRunForBundle(bundleId: string) {
       and(
         or(eq(generationJobs.resultBundleId, bundleId), eq(generationJobs.targetBundleId, bundleId)),
         inArray(generationJobs.status, ['queued', 'running']),
-        sql`${generationJobs.updatedAt} > now() - interval '4 minutes'`,
+        gt(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
       ),
     )
     .limit(1);

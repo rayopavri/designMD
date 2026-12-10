@@ -394,7 +394,10 @@ function YourBundles() {
         const json = (await res.json()) as { data: UserBundle[] };
         if (!cancelled) setItems(json.data ?? []);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load");
+        console.error("[account/bundles] load failed:", err);
+        if (!cancelled) {
+          setError("We couldn't load your design skills just now. Refresh the page in a minute to try again.");
+        }
       }
     })();
     return () => {

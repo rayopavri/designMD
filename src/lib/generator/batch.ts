@@ -23,6 +23,7 @@ import { generationJobs } from '@/lib/db/schema';
 import { enqueueTask, type TaskName } from '@/lib/queue';
 import { env } from '@/lib/env';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
+import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 
 // Arbitrary app-wide constant identifying the advisory lock that serializes
 // batch dispatch. pg_advisory_xact_lock is transaction-scoped (released on
@@ -35,7 +36,7 @@ const DISPATCH_LOCK_KEY = 4_727_001;
 // cleanup margin so we never reap a worker that is legitimately still
 // executing. A QStash retry bumps updated_at at its first step, so this is
 // measured from the last sign of progress, not from job creation.
-const LEASE_MS = 420_000; // 7 minutes
+const LEASE_MS = RUN_LEASE_MS; // 7 minutes (run-timing.ts)
 
 // Total dispatch attempts (initial + reaper resumes) before a stuck job is
 // failed. attempts starts at 1, so this permits exactly one reaper resume:

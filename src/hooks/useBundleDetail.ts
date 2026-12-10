@@ -14,6 +14,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { COMPANION_GIVE_UP_MS } from '@/lib/generator/run-timing';
 import { type BundleItem } from '@/lib/ui-data/items';
 import {
   type ApiBundleDetail,
@@ -119,7 +120,11 @@ export function useBundleDetail(
     if (!slug || item?.type !== 'bundle') return;
     const b = item.bundle;
 
-    const companionPending = b.companionStatus === 'pending';
+    // Stop waiting once the companion is past the point where the page says
+    // it isn't coming (same rule as CompanionSection), so old pages with a
+    // lost companion don't poll on every visit.
+    const companionPending =
+      b.companionStatus === 'pending' && isWithinLastMinutes(b.updatedAt, COMPANION_GIVE_UP_MS / 60_000);
     // A screenshot can still be in flight only for URL-sourced bundles
     // (uploads never produce one — `url` is empty) updated recently enough for
     // the capture task to plausibly still be running. The attempt cap is the

@@ -41,6 +41,7 @@ const NAV: NavItem[] = [
 ];
 
 const STEP_LABELS: Record<string, string> = {
+  "queued": "starting",
   "scraping": "reading the page",
   "parsing-computed": "reading styles",
   "extracting": "finding the design",
@@ -54,7 +55,10 @@ const STEP_LABELS: Record<string, string> = {
 
 function GenPill() {
   const job = useActiveGenJob();
+  const location = usePathname();
   if (!job) return null;
+  // /generate shows its own progress for a run it is still watching.
+  if (!job.finished && location.startsWith("/generate")) return null;
 
   const dismiss = (
     <button
