@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-10** (Owner controls, editor publish confirmation, free-run refunds)
+> Last updated: **2026-12-10** (Honest run timing, stop-watching, page language)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-10** - "In about a minute" timing copy; mid-run "cancel" becomes "stop watching" with a note that the run continues, and the top-bar pill picks up new runs; the page's language reaches the DESIGN.md writer and the result page (48b85b7)
 - [x] **2026-12-10** - Owners can re-run, unpublish and delete their design skills; week-old drafts by others stop blocking a website; editor generations need a one-click publish after checking the screenshot; drafts say anyone with the link can view them; failed anonymous free runs are refunded and the network limit has its own message (77ee1c2)
 - [x] **2026-12-10** - Show the source page, capture date and observed-vs-inferred token counts on results; coverage labelled as completeness; "based on" + "reference only" replace "by {brand}" + MIT; unready companion prompt hidden from the zip and retried once (602c09b)
 - [x] **2026-12-10** - Free URLs locked by failed runs' empty drafts, replace the fake "done" on duplicate URLs with honest copy, plain-language start errors, and a specific "page too sparse" message (a669057)
