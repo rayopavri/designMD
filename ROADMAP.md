@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-10** (Review 2 phase 4: confidence in file, race fix, tests)
+> Last updated: **2026-12-10** (QA + security fixes 1-5)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-10** - QA + security fixes: unguessable draft addresses (clean on publish), screenshots deleted after failed runs, no ghost queued runs, atomic anonymous free run, sign-out revokes the session (c8e964a)
 - [x] **2026-12-10** - Review 2 phase 4: '# inferred' token markers in DESIGN.md + confidence passed to the companion; 'this address' wording; fixed wrapped unique-violation detection (race, email, handle); tests for race, delete-mid-run and every 409 reason (3152c2e)
 - [x] **2026-12-10** - Review 2 phase 3: separate not-found / site-down / couldn't-open / blocked errors with matching labels; upload error copy; 'done, checks didn't run'; resume own in-flight run; 'What you'll get' panel; one name and plain steps; progress pill on mobile with dismiss; URL kept through sign-in (293f8dc)
 - [x] **2026-12-10** - Review 2 phase 2: runs stay private until the owner submits (with withdraw and plain reasons); status bar at the top of results; quota spent only on real runs; companion 'pending forever' cause fixed and honest wait copy; atomic re-runs with live status; anonymous creators recognised (aeea090)
