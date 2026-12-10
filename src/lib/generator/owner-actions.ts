@@ -1,11 +1,45 @@
 // What the owner of a design skill may do with it from "Your design skills".
 // Editors keep their own, wider controls in the admin area.
 
-export type OwnerAction = 'delete' | 'unpublish' | 'regenerate';
+export type OwnerAction = 'delete' | 'unpublish' | 'regenerate' | 'submit' | 'withdraw';
+
+/** Minimum coverage to submit a draft to the library (also the old auto-promote bar). */
+export const SUBMIT_MIN_COVERAGE = 40;
+
+export type QualityCheck = { ok: true } | { ok: false; reasons: string[] };
+
+/**
+ * Whether a finished draft clears the bar for the review queue, with the
+ * reasons in plain words when it doesn't. The checker's error count comes
+ * from the lint summary stored in review_notes ("errors=N").
+ */
+export function checkSubmitQuality(input: {
+  hasDesignMd: boolean;
+  coverageScore: number | null;
+  reviewNotes: string | null;
+}): QualityCheck {
+  if (!input.hasDesignMd) return { ok: false, reasons: ['The DESIGN.md is still being written.'] };
+  const reasons: string[] = [];
+  const errors = Number(/errors=(\d+)/.exec(input.reviewNotes ?? '')?.[1] ?? NaN);
+  if (Number.isNaN(errors)) {
+    reasons.push("The DESIGN.md checker hasn't run on this version. Re-run it first.");
+  } else if (errors > 0) {
+    reasons.push(
+      `The DESIGN.md checker found ${errors} ${errors === 1 ? 'error' : 'errors'} (broken tokens or references). Re-run to try again.`,
+    );
+  }
+  const coverage = input.coverageScore ?? 0;
+  if (coverage < SUBMIT_MIN_COVERAGE) {
+    reasons.push(
+      `It covers ${coverage}% of a full design system; the library needs at least ${SUBMIT_MIN_COVERAGE}%. Try the site's homepage, or re-run.`,
+    );
+  }
+  return reasons.length === 0 ? { ok: true } : { ok: false, reasons };
+}
 
 export type OwnerActionCheck = { ok: true } | { ok: false; httpStatus: number; message: string };
 
-const REGENERATABLE = new Set(['personal', 'pending_review']);
+const REGENERATABLE = new Set(['personal']);
 
 export function checkOwnerAction(
   action: OwnerAction,
@@ -18,6 +52,14 @@ export function checkOwnerAction(
   switch (action) {
     case 'delete':
       return { ok: true };
+    case 'submit':
+      return status === 'personal'
+        ? { ok: true }
+        : { ok: false, httpStatus: 409, message: 'Only a private draft can be submitted to the library.' };
+    case 'withdraw':
+      return status === 'pending_review'
+        ? { ok: true }
+        : { ok: false, httpStatus: 409, message: "This design skill isn't waiting for review, so there's nothing to withdraw." };
     case 'unpublish':
       return status === 'published'
         ? { ok: true }
@@ -35,6 +77,13 @@ export function checkOwnerAction(
           ok: false,
           httpStatus: 409,
           message: 'Unpublish it first, so the new version is checked before it goes back in the library.',
+        };
+      }
+      if (status === 'pending_review') {
+        return {
+          ok: false,
+          httpStatus: 409,
+          message: 'Withdraw it from review first, so editors don’t review a version that is changing.',
         };
       }
       if (!REGENERATABLE.has(status)) {

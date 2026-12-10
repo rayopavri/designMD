@@ -87,7 +87,7 @@ export function useActiveGenJob(): ActiveGenJob | null {
         clearActiveGenJob();
         setJob((prev) =>
           prev
-            ? { ...prev, status: "failed", currentStep: "Generation timed out — please try again." }
+            ? { ...prev, status: "failed", currentStep: "Taking longer than usual, may still finish" }
             : null
         );
         return;

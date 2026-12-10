@@ -35,7 +35,7 @@ export async function runGenerateCompanion(payload: GenerateCompanionPayload): P
   const t0 = Date.now();
 
   const [jobRow] = await db
-    .select({ phasePayload: generationJobs.phasePayload })
+    .select({ phasePayload: generationJobs.phasePayload, companionDoneAt: generationJobs.companionDoneAt })
     .from(generationJobs)
     .where(eq(generationJobs.id, jobId))
     .limit(1);
@@ -80,10 +80,10 @@ export async function runGenerateCompanion(payload: GenerateCompanionPayload): P
     console.error(`[generate-companion] bundle ${bundleId} not found`);
     return;
   }
-  if (bundle.companionStatus === 'ready') {
-    // Already done — idempotent no-op (e.g. retry of a delivered message).
-    return;
-  }
+  // Idempotent per job (e.g. a retried queue message): skip once this job's
+  // companion has finished. Not per bundle: a re-run writes a new companion
+  // over a ready one, which stays visible until the new one replaces it.
+  if (jobRow.companionDoneAt) return;
 
   await stampJob(jobId, { companionStartedAt: new Date() });
 

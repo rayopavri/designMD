@@ -142,7 +142,7 @@ export function InstallSection({
                 </div>
                 <div className="text-[11.5px] mt-1" style={{ color: SUB }}>
                   {companionReady
-                    ? `calibrated for ${bundle.worksWith.join(" · ")}`
+                    ? `for ${bundle.worksWith.join(" · ")}`
                     : bundle.companionStatus === "failed"
                       ? "couldn't be written for this design skill"
                       : "still being written, check back shortly"}

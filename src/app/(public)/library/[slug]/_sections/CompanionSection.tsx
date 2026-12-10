@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-
 import { SectionLabel } from "@/components/ui/Shell";
 import { CodePanel } from "@/components/ui/CodePanel";
 import {
@@ -83,10 +81,6 @@ export function CompanionSection({
               })}
             </div>
 
-            {bundle.lifecycleStatus && bundle.lifecycleStatus !== "published" ? (
-              <StatusBanner status={bundle.lifecycleStatus} />
-            ) : null}
-
             {tab === "preview" ? (
               <PreviewPane bundle={bundle} />
             ) : tab === "design.md" ? (
@@ -104,6 +98,8 @@ export function CompanionSection({
                   </>
                 }
               />
+            ) : bundle.companionStatus === "pending" && companionLooksStuck(bundle.updatedAt) ? (
+              <CompanionFailed stuck />
             ) : bundle.companionStatus === "pending" ? (
               <CompanionPending />
             ) : bundle.companionStatus === "failed" ? (
@@ -128,62 +124,6 @@ export function CompanionSection({
   );
 }
 
-function StatusBanner({
-  status,
-}: {
-  status: "personal" | "pending_review" | "flagged" | "rejected";
-}) {
-  const COPY: Record<typeof status, { label: string; detail: string }> = {
-    pending_review: {
-      label: "Draft",
-      detail: "Awaiting editorial review. Only published design skills are listed.",
-    },
-    personal: {
-      label: "Personal draft",
-      detail: "Held below the quality bar — usable, but not editor-approved.",
-    },
-    rejected: {
-      label: "Rejected",
-      detail: "An editor reviewed this and asked for changes before it can be published as a design skill.",
-    },
-    flagged: {
-      label: "Flagged",
-      detail: "This design skill has been flagged by community votes and is under re-review.",
-    },
-  };
-  const { label, detail } = COPY[status];
-  // Drafts aren't listed or searchable, but the page itself isn't locked:
-  // anyone who has (or guesses) this link can open it. Say so plainly.
-  const visibility =
-    "Not listed in the library or search, but anyone with this link can view it.";
-  return (
-    <div
-      className="mb-3 rounded-md border px-3 py-2 text-[12px] flex items-center gap-3"
-      style={{ borderColor: BORDER, background: SURFACE_2 }}
-    >
-      <span
-        className="h-1.5 w-1.5 rounded-full shrink-0"
-        style={{ background: SUB }}
-        aria-hidden
-      />
-      <div className="min-w-0">
-        <span style={{ color: INK }}>{label}</span>
-        <span className="ml-2" style={{ color: SUB }}>
-          {detail}
-        </span>
-        <div className="mt-0.5" style={{ color: SUB }}>
-          {visibility}{" "}
-          If you made it while signed in, you can delete it from{" "}
-          <Link href="/account/bundles" className="underline" style={{ color: INK }}>
-            Your design skills
-          </Link>
-          .
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function CompanionPending() {
   return (
     <div
@@ -196,16 +136,27 @@ function CompanionPending() {
         aria-hidden
       />
       <div className="text-[13.5px]" style={{ color: INK }}>
-        Generating companion prompt…
+        Writing the companion prompt…
       </div>
       <div className="text-[11px] max-w-sm" style={{ color: SUB, fontFamily: MONO }}>
-        Sonnet 4.6 is writing the tool-agnostic system prompt. Usually ~10 seconds — this page auto-refreshes when it&apos;s ready.
+        This usually takes under a minute, and this page checks for it on its own for a few minutes. If it
+        hasn&apos;t appeared by then, reload the page. The design.md above is complete and usable now.
       </div>
     </div>
   );
 }
 
-function CompanionFailed() {
+// A companion still "pending" this long after the bundle last changed is not
+// coming: the worker's whole budget is 3 minutes. Say so instead of spinning.
+const COMPANION_STUCK_AFTER_MS = 8 * 60 * 1000;
+
+function companionLooksStuck(updatedAt: string | undefined): boolean {
+  if (!updatedAt) return false;
+  const t = new Date(updatedAt).getTime();
+  return Number.isFinite(t) && Date.now() - t > COMPANION_STUCK_AFTER_MS;
+}
+
+function CompanionFailed({ stuck = false }: { stuck?: boolean }) {
   return (
     <div
       className="rounded-lg border p-8 flex flex-col items-center justify-center gap-3 text-center"
@@ -215,7 +166,9 @@ function CompanionFailed() {
         Companion prompt unavailable
       </div>
       <div className="text-[11px] max-w-sm" style={{ color: SUB, fontFamily: MONO }}>
-        Generation failed. The design.md is intact and copyable; the companion prompt can be regenerated later.
+        {stuck ? "It didn't finish. " : "It couldn't be written. "}
+        The design.md is complete and usable on its own. If this design skill is yours, re-run it from Your design
+        skills to try again.
       </div>
     </div>
   );

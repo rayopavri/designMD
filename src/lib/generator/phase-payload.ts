@@ -28,6 +28,23 @@ export interface AuthorPhasePayload {
   /** Where the tokens came from, recorded in the DESIGN.md header. Optional
    *  so payloads written before this field existed still parse. */
   source?: { kind: 'url' | 'upload'; capturedUrl: string | null; language?: string | null };
+  /** Re-runs only: the new extraction's card fields (palette, colour, logo…),
+   *  applied together with the new DESIGN.md once authoring succeeds, so a
+   *  failed re-run leaves the previous version whole. */
+  rerunBundleFields?: RerunBundleFields;
+}
+
+export interface RerunBundleFields {
+  designStyle: string[];
+  compatibleTools: string[];
+  sourceUrl: string;
+  sourceUrlNormalized: string | null;
+  sourceDomain: string | null;
+  authorName: string;
+  paletteColors: string[];
+  brandLogoUrl: string | null;
+  brandInitial: string | null;
+  brandColor: string | null;
 }
 
 // The payload is our own serialized object round-tripping through our own DB,
@@ -44,6 +61,20 @@ const AuthorPhasePayloadSchema = z.object({
       kind: z.enum(['url', 'upload']),
       capturedUrl: z.string().nullable(),
       language: z.string().nullable().optional(),
+    })
+    .optional(),
+  rerunBundleFields: z
+    .object({
+      designStyle: z.array(z.string()),
+      compatibleTools: z.array(z.string()),
+      sourceUrl: z.string(),
+      sourceUrlNormalized: z.string().nullable(),
+      sourceDomain: z.string().nullable(),
+      authorName: z.string(),
+      paletteColors: z.array(z.string()),
+      brandLogoUrl: z.string().nullable(),
+      brandInitial: z.string().nullable(),
+      brandColor: z.string().nullable(),
     })
     .optional(),
 });
@@ -65,5 +96,6 @@ export function parseAuthorPhasePayload(value: unknown): AuthorPhasePayload {
     designStyles: parsed.designStyles,
     userFeedback: parsed.userFeedback,
     source: parsed.source,
+    rerunBundleFields: parsed.rerunBundleFields,
   };
 }

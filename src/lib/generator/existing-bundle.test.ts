@@ -61,6 +61,11 @@ describe('decideExistingBundle', () => {
     assert.deepEqual(d, { kind: 'block', reason: 'draft_private' });
   });
 
+  it('recognises an anonymous creator by their browser', () => {
+    const d = decideExistingBundle(facts({ createdBy: null }), null, NOW, true);
+    assert.deepEqual(d, { kind: 'block', reason: 'yours' });
+  });
+
   it("holds an anonymous visitor's recent draft", () => {
     assert.deepEqual(decideExistingBundle(facts({ createdBy: null }), 'me', NOW), { kind: 'block', reason: 'draft_held' });
   });

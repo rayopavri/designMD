@@ -23,6 +23,7 @@ import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { generateDesignMd, appendWcagRows } from '@/lib/ai/generate-design-md';
 import { dispatchReady } from '@/lib/generator/batch';
+import { enqueueTask } from '@/lib/queue';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generator/phase-payload';
 import { scoreFromLint } from '@/lib/generator/coverage';
@@ -32,6 +33,7 @@ import {
   renderLintSummary,
   type LintSummary,
 } from '@/lib/generator/lint-design-md';
+import { SUBMIT_MIN_COVERAGE } from '@/lib/generator/owner-actions';
 
 export interface AuthorDesignMdPayload {
   jobId: string;
@@ -81,7 +83,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
   } catch (err) {
     return failJob(jobId, 'hydrate-payload', err, batchId);
   }
-  const { bundleId, brand, scrapedMarkdown, userFeedback, source } = hydrated;
+  const { bundleId, brand, scrapedMarkdown, userFeedback, source, rerunBundleFields } = hydrated;
 
   await setJobStep(jobId, 'writing-design-md');
   let designMdContent: string;
@@ -112,6 +114,9 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
       .update(bundles)
       .set({
         designMd: designMdContent,
+        // A re-run's new card fields (palette, colour, logo…) land together
+        // with its DESIGN.md, never before it.
+        ...(rerunBundleFields ?? {}),
         updatedAt: new Date(),
       })
       .where(eq(bundles.id, bundleId));
@@ -150,12 +155,11 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
   await setJobStep(jobId, 'scoring', { lintDoneAt: new Date() });
   const coverage = scoreFromLint(lintSummary, designMdContent);
 
-  // Quality-gated promotion. Bundles with errors OR overall score < 40
-  // stay personal so the editor queue isn't polluted with low-quality
-  // drafts. Editor re-runs (preserveStatus) keep the existing status — the
-  // editor already curated this bundle; bulk-upload re-runs of a personal
-  // draft re-evaluate promotion like a fresh generation.
-  const shouldPromote = lintSummary.counts.errors === 0 && coverage.overall >= 40;
+  // Quality bar for submitting to the library (same rule as
+  // checkSubmitQuality in owner-actions.ts). It no longer moves anything by
+  // itself: it only labels the finished job "ready_for_review" (can be
+  // submitted) vs "held_as_draft". Re-runs (preserveStatus) keep the status.
+  const shouldPromote = lintSummary.counts.errors === 0 && coverage.overall >= SUBMIT_MIN_COVERAGE;
 
   // Auto-publish jobs (bulk-upload and editor-initiated generations) publish
   // directly when they clear this coverage bar. Below it they land in
@@ -196,9 +200,12 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
                   status: 'pending_review' as const,
                   submittedAt: new Date(),
                 }
-              : {
-                  status: shouldPromote ? ('pending_review' as const) : ('personal' as const),
-                  submittedAt: shouldPromote ? new Date() : null,
+              : // Fresh runs stay the creator's private draft. Sending it to
+                // the library is their call ("Submit to library"), allowed
+                // once it clears the same quality bar (owner-actions.ts).
+                {
+                  status: 'personal' as const,
+                  submittedAt: null,
                 }),
         updatedAt: new Date(),
       })
@@ -224,10 +231,21 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
               : 'held_as_draft',
       resultBundleId: bundleId,
       imageData: null,
-      phasePayload: null,
+      // Keep a slim payload (no page text) instead of clearing it: the
+      // companion worker reads brand + styles from it and may start after this
+      // worker finishes. Clearing it here left the companion "pending" forever.
+      phasePayload: { ...hydrated, scrapedMarkdown: '' },
       updatedAt: new Date(),
     })
     .where(eq(generationJobs.id, jobId));
+
+  // Re-runs write the companion only now, after the new DESIGN.md is in, so a
+  // failed re-run never pairs the old DESIGN.md with a new companion.
+  if (isRerun) {
+    await enqueueTask('generate-companion', { jobId }).catch((err) =>
+      console.error(`[author-design-md] companion enqueue after re-run (${jobId}) failed:`, safeGenerationErrorDetail(err)),
+    );
+  }
 
   // Batch job done → free its slot and refill immediately. Best-effort; the
   // supervisor cron backstops this if the call is lost.

@@ -40,7 +40,8 @@ const SITE_BLOCKS_BOTS_MESSAGE =
 const JOB_ERROR_MESSAGES: Record<string, string> = {
   site_not_supported: SITE_BLOCKS_BOTS_MESSAGE,
   site_blocks_automation: SITE_BLOCKS_BOTS_MESSAGE,
-  generation_timed_out: "This took too long and was stopped. Try again, or upload a screenshot instead.",
+  generation_timed_out:
+    "This is taking much longer than usual. It may still finish in the background: check Your design skills (if you're signed in) or the library in a few minutes, or upload a screenshot instead.",
   page_too_sparse:
     "We couldn't find enough colors and fonts on this page to describe its design. Try the site's homepage, or upload a clear screenshot of it.",
   generation_failed: "Something went wrong generating this design skill. Try again, or try another URL.",

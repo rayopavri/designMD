@@ -41,6 +41,8 @@ export function decideExistingBundle(
   existing: ExistingBundleFacts,
   userId: string | null,
   now: number,
+  /** The viewer made it without an account (matched by browser token). */
+  viewerOwns = false,
 ): ExistingBundleDecision {
   const isDraft = existing.status === 'personal';
   // updatedAt, not just createdAt: a re-run touches the row when it starts.
@@ -49,7 +51,7 @@ export function decideExistingBundle(
     return { kind: 'free', why: 'abandoned' };
   }
   if (existing.status === 'published') return { kind: 'block', reason: 'published' };
-  if (userId && existing.createdBy === userId) return { kind: 'block', reason: 'yours' };
+  if (viewerOwns || (userId && existing.createdBy === userId)) return { kind: 'block', reason: 'yours' };
   if (isDraft && !existing.hasDesignMd) return { kind: 'block', reason: 'in_progress' };
   if (isDraft) {
     if (existing.createdBy !== null || existing.publishedAt !== null) {

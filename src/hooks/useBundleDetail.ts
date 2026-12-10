@@ -108,6 +108,9 @@ export function useBundleDetail(
   // stop even when a screenshot never arrives (capture failed, or the source
   // genuinely produced none).
   const pollAttemptsRef = useRef(0);
+  // Bumped after a failed poll so the effect schedules another attempt (it
+  // otherwise only re-runs when `item` changes, so one error stopped polling).
+  const [retryTick, setRetryTick] = useState(0);
   useEffect(() => {
     pollAttemptsRef.current = 0;
   }, [slug]);
@@ -125,7 +128,8 @@ export function useBundleDetail(
       !b.previewImageUrl && !!b.url && isWithinLastMinutes(b.updatedAt, 10);
 
     if (!companionPending && !screenshotPending) return;
-    const MAX_POLL_ATTEMPTS = 40; // ~2 min at 3s cadence — covers both legs
+    // ~4 min at 3s cadence: longer than the companion worker's 3-minute budget.
+    const MAX_POLL_ATTEMPTS = 80;
     if (pollAttemptsRef.current >= MAX_POLL_ATTEMPTS) return;
 
     let cancelled = false;
@@ -135,19 +139,22 @@ export function useBundleDetail(
         const res = await fetch(`/api/bundles/${encodeURIComponent(slug)}`, {
           credentials: 'include',
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setRetryTick((t) => t + 1);
+          return;
+        }
         const json = (await res.json()) as { data: ApiBundleDetail };
         if (cancelled) return;
         setItem(detailToBundleItem(json.data));
       } catch {
-        // Soft fail; the effect re-runs and schedules the next attempt.
+        if (!cancelled) setRetryTick((t) => t + 1);
       }
     }, 3000);
     return () => {
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [slug, item]);
+  }, [slug, item, retryTick]);
 
   return { item, loading, notFound, error };
 }

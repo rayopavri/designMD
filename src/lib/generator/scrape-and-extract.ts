@@ -35,7 +35,7 @@ import { resolveOrphans } from '@/lib/generator/resolve-orphans';
 import { extractDomain } from '@/lib/generator/url';
 import { uniqueBundleSlug } from '@/lib/generator/slug';
 import { dispatchReady } from '@/lib/generator/batch';
-import type { AuthorPhasePayload } from '@/lib/generator/phase-payload';
+import type { AuthorPhasePayload, RerunBundleFields } from '@/lib/generator/phase-payload';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { safeDiagnosticUrl } from '@/lib/security/diagnostics';
 
@@ -265,8 +265,9 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   // ─── 4. Persist draft bundle ──────────────────────────
   await setJobStep(jobId, 'persisting');
   let bundleId: string;
+  let rerunBundleFields: RerunBundleFields | undefined;
   try {
-    bundleId = await writeDraftBundle({ job, scrape, brand });
+    ({ bundleId, rerunBundleFields } = await writeDraftBundle({ job, scrape, brand }));
   } catch (err) {
     // Another run for the same website created its draft first. Stop here
     // instead of writing into a draft this job didn't create.
@@ -295,6 +296,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
           capturedUrl: scrape.finalUrl ?? null,
           language: normalizePageLanguage(scrape.language),
         },
+    ...(rerunBundleFields ? { rerunBundleFields } : {}),
   };
   try {
     await db
@@ -314,8 +316,10 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   } catch (err) {
     return failJob(jobId, 'enqueueing-author', err, job.batchId);
   }
+  // Re-runs get their companion from the author worker once the new
+  // DESIGN.md is saved, so the two always match (author-design-md.ts).
   try {
-    await enqueueTask('generate-companion', { jobId });
+    if (!job.targetBundleId) await enqueueTask('generate-companion', { jobId });
   } catch (err) {
     console.error('[scrape-and-extract] failed to enqueue companion task:', safeGenerationErrorDetail(err));
     // Continue — the bundle has a placeholder companion; the worker can be
@@ -394,7 +398,7 @@ async function writeDraftBundle(input: {
   job: typeof generationJobs.$inferSelect;
   scrape: ScrapeResult;
   brand: ExtractedBrand;
-}): Promise<string> {
+}): Promise<{ bundleId: string; rerunBundleFields?: RerunBundleFields }> {
   const { job, scrape, brand } = input;
   const isUpload = job.sourceType === 'upload';
   // Upload jobs have no real URL — extractDomain would return the image hash,
@@ -435,20 +439,21 @@ Brand: ${brand.name}
 Source: ${job.url}
 `;
 
-  // Re-run mode: UPDATE the existing bundle in place, preserving
-  // editor-managed fields (title, description, license, attribution,
-  // featured/curated, primaryCategoryId). Pipeline-managed fields are
-  // overwritten with fresh extraction output.
+  // Re-run mode: nothing visible changes yet. The new card fields are
+  // returned for the phase payload and applied by the author worker together
+  // with the new DESIGN.md once it is written, so a re-run that fails leaves
+  // the previous version whole (palette, DESIGN.md and companion still match).
+  // Editor-managed fields (title, description, license, attribution,
+  // featured/curated, primaryCategoryId) are never touched by a re-run.
   if (job.targetBundleId) {
     await db
       .update(bundles)
-      .set({
-        // designMd is kept until the new one is written: a failed re-run must
-        // not leave the owner with an empty draft (which the generate route
-        // would later treat as abandoned and archive).
-        companionPrompt: placeholderCompanion,
-        companionPromptVersion: 0,
-        companionStatus: 'pending',
+      // Touch only, so the "abandoned empty draft" rule sees recent activity.
+      .set({ updatedAt: new Date() })
+      .where(eq(bundles.id, job.targetBundleId));
+    return {
+      bundleId: job.targetBundleId,
+      rerunBundleFields: {
         designStyle: brand.designStyles,
         compatibleTools,
         sourceUrl: scrape.url,
@@ -459,10 +464,8 @@ Source: ${job.url}
         brandLogoUrl: scrape.brandLogoUrl,
         brandInitial: brand.name ? brand.name.charAt(0).toUpperCase() : null,
         brandColor: primary,
-        updatedAt: new Date(),
-      })
-      .where(eq(bundles.id, job.targetBundleId));
-    return job.targetBundleId;
+      },
+    };
   }
 
   const slug = await uniqueBundleSlug(brand.name || domain || 'upload');
@@ -516,7 +519,7 @@ Source: ${job.url}
   }
 
   if (!row) throw new Error('Failed to insert draft bundle');
-  return row.id;
+  return { bundleId: row.id };
 }
 
 class DuplicateActiveBundleError extends Error {

@@ -80,15 +80,15 @@ export async function POST(req: NextRequest) {
     const { token: anonToken, isNew } = await getOrCreateAnonToken(userId);
 
     // Rate-limit gate. Editors are unmetered; signed-in get 10/hour by userId;
-    // anonymous get a single free generation per browser. Returns 429 if exceeded.
-    const rl = await rateLimitGenerate({ req, userId, isEditor, anonToken });
-    if (!rl.ok) {
-      if (rl.unavailable) {
-        const res = NextResponse.json({ error: 'rate_limit_unavailable' }, { status: 503 });
-        if (isNew && anonToken) attachAnonToken(res, anonToken);
-        return res;
-      }
-      const res = NextResponse.json(
+    // anonymous get a single free generation per visitor. The handlers call it
+    // only once a new run is really about to start, after input checks, the
+    // "already exists" check and in-flight reuse, so a refusal never spends
+    // quota and someone at their limit still gets a link to an existing result.
+    const rateLimitGate: RateLimitGate = async () => {
+      const rl = await rateLimitGenerate({ req, userId, isEditor, anonToken });
+      if (rl.ok) return null;
+      if (rl.unavailable) return NextResponse.json({ error: 'rate_limit_unavailable' }, { status: 503 });
+      return NextResponse.json(
         {
           error: 'rate_limited',
           reason: rateLimitReason(rl, userId),
@@ -107,14 +107,11 @@ export async function POST(req: NextRequest) {
           },
         },
       );
-      // Tag the browser even on a block so it's consistently identified next time.
-      if (isNew && anonToken) attachAnonToken(res, anonToken);
-      return res;
-    }
+    };
 
     const res = isMultipartFormData(contentType)
-      ? await handleUpload(req, userId, anonToken)
-      : await handleUrl(req, userId, anonToken);
+      ? await handleUpload(req, userId, anonToken, rateLimitGate)
+      : await handleUrl(req, userId, anonToken, rateLimitGate);
 
     // Anonymous: consume the single free generation only when a job was
     // actually created (202), so validation 400s / dedupe 409s don't burn it.
@@ -135,7 +132,14 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function handleUrl(req: NextRequest, userId: string | null, anonToken: string | null) {
+type RateLimitGate = () => Promise<NextResponse | null>;
+
+async function handleUrl(
+  req: NextRequest,
+  userId: string | null,
+  anonToken: string | null,
+  rateLimitGate: RateLimitGate,
+) {
   let body: z.infer<typeof UrlBodySchema>;
   try {
     body = UrlBodySchema.parse(await req.json());
@@ -148,6 +152,47 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
     normalized = normalizeUrl(body.url);
   } catch {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
+  }
+
+  // This visitor already has a run going for this website (signed in: by
+  // account; anonymous: by the browser token)? Hand that run back so the page
+  // resumes watching it, instead of linking to its half-written draft or
+  // starting a second one. Skip runs silent for 4+ min: they exceed every
+  // provider timeout and the supervisor's 7-min lease takes over from there.
+  const STALE_JOB_MS = 4 * 60 * 1000;
+  const viewerJobs = userId
+    ? eq(generationJobs.userId, userId)
+    : anonToken
+      ? eq(generationJobs.anonToken, anonToken)
+      : null;
+  if (viewerJobs) {
+    try {
+      const [inflight] = await db
+        .select()
+        .from(generationJobs)
+        .where(
+          and(
+            viewerJobs,
+            eq(generationJobs.normalizedUrl, normalized),
+            isNull(generationJobs.targetBundleId),
+            inArray(generationJobs.status, ['queued', 'running']),
+          ),
+        )
+        .limit(1);
+      const isStale =
+        inflight &&
+        inflight.updatedAt != null &&
+        Date.now() - new Date(inflight.updatedAt).getTime() > STALE_JOB_MS;
+      if (inflight && !isStale) {
+        return NextResponse.json(
+          { jobId: inflight.id, status: inflight.status, currentStep: inflight.currentStep ?? null },
+          { status: 202 },
+        );
+      }
+    } catch (err) {
+      console.error('[/api/generate] inflight job lookup failed:', safeGenerationErrorDetail(err));
+      return NextResponse.json({ error: 'database_unavailable' }, { status: 503 });
+    }
   }
 
   // Existing active bundle for this URL? Matches the scope of the
@@ -184,7 +229,10 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
   // nobody has touched for a week, is archived so the website isn't blocked
   // for everyone forever. Anything else is refused with a reason.
   if (existing) {
-    const decision = decideExistingBundle(existing, userId, Date.now());
+    // Drafts made without an account have no owner on the bundle; the browser
+    // token on the job that produced it tells us it was this visitor.
+    const viewerOwns = !userId && anonToken ? await anonViewerMadeBundle(existing.id, anonToken) : false;
+    const decision = decideExistingBundle(existing, userId, Date.now(), viewerOwns);
     if (decision.kind === 'block' || !(await archiveFreedDraft(existing, decision.why))) {
       return existingBundleResponse(
         existing,
@@ -194,41 +242,8 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
     existing = undefined;
   }
 
-  // Existing in-flight job for this user/url? Only applies to signed-in
-  // users — anonymous gets a fresh job each time. (Rate limiting will
-  // be the abuse gate; we don't try to dedupe by IP here.)
-  // Skip jobs whose updatedAt hasn't moved in 4 min — that exceeds every
-  // individual provider substage timeout and should not block a fresh run.
-  // The supervisor's 7-min lease remains the durable recovery backstop.
-  const STALE_JOB_MS = 4 * 60 * 1000;
-  if (userId) {
-    try {
-      const [inflight] = await db
-        .select()
-        .from(generationJobs)
-        .where(
-          and(
-            eq(generationJobs.userId, userId),
-            eq(generationJobs.normalizedUrl, normalized),
-            inArray(generationJobs.status, ['queued', 'running']),
-          ),
-        )
-        .limit(1);
-      const isStale =
-        inflight &&
-        inflight.updatedAt != null &&
-        Date.now() - new Date(inflight.updatedAt).getTime() > STALE_JOB_MS;
-      if (inflight && !isStale) {
-        return NextResponse.json(
-          { jobId: inflight.id, status: inflight.status, currentStep: inflight.currentStep ?? null },
-          { status: 202 },
-        );
-      }
-    } catch (err) {
-      console.error('[/api/generate] inflight job lookup failed:', safeGenerationErrorDetail(err));
-      return NextResponse.json({ error: 'database_unavailable' }, { status: 503 });
-    }
-  }
+  const limited = await rateLimitGate();
+  if (limited) return limited;
 
   let job: { id: string } | undefined;
   try {
@@ -270,7 +285,12 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
   );
 }
 
-async function handleUpload(req: NextRequest, userId: string | null, anonToken: string | null) {
+async function handleUpload(
+  req: NextRequest,
+  userId: string | null,
+  anonToken: string | null,
+  rateLimitGate: RateLimitGate,
+) {
   let form: FormData;
   try {
     form = await req.formData();
@@ -336,6 +356,9 @@ async function handleUpload(req: NextRequest, userId: string | null, anonToken: 
     }
   }
 
+  const limited = await rateLimitGate();
+  if (limited) return limited;
+
   let job: { id: string } | undefined;
   try {
     [job] = await db
@@ -380,6 +403,20 @@ async function handleUpload(req: NextRequest, userId: string | null, anonToken: 
 }
 
 type ExistingBundle = ExistingBundleFacts & { id: string; slug: string };
+
+async function anonViewerMadeBundle(bundleId: string, anonToken: string): Promise<boolean> {
+  try {
+    const [made] = await db
+      .select({ id: generationJobs.id })
+      .from(generationJobs)
+      .where(and(eq(generationJobs.resultBundleId, bundleId), eq(generationJobs.anonToken, anonToken)))
+      .limit(1);
+    return Boolean(made);
+  } catch (err) {
+    console.error('[/api/generate] anonymous ownership lookup failed:', safeGenerationErrorDetail(err));
+    return false;
+  }
+}
 
 // Archives a draft that decideExistingBundle freed. The WHERE repeats the
 // conditions so a draft that changed in the meantime is left alone.

@@ -7,7 +7,7 @@
 import { cache } from 'react';
 import { and, arrayOverlaps, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
-import { bundles, categories } from '@/lib/db/schema';
+import { bundles, categories, generationJobs } from '@/lib/db/schema';
 
 export interface BundleListFilters {
   category?: string; // category slug
@@ -501,6 +501,8 @@ export interface UserBundleListItem extends BundleListItem {
   companionStatus: string;
   /** Built from a URL (not an uploaded screenshot), so it can be re-run. */
   canRegenerate: boolean;
+  /** The re-run currently updating it, if any (lets the page track it). */
+  activeRunJobId: string | null;
   submittedAt: Date | null;
   reviewedAt: Date | null;
 }
@@ -537,6 +539,13 @@ export async function listUserBundles(userId: string): Promise<UserBundleListIte
       publishedAt: bundles.publishedAt,
       updatedAt: bundles.updatedAt,
       canRegenerate: sql<boolean>`(${bundles.sourceUrl} IS NOT NULL AND ${bundles.sourceUrl} NOT LIKE 'upload://%')`,
+      activeRunJobId: sql<string | null>`(
+        SELECT ${generationJobs.id} FROM ${generationJobs}
+        WHERE ${generationJobs.targetBundleId} = ${bundles.id}
+          AND ${generationJobs.status} IN ('queued', 'running')
+        ORDER BY ${generationJobs.createdAt} DESC
+        LIMIT 1
+      )`,
     })
     .from(bundles)
     .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))

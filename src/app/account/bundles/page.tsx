@@ -34,24 +34,46 @@ interface UserBundle {
   primaryCategoryName: string | null;
   updatedAt: string;
   canRegenerate: boolean;
+  activeRunJobId: string | null;
 }
 
-type OwnerAction = "delete" | "unpublish" | "regenerate";
+type OwnerAction = "delete" | "unpublish" | "regenerate" | "submit" | "withdraw";
 
-const CONFIRM: Record<OwnerAction, string> = {
+const CONFIRM: Partial<Record<OwnerAction, string>> = {
   delete:
     "Delete this design skill? It leaves the library and your list, and anyone (you included) can generate this website again.",
   unpublish:
     "Unpublish this design skill? It leaves the library and search and stays here as your private draft.",
   regenerate:
-    "Re-run the generator on this website? The current draft is replaced in place when the new run finishes. This counts toward your hourly limit.",
+    "Re-run the generator on this website? Your current version stays as it is until the new run succeeds, then it's replaced. This counts toward your hourly limit.",
+  submit:
+    "Submit this design skill to the library? Editors review it, and if they approve, it's listed publicly for everyone. You can withdraw it while it's waiting.",
 };
 
 const DONE: Record<OwnerAction, string> = {
   delete: "Deleted.",
   unpublish: "Unpublished. It's now a private draft.",
-  regenerate: "Re-running. Refresh this page in a few minutes to see the new version.",
+  regenerate: "Re-running. You can leave this page; the new version replaces the old one when it's done.",
+  submit: "Submitted. Editors will review it before it's listed.",
+  withdraw: "Withdrawn. It's a private draft again.",
 };
+
+const LABEL: Record<OwnerAction, string> = {
+  submit: "Submit to library",
+  withdraw: "Withdraw from review",
+  regenerate: "Re-run",
+  unpublish: "Unpublish",
+  delete: "Delete",
+};
+
+function actionsFor(b: UserBundle): OwnerAction[] {
+  if (b.status === "personal") {
+    return [...(["submit"] as const), ...(b.canRegenerate ? (["regenerate"] as const) : []), "delete"];
+  }
+  if (b.status === "pending_review") return ["withdraw", "delete"];
+  if (b.status === "published") return ["unpublish", "delete"];
+  return ["delete"];
+}
 
 type StatusVisual = { label: string; color: string };
 
@@ -94,14 +116,50 @@ function OwnerActions({
 }) {
   const [busy, setBusy] = useState<OwnerAction | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  // A re-run in progress (from the server on load, or just started here).
+  const [runJobId, setRunJobId] = useState<string | null>(b.activeRunJobId);
 
-  const actions: OwnerAction[] = [];
-  if (b.canRegenerate && (b.status === "personal" || b.status === "pending_review")) actions.push("regenerate");
-  if (b.status === "published") actions.push("unpublish");
-  actions.push("delete");
+  useEffect(() => {
+    if (!runJobId) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const check = async () => {
+      try {
+        const res = await fetch(`/api/generate/${runJobId}`);
+        if (res.ok) {
+          const job = (await res.json()) as { status: string };
+          if (cancelled) return;
+          if (job.status === "completed") {
+            setRunJobId(null);
+            setMessage({ text: "Re-run finished. The new version is on its page now.", error: false });
+            onChanged("regenerate");
+            return;
+          }
+          if (job.status === "failed") {
+            setRunJobId(null);
+            setMessage({ text: "The re-run failed. Your previous version is unchanged. Try again later.", error: true });
+            return;
+          }
+        }
+      } catch {
+        // Network blip: keep checking.
+      }
+      if (!cancelled) timer = window.setTimeout(check, 4000);
+    };
+    void check();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
+    // onChanged is recreated by the parent on every render; the job id is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runJobId]);
+
+  const actions = actionsFor(b);
 
   async function run(action: OwnerAction) {
-    if (!window.confirm(CONFIRM[action])) return;
+    const confirmText = CONFIRM[action];
+    if (confirmText && !window.confirm(confirmText)) return;
     setBusy(action);
     setMessage(null);
     try {
@@ -110,13 +168,14 @@ function OwnerActions({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       });
-      const body = (await res.json().catch(() => ({}))) as { message?: string };
+      const body = (await res.json().catch(() => ({}))) as { message?: string; jobId?: string };
       if (!res.ok) {
         setMessage({ text: body.message ?? "That didn't work. Try again in a minute.", error: true });
         return;
       }
       setMessage({ text: DONE[action], error: false });
-      onChanged(action);
+      if (action === "regenerate" && body.jobId) setRunJobId(body.jobId);
+      else onChanged(action);
     } catch {
       setMessage({ text: "We couldn't reach UIUXskills. Check your connection and try again.", error: true });
     } finally {
@@ -124,34 +183,39 @@ function OwnerActions({
     }
   }
 
-  const LABEL: Record<OwnerAction, string> = {
-    regenerate: "Re-run",
-    unpublish: "Unpublish",
-    delete: "Delete",
-  };
-
   return (
     <div className="mt-2.5 pl-14 flex flex-wrap items-center gap-2">
-      {actions.map((a) => (
-        <button
-          key={a}
-          type="button"
-          onClick={() => run(a)}
-          disabled={busy !== null}
-          className="rounded-md border px-2.5 py-1 text-[11.5px] disabled:opacity-50"
-          style={{
-            borderColor: BORDER,
-            color: a === "delete" ? "#E5484D" : SUB,
-            fontFamily: MONO,
-          }}
+      {runJobId ? (
+        <span
+          role="status"
+          className="inline-flex items-center gap-1.5 text-[11.5px]"
+          style={{ color: SUB, fontFamily: MONO }}
         >
-          {busy === a ? "Working…" : LABEL[a]}
-        </button>
-      ))}
+          <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: LIME }} aria-hidden />
+          Re-running… your current version stays until the new one is ready.
+        </span>
+      ) : (
+        actions.map((a) => (
+          <button
+            key={a}
+            type="button"
+            onClick={() => run(a)}
+            disabled={busy !== null}
+            className="rounded-md border px-2.5 py-1 text-[11.5px] disabled:opacity-50"
+            style={{
+              borderColor: BORDER,
+              color: a === "delete" ? "#E5484D" : a === "submit" ? INK : SUB,
+              fontFamily: MONO,
+            }}
+          >
+            {busy === a ? "Working…" : LABEL[a]}
+          </button>
+        ))
+      )}
       {message ? (
         <span
           role="status"
-          className="text-[11.5px]"
+          className="text-[11.5px] w-full sm:w-auto"
           style={{ color: message.error ? "#E5484D" : SUB }}
         >
           {message.text}
@@ -401,12 +465,14 @@ function YourBundles() {
                           ? [x]
                           : action === "delete"
                             ? []
-                            : action === "unpublish"
+                            : action === "unpublish" || action === "withdraw"
                               ? [{ ...x, status: "personal" }]
-                              : [x],
+                              : action === "submit"
+                                ? [{ ...x, status: "pending_review" }]
+                                : [{ ...x, activeRunJobId: null, updatedAt: new Date().toISOString() }],
                       ),
                     );
-                  }, action === "regenerate" ? 0 : 1500);
+                  }, action === "delete" ? 1500 : 0);
                 }}
               />
             ))

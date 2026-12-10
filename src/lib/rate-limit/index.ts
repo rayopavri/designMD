@@ -214,9 +214,18 @@ export async function rateLimitGenerate(input: RateLimitInput): Promise<RateLimi
       };
     }
 
-    // Anonymous: enforce the hard per-IP ceiling FIRST (3/hour). This is the
-    // real abuse gate — the client can't reset it. slidingWindow.limit() is
-    // consuming, so only call it on the anonymous path.
+    // Anonymous: check the one free run FIRST (a peek, nothing consumed), so
+    // a visitor who already used it always hears that, and their own retries
+    // never spend the network-wide ceiling below or trigger its message.
+    // The route consumes the free run (markFreeGenerationUsedForJob) only
+    // once a job is created.
+    if (await hasUsedFreeGeneration(input.req)) {
+      return { ok: false, retryAfter: 0, limit: 1, remaining: 0, tier: 'anonymous' };
+    }
+
+    // Then the hard per-IP ceiling (3/hour), shared by everyone behind the
+    // same address. This is the real abuse gate: the client can't reset it.
+    // slidingWindow.limit() consumes, so it runs only on the anonymous path.
     const ipLimiter = anonIpLimiter();
     if (!ipLimiter) {
       return env.NODE_ENV === 'production'
@@ -224,23 +233,13 @@ export async function rateLimitGenerate(input: RateLimitInput): Promise<RateLimi
         : { ok: true, retryAfter: 0, limit: Infinity, remaining: Infinity, tier: 'disabled' };
     }
     const r = await ipLimiter.limit(`ip:${getClientIp(input.req)}`);
-    if (!r.success) {
-      return {
-        ok: false,
-        retryAfter: Math.max(0, Math.ceil((r.reset - Date.now()) / 1000)),
-        limit: r.limit,
-        remaining: r.remaining,
-        tier: 'anonymous',
-      };
-    }
-
-    // One free generation per IP (UX nudge to sign in). Peek only — the route
-    // consumes it (markFreeGenerationUsed) after a job is actually created, so a
-    // 400/409 doesn't burn the free run.
-    const used = await hasUsedFreeGeneration(input.req);
-    return used
-      ? { ok: false, retryAfter: 0, limit: 1, remaining: 0, tier: 'anonymous' }
-      : { ok: true, retryAfter: 0, limit: 1, remaining: 1, tier: 'anonymous' };
+    return {
+      ok: r.success,
+      retryAfter: r.success ? 0 : Math.max(0, Math.ceil((r.reset - Date.now()) / 1000)),
+      limit: r.success ? 1 : r.limit,
+      remaining: r.success ? 1 : r.remaining,
+      tier: 'anonymous',
+    };
   } catch (error) {
     console.error('[rate-limit] limiter failed:', safeDiagnosticErrorDetail(error));
     return env.NODE_ENV === 'production'
