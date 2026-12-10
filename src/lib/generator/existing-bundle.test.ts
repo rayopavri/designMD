@@ -1,0 +1,63 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  ABANDONED_DRAFT_AGE_MS,
+  STALE_DRAFT_AGE_MS,
+  decideExistingBundle,
+  type ExistingBundleFacts,
+} from './existing-bundle';
+
+const NOW = Date.parse('2026-12-10T12:00:00Z');
+const ago = (ms: number) => new Date(NOW - ms);
+const facts = (over: Partial<ExistingBundleFacts>): ExistingBundleFacts => ({
+  status: 'personal',
+  createdBy: 'owner',
+  hasDesignMd: true,
+  createdAt: ago(60_000),
+  updatedAt: ago(60_000),
+  ...over,
+});
+
+describe('decideExistingBundle', () => {
+  it('frees an empty draft left by a failed run', () => {
+    const old = ago(ABANDONED_DRAFT_AGE_MS + 1);
+    const d = decideExistingBundle(facts({ hasDesignMd: false, createdAt: old, updatedAt: old }), 'me', NOW);
+    assert.deepEqual(d, { kind: 'free', why: 'abandoned' });
+  });
+
+  it('does not free an old draft that was touched recently', () => {
+    const d = decideExistingBundle(facts({ hasDesignMd: false, createdAt: ago(STALE_DRAFT_AGE_MS) }), 'me', NOW);
+    assert.deepEqual(d, { kind: 'block', reason: 'in_progress' });
+  });
+
+  it('keeps a run that is still being written', () => {
+    const d = decideExistingBundle(facts({ hasDesignMd: false }), 'me', NOW);
+    assert.deepEqual(d, { kind: 'block', reason: 'in_progress' });
+  });
+
+  it('never frees a published design skill', () => {
+    const d = decideExistingBundle(facts({ status: 'published', updatedAt: ago(STALE_DRAFT_AGE_MS * 10) }), 'me', NOW);
+    assert.deepEqual(d, { kind: 'block', reason: 'published' });
+  });
+
+  it('points owners at their own draft', () => {
+    const d = decideExistingBundle(facts({ createdBy: 'me', updatedAt: ago(STALE_DRAFT_AGE_MS * 2) }), 'me', NOW);
+    assert.deepEqual(d, { kind: 'block', reason: 'yours' });
+  });
+
+  it("holds someone else's recent draft", () => {
+    assert.deepEqual(decideExistingBundle(facts({}), 'me', NOW), { kind: 'block', reason: 'draft_held' });
+  });
+
+  it("lets a signed-in user take over someone else's week-old draft", () => {
+    const stale = facts({ updatedAt: ago(STALE_DRAFT_AGE_MS + 1) });
+    assert.deepEqual(decideExistingBundle(stale, 'me', NOW), { kind: 'free', why: 'stale_draft' });
+    assert.deepEqual(decideExistingBundle(stale, null, NOW), { kind: 'block', reason: 'draft_stale_sign_in' });
+  });
+
+  it('leaves drafts waiting for review to the editors', () => {
+    const d = decideExistingBundle(facts({ status: 'pending_review', updatedAt: ago(STALE_DRAFT_AGE_MS * 3) }), 'me', NOW);
+    assert.deepEqual(d, { kind: 'block', reason: 'in_review' });
+  });
+});

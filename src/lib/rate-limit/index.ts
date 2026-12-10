@@ -99,6 +99,40 @@ export async function markFreeGenerationUsed(req: Request): Promise<void> {
   });
 }
 
+// The free run is consumed when the job is created (so two quick requests
+// can't both get one), and remembered against that job. If the job later
+// fails, the browser that started it sees the failure while polling and the
+// run is handed back: a failure on our side or a site that blocks us should
+// not cost the visitor their one free try.
+const ANON_FREE_JOB_PREFIX = 'rl:generate:anon-free-job';
+const ANON_FREE_JOB_TTL_SECONDS = 24 * 60 * 60;
+
+/** Consume the free run for this client and remember which job used it. */
+export async function markFreeGenerationUsedForJob(req: Request, jobId: string): Promise<void> {
+  const redis = client();
+  if (!redis) return;
+  const key = anonFreeKey(req);
+  const claimed = await redis.set(key, Date.now(), { nx: true, ex: ANON_FREE_TTL_SECONDS });
+  // Only the request that actually claimed the free run can earn it back.
+  if (claimed) {
+    await redis.set(`${ANON_FREE_JOB_PREFIX}:${jobId}`, key, { ex: ANON_FREE_JOB_TTL_SECONDS });
+  }
+}
+
+/**
+ * Give the free run back when the job that used it failed. Safe to call on
+ * every poll of a failed job: the job link is deleted on first use.
+ */
+export async function refundFreeGenerationForJob(jobId: string): Promise<boolean> {
+  const redis = client();
+  if (!redis) return false;
+  const linkKey = `${ANON_FREE_JOB_PREFIX}:${jobId}`;
+  const freeKey = await redis.getdel<string>(linkKey);
+  if (!freeKey) return false;
+  await redis.del(freeKey);
+  return true;
+}
+
 function signedInLimiter(): Ratelimit | null {
   const redis = client();
   if (!redis) return null;

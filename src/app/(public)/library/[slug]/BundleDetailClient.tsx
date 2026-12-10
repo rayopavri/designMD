@@ -14,6 +14,7 @@ import { downloadBundleZip } from "@/lib/ui-data/bundleZip";
 import { useBundleDetail } from "@/hooks/useBundleDetail";
 import { openAuthModal, useAuth } from "@/lib/ui-data/mockAuth";
 import { HeroScreenshot } from "./_sections/HeroScreenshot";
+import { EditorPublishBar } from "./_sections/EditorPublishBar";
 import { ActionsCard } from "./_sections/ActionsCard";
 import { CompanionSection, type CompanionTab } from "./_sections/CompanionSection";
 import { InstallSection } from "./_sections/InstallSection";
@@ -188,6 +189,7 @@ function BundleView({ item }: { item: BundleItem }) {
         <div className="mx-auto max-w-6xl px-6 lg:px-8 pt-6 pb-12 flex flex-col lg:flex-row gap-8 lg:items-stretch">
           <div className="w-full lg:flex-1 min-w-0">
             <HeroScreenshot bundle={bundle} />
+            <EditorPublishBar slug={slug} status={bundle.lifecycleStatus} />
           </div>
           <ActionsCard
             item={item}

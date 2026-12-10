@@ -28,7 +28,7 @@ import {
   MAX_UPLOAD_BYTES,
 } from "@/lib/image/compress";
 import { parseSiteInput } from "@/lib/generator/url";
-import { NETWORK_ERROR_MESSAGE, existingBundleMessage, startErrorMessage } from "@/lib/generator/start-errors";
+import { NETWORK_ERROR_MESSAGE, existingBundleMessage, rateLimitSignInPrompt, startErrorMessage } from "@/lib/generator/start-errors";
 
 type Status = "idle" | "running" | "done" | "failed";
 
@@ -62,14 +62,14 @@ const SCREENSHOT_FALLBACK_CODES = new Set([
 function errorLabel(code: string | null): string {
   if (code && SITE_REFUSED_CODES.has(code)) return "blocked";
   if (code === "page_too_sparse") return "not enough to read";
-  if (code === "already_in_progress") return "in progress";
+  if (code === "already_in_progress") return "taken for now";
   return "error";
 }
 
 function errorFooter(code: string | null): string {
   if (code && SITE_REFUSED_CODES.has(code)) return "site blocks automated access — upload a screenshot instead";
   if (code === "page_too_sparse") return "page too sparse — try the homepage or a screenshot";
-  if (code === "already_in_progress") return "already being generated — check back in a few minutes";
+  if (code === "already_in_progress") return "this website is taken for now — a screenshot upload still works";
   return "pipeline failed — try again in a minute";
 }
 
@@ -419,6 +419,10 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         setErrorCode("already_in_progress");
         setErrorMsg(existingBundleMessage(body.reason));
         setStatus("failed");
+        // A week-old draft can be replaced by anyone who is signed in.
+        if (body.reason === "draft_stale_sign_in") {
+          openAuthModal("/generate", "Sign in to generate a fresh design skill for this website.");
+        }
         return;
       }
       if (res.status === 429) {
@@ -431,10 +435,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         setStatus("failed");
         // Anonymous visitors get one free generation — open the sign-in wall.
         if (body.tier === "anonymous") {
-          openAuthModal(
-            "/generate",
-            "You've used your free generation. Sign in to keep generating.",
-          );
+          openAuthModal("/generate", rateLimitSignInPrompt(body.reason));
         }
         return;
       }
@@ -469,10 +470,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         setStatus("failed");
         // Anonymous visitors get one free generation — open the sign-in wall.
         if (body.tier === "anonymous") {
-          openAuthModal(
-            "/generate",
-            "You've used your free generation. Sign in to keep generating.",
-          );
+          openAuthModal("/generate", rateLimitSignInPrompt(body.reason));
         }
         return;
       }

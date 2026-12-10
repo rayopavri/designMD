@@ -499,6 +499,8 @@ export const getPublishedBundleBySlug = getVisibleBundleBySlug;
 export interface UserBundleListItem extends BundleListItem {
   status: string;
   companionStatus: string;
+  /** Built from a URL (not an uploaded screenshot), so it can be re-run. */
+  canRegenerate: boolean;
   submittedAt: Date | null;
   reviewedAt: Date | null;
 }
@@ -534,10 +536,12 @@ export async function listUserBundles(userId: string): Promise<UserBundleListIte
       reviewedAt: bundles.reviewedAt,
       publishedAt: bundles.publishedAt,
       updatedAt: bundles.updatedAt,
+      canRegenerate: sql<boolean>`(${bundles.sourceUrl} IS NOT NULL AND ${bundles.sourceUrl} NOT LIKE 'upload://%')`,
     })
     .from(bundles)
     .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))
-    .where(eq(bundles.createdBy, userId))
+    // Deleted (archived) design skills drop out of the owner's list.
+    .where(and(eq(bundles.createdBy, userId), ne(bundles.status, 'archived')))
     .orderBy(desc(bundles.updatedAt), desc(bundles.createdAt));
   return rows as UserBundleListItem[];
 }

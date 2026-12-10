@@ -1,8 +1,8 @@
 /**
  * GET /api/me/bundles
  *
- * Returns every bundle owned by the authenticated user, regardless of
- * status (personal, pending_review, published, flagged, rejected, archived).
+ * Returns every bundle owned by the authenticated user, except the ones
+ * they deleted (status archived).
  * Used by /account/bundles to render the user's history.
  */
 import { NextResponse } from 'next/server';

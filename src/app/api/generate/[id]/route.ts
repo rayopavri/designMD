@@ -16,6 +16,7 @@ import {
   type GenerationJobStatusDependencies,
 } from '@/lib/auth/generation-job-status-route';
 import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
+import { refundFreeGenerationForJob } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -63,5 +64,16 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
   }
 
-  return getAuthorizedGenerationJobStatus(id, productionDependencies);
+  const res = await getAuthorizedGenerationJobStatus(id, productionDependencies);
+  // Only the viewer allowed to see this job gets a 200, so this hands the
+  // anonymous free run back to the browser whose run just failed.
+  if (res.status === 200) {
+    const body = (await res.clone().json().catch(() => null)) as { status?: unknown } | null;
+    if (body?.status === 'failed') {
+      await refundFreeGenerationForJob(id).catch((err) =>
+        console.error('[/api/generate/[id]] free-run refund failed:', err instanceof Error ? err.message : 'unknown'),
+      );
+    }
+  }
+  return res;
 }

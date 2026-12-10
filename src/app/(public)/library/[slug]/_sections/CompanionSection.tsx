@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { SectionLabel } from "@/components/ui/Shell";
 import { CodePanel } from "@/components/ui/CodePanel";
 import {
@@ -150,6 +152,10 @@ function StatusBanner({
     },
   };
   const { label, detail } = COPY[status];
+  // Drafts aren't listed or searchable, but the page itself isn't locked:
+  // anyone who has (or guesses) this link can open it. Say so plainly.
+  const visibility =
+    "Not listed in the library or search, but anyone with this link can view it.";
   return (
     <div
       className="mb-3 rounded-md border px-3 py-2 text-[12px] flex items-center gap-3"
@@ -165,6 +171,14 @@ function StatusBanner({
         <span className="ml-2" style={{ color: SUB }}>
           {detail}
         </span>
+        <div className="mt-0.5" style={{ color: SUB }}>
+          {visibility}{" "}
+          If you made it while signed in, you can delete it from{" "}
+          <Link href="/account/bundles" className="underline" style={{ color: INK }}>
+            Your design skills
+          </Link>
+          .
+        </div>
       </div>
     </div>
   );

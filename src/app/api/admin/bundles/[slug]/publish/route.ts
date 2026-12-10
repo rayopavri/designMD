@@ -6,6 +6,7 @@
  *
  * Body: { reviewNotes?: string }
  */
+import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -82,5 +83,8 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     .where(eq(bundles.id, existing.id));
 
   invalidateSearchIndex();
+  // The detail page is cached for a few minutes; drop it so the "draft"
+  // banner disappears as soon as the editor confirms.
+  revalidatePath(`/library/${slug}`);
   return NextResponse.json({ ok: true, slug });
 }

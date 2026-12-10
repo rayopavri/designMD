@@ -25,8 +25,6 @@ export function startErrorMessage(status: number, code: unknown): string {
 export const NETWORK_ERROR_MESSAGE =
   "We couldn't reach UIUXskills. Check your internet connection and try again.";
 
-export type ExistingBundleReason = 'published' | 'yours' | 'in_progress' | 'in_review';
-
 /** Copy for a 409: this website already has a design skill or one in progress. */
 export function existingBundleMessage(reason: unknown): string {
   switch (reason) {
@@ -36,7 +34,20 @@ export function existingBundleMessage(reason: unknown): string {
       return 'You already generated a design skill for this website.';
     case 'in_review':
       return 'A design skill for this website was already made and is waiting for review. It will appear in the library once approved.';
+    case 'draft_held':
+      return "Someone else made a private draft for this website in the last week. If they don't publish or delete it, you can generate it yourself after a week. Or upload a screenshot of the site now.";
+    case 'draft_stale_sign_in':
+      return "Someone else's old draft is holding this website. Sign in and try again to generate a fresh one.";
     default:
       return 'A design skill for this website is being generated right now. Check the library again in a few minutes, or upload a screenshot instead.';
   }
+}
+
+// The sign-in prompt shown with a 429 for an anonymous visitor. Only say the
+// free run is used up when it is: a shared office or school network can hit
+// the hourly cap before this person has tried once.
+export function rateLimitSignInPrompt(reason: unknown): string {
+  return reason === 'network_hourly'
+    ? 'Lots of people on your network are generating right now. Sign in to keep going.'
+    : "You've used your free generation. Sign in to keep generating.";
 }

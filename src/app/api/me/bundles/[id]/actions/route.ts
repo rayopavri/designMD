@@ -1,0 +1,178 @@
+/**
+ * POST /api/me/bundles/[id]/actions
+ *
+ * Owner-only controls for a design skill the signed-in user generated.
+ * Body: { action: 'delete' | 'unpublish' | 'regenerate' }
+ *
+ *   - delete: archives it. It leaves the library and the owner's list, and the
+ *     website can be generated again.
+ *   - unpublish: takes a published design skill out of the library; it stays
+ *     as the owner's private draft.
+ *   - regenerate: re-runs the pipeline on the same source URL and updates the
+ *     draft in place (same address). Only for drafts made from a URL, and
+ *     counted against the owner's hourly generation limit.
+ */
+import { revalidatePath } from 'next/cache';
+import { NextResponse, type NextRequest } from 'next/server';
+import { and, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '@/lib/db/client';
+import { bundles, generationJobs } from '@/lib/db/schema';
+import { requireAuth } from '@/lib/auth/session';
+import { enqueueTask } from '@/lib/queue';
+import { rateLimitGenerate } from '@/lib/rate-limit';
+import { invalidateSearchIndex } from '@/lib/search';
+import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { checkOwnerAction } from '@/lib/generator/owner-actions';
+
+export const runtime = 'nodejs';
+
+interface RouteContext {
+  params: Promise<{ id: string }>;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const Body = z.object({ action: z.enum(['delete', 'unpublish', 'regenerate']) });
+// Same rule as the admin re-run: a running job silent for 4+ minutes is stuck.
+const STUCK_JOB_MS = 4 * 60 * 1000;
+
+export async function POST(req: NextRequest, ctx: RouteContext) {
+  let user;
+  try {
+    user = await requireAuth();
+  } catch (res) {
+    if (res instanceof Response) return res;
+    throw res;
+  }
+
+  const { id } = await ctx.params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: 'not_found', message: 'Design skill not found.' }, { status: 404 });
+  }
+  const parsed = Body.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'invalid_request', message: 'Unknown action.' }, { status: 400 });
+  }
+  const { action } = parsed.data;
+
+  const [bundle] = await db
+    .select({
+      id: bundles.id,
+      slug: bundles.slug,
+      status: bundles.status,
+      sourceUrl: bundles.sourceUrl,
+      sourceUrlNormalized: bundles.sourceUrlNormalized,
+    })
+    .from(bundles)
+    .where(and(eq(bundles.id, id), eq(bundles.createdBy, user.id)))
+    .limit(1);
+  if (!bundle) {
+    return NextResponse.json({ error: 'not_found', message: 'Design skill not found.' }, { status: 404 });
+  }
+
+  const canRegenerate = Boolean(bundle.sourceUrl && !bundle.sourceUrl.startsWith('upload://'));
+  const check = checkOwnerAction(action, bundle.status, canRegenerate);
+  if (!check.ok) {
+    return NextResponse.json({ error: 'not_allowed', message: check.message }, { status: check.httpStatus });
+  }
+
+  const ownedThisStatus = and(
+    eq(bundles.id, bundle.id),
+    eq(bundles.createdBy, user.id),
+    eq(bundles.status, bundle.status),
+  );
+
+  if (action === 'delete' || action === 'unpublish') {
+    const updated = await db
+      .update(bundles)
+      .set(
+        action === 'delete'
+          ? { status: 'archived', updatedAt: new Date() }
+          : { status: 'personal', publishedAt: null, updatedAt: new Date() },
+      )
+      .where(ownedThisStatus)
+      .returning({ id: bundles.id });
+    if (updated.length === 0) {
+      return NextResponse.json(
+        { error: 'conflict', message: 'This design skill just changed. Refresh and try again.' },
+        { status: 409 },
+      );
+    }
+    invalidateSearchIndex();
+    revalidatePath(`/library/${bundle.slug}`);
+    revalidatePath('/library');
+    return NextResponse.json({ ok: true, action });
+  }
+
+  // regenerate
+  const rl = await rateLimitGenerate({ req, userId: user.id, isEditor: user.isEditor, anonToken: null });
+  if (!rl.ok) {
+    return rl.unavailable
+      ? NextResponse.json(
+          { error: 'rate_limit_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
+          { status: 503 },
+        )
+      : NextResponse.json(
+          {
+            error: 'rate_limited',
+            message: `You've hit the generation limit (${rl.limit} per hour). Try again in about ${Math.max(1, Math.ceil(rl.retryAfter / 60))} min.`,
+          },
+          { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } },
+        );
+  }
+
+  const [inFlight] = await db
+    .select({ id: generationJobs.id, status: generationJobs.status, updatedAt: generationJobs.updatedAt })
+    .from(generationJobs)
+    .where(and(eq(generationJobs.targetBundleId, bundle.id), inArray(generationJobs.status, ['queued', 'running'])))
+    .limit(1);
+  if (inFlight) {
+    const stuck = inFlight.status === 'running' && Date.now() - new Date(inFlight.updatedAt).getTime() > STUCK_JOB_MS;
+    if (!stuck) {
+      return NextResponse.json(
+        { error: 'in_progress', message: 'This design skill is already being re-run. Check back in a few minutes.' },
+        { status: 409 },
+      );
+    }
+    await db
+      .update(generationJobs)
+      .set({
+        status: 'failed',
+        errorStep: 'watchdog-superseded',
+        errorMessage: 'Superseded by owner re-run — no DB update for 4+ min.',
+        updatedAt: new Date(),
+      })
+      .where(eq(generationJobs.id, inFlight.id));
+  }
+
+  const [job] = await db
+    .insert(generationJobs)
+    .values({
+      url: bundle.sourceUrl!,
+      normalizedUrl: bundle.sourceUrlNormalized,
+      sourceType: 'url',
+      status: 'queued',
+      currentStep: 'queued',
+      userId: user.id,
+      targetBundleId: bundle.id,
+      // Re-runs keep the draft's status; they never publish.
+      autoPublish: false,
+    })
+    .returning({ id: generationJobs.id });
+  if (!job) {
+    return NextResponse.json(
+      { error: 'database_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
+      { status: 503 },
+    );
+  }
+  try {
+    await enqueueTask('scrape-and-extract', { jobId: job.id });
+  } catch (err) {
+    console.error('[me/bundles actions] enqueue failed:', safeDiagnosticErrorDetail(err));
+    return NextResponse.json(
+      { error: 'queue_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
+      { status: 503 },
+    );
+  }
+  return NextResponse.json({ ok: true, action, jobId: job.id });
+}

@@ -1,0 +1,81 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { BG, BORDER, INK, LIME, MONO, SUB, SURFACE_2 } from "@/lib/ui-data/tokens";
+import { useAuth } from "@/lib/ui-data/mockAuth";
+
+type Status = "personal" | "pending_review" | "published" | "flagged" | "rejected" | undefined;
+
+// Editors' generations no longer publish themselves. This bar sits under the
+// captured screenshot so the editor looks at what the design skill was built
+// from, then publishes with one click.
+export function EditorPublishBar({ slug, status }: { slug: string; status: Status }) {
+  const { user } = useAuth();
+  const [isEditor, setIsEditor] = useState(false);
+  const [state, setState] = useState<"idle" | "publishing" | "published" | "error">("idle");
+
+  useEffect(() => {
+    if (!user) {
+      setIsEditor(false);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { user?: { isEditor?: boolean } | null } | null) => {
+        if (!cancelled) setIsEditor(Boolean(j?.user?.isEditor));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  if (!isEditor || (status !== "personal" && status !== "pending_review")) return null;
+
+  async function publish() {
+    setState("publishing");
+    try {
+      const res = await fetch(`/api/admin/bundles/${encodeURIComponent(slug)}/publish`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      setState("published");
+      window.setTimeout(() => window.location.reload(), 800);
+    } catch {
+      setState("error");
+    }
+  }
+
+  return (
+    <div
+      className="mt-3 rounded-md border px-3 py-2.5 flex flex-wrap items-center gap-3 text-[12px]"
+      style={{ borderColor: BORDER, background: SURFACE_2 }}
+    >
+      <div className="flex-1 min-w-[220px]" style={{ color: SUB }}>
+        <span style={{ color: INK }}>Editor check.</span> Is the captured page above the right site, and
+        does the design skill match it? Publishing lists it in the library for everyone.
+      </div>
+      {state === "published" ? (
+        <span style={{ color: LIME, fontFamily: MONO }}>Published</span>
+      ) : (
+        <button
+          type="button"
+          onClick={publish}
+          disabled={state === "publishing"}
+          className="shrink-0 rounded-md px-3 py-1.5 text-[12px] font-medium disabled:opacity-60"
+          style={{ background: INK, color: BG }}
+        >
+          {state === "publishing" ? "Publishing…" : "Looks right, publish"}
+        </button>
+      )}
+      {state === "error" ? (
+        <span className="w-full" style={{ color: "#E5484D" }}>
+          Couldn&apos;t publish. Try again, or use the admin review queue.
+        </span>
+      ) : null}
+    </div>
+  );
+}

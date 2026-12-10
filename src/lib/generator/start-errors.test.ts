@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { existingBundleMessage, startErrorMessage } from './start-errors';
+import { existingBundleMessage, rateLimitSignInPrompt, startErrorMessage } from './start-errors';
 
 describe('startErrorMessage', () => {
   it('never shows a raw code', () => {
@@ -21,8 +21,16 @@ describe('startErrorMessage', () => {
 
 describe('existingBundleMessage', () => {
   it('has distinct copy per reason and a safe default', () => {
-    const reasons = ['published', 'yours', 'in_progress', 'in_review'];
-    assert.equal(new Set(reasons.map(existingBundleMessage)).size, 4);
+    const reasons = ['published', 'yours', 'in_progress', 'in_review', 'draft_held', 'draft_stale_sign_in'];
+    assert.equal(new Set(reasons.map(existingBundleMessage)).size, reasons.length);
     assert.equal(existingBundleMessage(undefined), existingBundleMessage('in_progress'));
+  });
+});
+
+describe('rateLimitSignInPrompt', () => {
+  it('does not claim the free run is used when the network cap was hit', () => {
+    assert.doesNotMatch(rateLimitSignInPrompt('network_hourly'), /used your free/);
+    assert.match(rateLimitSignInPrompt('free_used'), /used your free/);
+    assert.match(rateLimitSignInPrompt(undefined), /used your free/);
   });
 });

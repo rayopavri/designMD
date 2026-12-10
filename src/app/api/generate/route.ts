@@ -30,8 +30,15 @@ import { getCurrentUser } from '@/lib/auth/session';
 import { getOrCreateAnonToken, attachAnonToken } from '@/lib/auth/anon-token';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { normalizeUrl } from '@/lib/generator/url';
+import {
+  ABANDONED_DRAFT_AGE_MS,
+  STALE_DRAFT_AGE_MS,
+  decideExistingBundle,
+  type ExistingBundleFacts,
+  type ExistingBundleReason,
+} from '@/lib/generator/existing-bundle';
 import { enqueueTask } from '@/lib/queue';
-import { rateLimitGenerate, markFreeGenerationUsed } from '@/lib/rate-limit';
+import { rateLimitGenerate, markFreeGenerationUsedForJob } from '@/lib/rate-limit';
 import {
   isMultipartFormData,
   MAX_GENERATE_MULTIPART_BYTES,
@@ -84,9 +91,8 @@ export async function POST(req: NextRequest) {
       const res = NextResponse.json(
         {
           error: 'rate_limited',
-          message: userId
-            ? `You've hit the generation limit (${rl.limit} per hour). Try again in ~${Math.ceil(rl.retryAfter / 60)}m.`
-            : "You've used your free generation — sign in to generate more.",
+          reason: rateLimitReason(rl, userId),
+          message: rateLimitMessage(rl, userId),
           retryAfter: rl.retryAfter,
           limit: rl.limit,
           remaining: rl.remaining,
@@ -107,13 +113,18 @@ export async function POST(req: NextRequest) {
     }
 
     const res = isMultipartFormData(contentType)
-      ? await handleUpload(req, userId, anonToken, isEditor)
-      : await handleUrl(req, userId, anonToken, isEditor);
+      ? await handleUpload(req, userId, anonToken)
+      : await handleUrl(req, userId, anonToken);
 
     // Anonymous: consume the single free generation only when a job was
     // actually created (202), so validation 400s / dedupe 409s don't burn it.
+    // It is linked to the job so a failed run hands it back (see
+    // refundFreeGenerationForJob in the status route).
     if (!userId && res.status === 202) {
-      await markFreeGenerationUsed(req);
+      const created = (await res.clone().json().catch(() => null)) as { jobId?: unknown } | null;
+      if (typeof created?.jobId === 'string') {
+        await markFreeGenerationUsedForJob(req, created.jobId);
+      }
     }
 
     if (isNew && anonToken) attachAnonToken(res, anonToken);
@@ -124,7 +135,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function handleUrl(req: NextRequest, userId: string | null, anonToken: string | null, isEditor: boolean) {
+async function handleUrl(req: NextRequest, userId: string | null, anonToken: string | null) {
   let body: z.infer<typeof UrlBodySchema>;
   try {
     body = UrlBodySchema.parse(await req.json());
@@ -154,6 +165,7 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
         createdBy: bundles.createdBy,
         hasDesignMd: sql<boolean>`${bundles.designMd} IS NOT NULL`,
         createdAt: bundles.createdAt,
+        updatedAt: bundles.updatedAt,
       })
       .from(bundles)
       .where(
@@ -167,12 +179,19 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
     console.error('[/api/generate] bundles lookup failed:', safeGenerationErrorDetail(err));
     return NextResponse.json({ error: 'database_unavailable' }, { status: 503 });
   }
-  // An empty draft older than any run can last is left over from a failed
-  // generation. Free the URL instead of blocking it for everyone forever.
-  if (existing && (await archiveAbandonedDraft(existing))) {
+  // An empty draft left by a failed run, or someone else's private draft that
+  // nobody has touched for a week, is archived so the website isn't blocked
+  // for everyone forever. Anything else is refused with a reason.
+  if (existing) {
+    const decision = decideExistingBundle(existing, userId, Date.now());
+    if (decision.kind === 'block' || !(await archiveFreedDraft(existing, decision.why))) {
+      return existingBundleResponse(
+        existing,
+        decision.kind === 'block' ? decision.reason : decision.why === 'abandoned' ? 'in_progress' : 'draft_held',
+      );
+    }
     existing = undefined;
   }
-  if (existing) return existingBundleResponse(existing, userId);
 
   // Existing in-flight job for this user/url? Only applies to signed-in
   // users — anonymous gets a fresh job each time. (Rate limiting will
@@ -222,8 +241,10 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
         userId,
         sourceType: 'url',
         anonToken: userId ? null : anonToken,
-        // Editor-owned jobs auto-publish when the quality bar is met (≥60%).
-        autoPublish: isEditor,
+        // Never publish straight from a generation, even for editors: the
+        // editor checks the captured screenshot and confirms with the
+        // Publish button on the result page.
+        autoPublish: false,
       })
       .returning({ id: generationJobs.id });
   } catch (err) {
@@ -248,7 +269,7 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
   );
 }
 
-async function handleUpload(req: NextRequest, userId: string | null, anonToken: string | null, isEditor: boolean) {
+async function handleUpload(req: NextRequest, userId: string | null, anonToken: string | null) {
   let form: FormData;
   try {
     form = await req.formData();
@@ -330,8 +351,10 @@ async function handleUpload(req: NextRequest, userId: string | null, anonToken: 
         imageHash: hash,
         brandName,
         anonToken: userId ? null : anonToken,
-        // Editor-owned jobs auto-publish when the quality bar is met (≥60%).
-        autoPublish: isEditor,
+        // Never publish straight from a generation, even for editors: the
+        // editor checks the captured screenshot and confirms with the
+        // Publish button on the result page.
+        autoPublish: false,
       })
       .returning({ id: generationJobs.id });
   } catch (err) {
@@ -355,39 +378,31 @@ async function handleUpload(req: NextRequest, userId: string | null, anonToken: 
   );
 }
 
-type ExistingBundle = {
-  id: string;
-  slug: string;
-  status: string;
-  createdBy: string | null;
-  hasDesignMd: boolean;
-  createdAt: Date;
-};
+type ExistingBundle = ExistingBundleFacts & { id: string; slug: string };
 
-// Longer than the slowest possible run (8-minute status timeout plus the
-// supervisor's resume), so a draft still being written is never touched.
-const ABANDONED_DRAFT_AGE_MS = 20 * 60 * 1000;
-
-async function archiveAbandonedDraft(existing: ExistingBundle): Promise<boolean> {
-  if (existing.status !== 'personal' || existing.hasDesignMd) return false;
-  const cutoff = new Date(Date.now() - ABANDONED_DRAFT_AGE_MS);
-  if (existing.createdAt >= cutoff) return false;
+// Archives a draft that decideExistingBundle freed. The WHERE repeats the
+// conditions so a draft that changed in the meantime is left alone.
+async function archiveFreedDraft(
+  existing: ExistingBundle,
+  why: 'abandoned' | 'stale_draft',
+): Promise<boolean> {
+  const conditions =
+    why === 'abandoned'
+      ? and(
+          isNull(bundles.designMd),
+          lt(bundles.createdAt, new Date(Date.now() - ABANDONED_DRAFT_AGE_MS)),
+          lt(bundles.updatedAt, new Date(Date.now() - ABANDONED_DRAFT_AGE_MS)),
+        )
+      : lt(bundles.updatedAt, new Date(Date.now() - STALE_DRAFT_AGE_MS));
   try {
     const archived = await db
       .update(bundles)
       .set({ status: 'archived', updatedAt: new Date() })
-      .where(
-        and(
-          eq(bundles.id, existing.id),
-          eq(bundles.status, 'personal'),
-          isNull(bundles.designMd),
-          lt(bundles.createdAt, cutoff),
-        ),
-      )
+      .where(and(eq(bundles.id, existing.id), eq(bundles.status, 'personal'), conditions))
       .returning({ id: bundles.id });
     return archived.length > 0;
   } catch (err) {
-    console.error('[/api/generate] archiving abandoned draft failed:', safeGenerationErrorDetail(err));
+    console.error('[/api/generate] archiving freed draft failed:', safeGenerationErrorDetail(err));
     return false;
   }
 }
@@ -395,24 +410,42 @@ async function archiveAbandonedDraft(existing: ExistingBundle): Promise<boolean>
 // 409 bodies carry a `reason` the client turns into plain copy. The slug is
 // only exposed when the caller may open the bundle: it is published, or it
 // is the caller's own draft.
-function existingBundleResponse(existing: ExistingBundle, userId: string | null) {
-  if (existing.status === 'published') {
-    return NextResponse.json(
-      { error: 'Already exists', reason: 'published', existingBundleSlug: existing.slug },
-      { status: 409 },
-    );
-  }
-  if (userId && existing.createdBy === userId) {
-    return NextResponse.json(
-      { error: 'Already exists', reason: 'yours', existingBundleSlug: existing.slug },
-      { status: 409 },
-    );
-  }
+function existingBundleResponse(existing: ExistingBundle, reason: ExistingBundleReason) {
+  const showSlug = reason === 'published' || reason === 'yours';
   return NextResponse.json(
     {
-      error: 'A bundle for this URL is already being processed',
-      reason: existing.status === 'personal' && !existing.hasDesignMd ? 'in_progress' : 'in_review',
+      error: showSlug ? 'Already exists' : 'A bundle for this URL is already being processed',
+      reason,
+      ...(showSlug ? { existingBundleSlug: existing.slug } : {}),
     },
     { status: 409 },
   );
+}
+
+type RateLimitReason = 'user_hourly' | 'network_hourly' | 'free_used';
+
+// Anonymous visitors can be stopped by two different gates: the one free run
+// per visitor, or the hourly ceiling shared by everyone on the same network
+// (an office or school can hit that before this person has tried once).
+function rateLimitReason(
+  rl: { limit: number; tier: string },
+  userId: string | null,
+): RateLimitReason {
+  if (userId) return 'user_hourly';
+  return rl.limit === 1 ? 'free_used' : 'network_hourly';
+}
+
+function rateLimitMessage(
+  rl: { limit: number; tier: string; retryAfter: number },
+  userId: string | null,
+): string {
+  const minutes = Math.max(1, Math.ceil(rl.retryAfter / 60));
+  switch (rateLimitReason(rl, userId)) {
+    case 'user_hourly':
+      return `You've hit the generation limit (${rl.limit} per hour). Try again in about ${minutes} min.`;
+    case 'network_hourly':
+      return `Too many design skills have been generated from your network in the last hour. Sign in, or try again in about ${minutes} min.`;
+    case 'free_used':
+      return "You've used your free generation. Sign in to generate more.";
+  }
 }

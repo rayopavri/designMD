@@ -433,7 +433,9 @@ Source: ${job.url}
     await db
       .update(bundles)
       .set({
-        designMd: null,
+        // designMd is kept until the new one is written: a failed re-run must
+        // not leave the owner with an empty draft (which the generate route
+        // would later treat as abandoned and archive).
         companionPrompt: placeholderCompanion,
         companionPromptVersion: 0,
         companionStatus: 'pending',

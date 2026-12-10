@@ -90,7 +90,7 @@ Supabase Postgres 17 via Drizzle ORM. Schema at `src/lib/db/schema.ts` — 16 ta
 
 ## Auth
 
-Firebase Auth. Server-side token verification via Admin SDK (`src/lib/auth/`); client-side sign-in via Firebase JS SDK. Authorization is via **boolean flags on the `users` table**, not a role enum: `is_editor` (privileged actions — unlimited rate limit, auto-publish on generate) and `is_verified_creator`. The editor gate is enforced in `src/lib/auth/session.ts`.
+Firebase Auth. Server-side token verification via Admin SDK (`src/lib/auth/`); client-side sign-in via Firebase JS SDK. Authorization is via **boolean flags on the `users` table**, not a role enum: `is_editor` (privileged actions — unlimited rate limit, and a one-click Publish button on their generated result after checking the captured screenshot; generations never publish themselves, except admin bulk uploads) and `is_verified_creator`. The editor gate is enforced in `src/lib/auth/session.ts`.
 
 Google sign-in uses `signInWithRedirect` (not popup — see the comment in `src/lib/ui-data/mockAuth.ts`) against the custom auth domain `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=uiuxskills.com`. That requires `next.config.ts` to proxy **both** `/__/auth/:path*` and `/__/firebase/:path*` to `designmd-2ff95.firebaseapp.com` — see the gotcha below and `TECH-STACK.md` for the full failure mode.
 
