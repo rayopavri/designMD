@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-10** (Review 2 phase 3: clearer errors and first impressions)
+> Last updated: **2026-12-10** (Review 2 phase 4: confidence in file, race fix, tests)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-10** - Review 2 phase 4: '# inferred' token markers in DESIGN.md + confidence passed to the companion; 'this address' wording; fixed wrapped unique-violation detection (race, email, handle); tests for race, delete-mid-run and every 409 reason (3152c2e)
 - [x] **2026-12-10** - Review 2 phase 3: separate not-found / site-down / couldn't-open / blocked errors with matching labels; upload error copy; 'done, checks didn't run'; resume own in-flight run; 'What you'll get' panel; one name and plain steps; progress pill on mobile with dismiss; URL kept through sign-in (293f8dc)
 - [x] **2026-12-10** - Review 2 phase 2: runs stay private until the owner submits (with withdraw and plain reasons); status bar at the top of results; quota spent only on real runs; companion 'pending forever' cause fixed and honest wait copy; atomic re-runs with live status; anonymous creators recognised (aeea090)
 - [x] **2026-12-10** - Review 2 phase 1: same-website race stops the second run instead of overwriting; editor publish limited to submitted, finished drafts; 7-day takeover only for never-published anonymous drafts; deleted drafts stay deleted; /raw serves only ready companions with a 5-min cache; zip README matches its files (ee39a3e)
