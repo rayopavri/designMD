@@ -18,7 +18,7 @@
  * Both run concurrently and hydrate their inputs from the DB, so the supervisor
  * can resume either one after a dropped message without re-scraping.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { generateDesignMd, appendWcagRows } from '@/lib/ai/generate-design-md';
@@ -94,7 +94,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
     });
     designMdContent = generated.content;
   } catch (err) {
-    return failJob(jobId, 'writing-design-md', err, batchId);
+    return failJob(jobId, 'writing-design-md', err, batchId, isRerun ? null : bundleId);
   }
 
   // Persist design.md. The companion worker is already running in parallel
@@ -108,7 +108,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
       })
       .where(eq(bundles.id, bundleId));
   } catch (err) {
-    return failJob(jobId, 'persisting-design-md', err, batchId);
+    return failJob(jobId, 'persisting-design-md', err, batchId, isRerun ? null : bundleId);
   }
 
   await setJobStep(jobId, 'linting', { designMdDoneAt: new Date() });
@@ -253,9 +253,16 @@ async function setJobStep(
   }
 }
 
-async function failJob(jobId: string, step: string, err: unknown, batchId?: string | null): Promise<void> {
+async function failJob(
+  jobId: string,
+  step: string,
+  err: unknown,
+  batchId?: string | null,
+  emptyDraftBundleId?: string | null,
+): Promise<void> {
   const message = safeGenerationErrorDetail(err);
   console.error(`[author-design-md] job ${jobId} failed at ${step}:`, message);
+  if (emptyDraftBundleId) await archiveEmptyDraft(emptyDraftBundleId);
   await db
     .update(generationJobs)
     .set({
@@ -273,5 +280,20 @@ async function failJob(jobId: string, step: string, err: unknown, batchId?: stri
         safeGenerationErrorDetail(dispatchErr),
       ),
     );
+  }
+}
+
+// A fresh generation that fails before any DESIGN.md is saved leaves a
+// content-less personal draft. That draft holds the URL's unique slot, so
+// every later attempt by anyone would be refused. Archive it — only while it
+// is still empty and personal, so a real bundle is never touched.
+async function archiveEmptyDraft(bundleId: string): Promise<void> {
+  try {
+    await db
+      .update(bundles)
+      .set({ status: 'archived', updatedAt: new Date() })
+      .where(and(eq(bundles.id, bundleId), eq(bundles.status, 'personal'), isNull(bundles.designMd)));
+  } catch (err) {
+    console.error(`[author-design-md] archiving empty draft ${bundleId} failed:`, safeGenerationErrorDetail(err));
   }
 }

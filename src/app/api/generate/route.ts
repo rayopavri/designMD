@@ -22,7 +22,7 @@
  */
 import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
@@ -144,10 +144,17 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
   // letting a duplicate hit the DB and surface as a 500. We block on any
   // active status — not just 'published' — because the index forbids a
   // second active bundle regardless of who owns it or whether it's live yet.
-  let existing: { slug: string; status: string } | undefined;
+  let existing: ExistingBundle | undefined;
   try {
     [existing] = await db
-      .select({ slug: bundles.slug, status: bundles.status })
+      .select({
+        id: bundles.id,
+        slug: bundles.slug,
+        status: bundles.status,
+        createdBy: bundles.createdBy,
+        hasDesignMd: sql<boolean>`${bundles.designMd} IS NOT NULL`,
+        createdAt: bundles.createdAt,
+      })
       .from(bundles)
       .where(
         and(
@@ -160,16 +167,12 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
     console.error('[/api/generate] bundles lookup failed:', safeGenerationErrorDetail(err));
     return NextResponse.json({ error: 'database_unavailable' }, { status: 503 });
   }
-  if (existing) {
-    // Only expose the slug for a published bundle (publicly resolvable);
-    // for in-flight/private statuses we block without leaking the slug.
-    return NextResponse.json(
-      existing.status === 'published'
-        ? { error: 'Already exists', existingBundleSlug: existing.slug }
-        : { error: 'A bundle for this URL is already being processed' },
-      { status: 409 },
-    );
+  // An empty draft older than any run can last is left over from a failed
+  // generation. Free the URL instead of blocking it for everyone forever.
+  if (existing && (await archiveAbandonedDraft(existing))) {
+    existing = undefined;
   }
+  if (existing) return existingBundleResponse(existing, userId);
 
   // Existing in-flight job for this user/url? Only applies to signed-in
   // users — anonymous gets a fresh job each time. (Rate limiting will
@@ -349,5 +352,67 @@ async function handleUpload(req: NextRequest, userId: string | null, anonToken: 
   return NextResponse.json(
     { jobId: job.id, status: 'queued', currentStep: 'queued' },
     { status: 202 },
+  );
+}
+
+type ExistingBundle = {
+  id: string;
+  slug: string;
+  status: string;
+  createdBy: string | null;
+  hasDesignMd: boolean;
+  createdAt: Date;
+};
+
+// Longer than the slowest possible run (8-minute status timeout plus the
+// supervisor's resume), so a draft still being written is never touched.
+const ABANDONED_DRAFT_AGE_MS = 20 * 60 * 1000;
+
+async function archiveAbandonedDraft(existing: ExistingBundle): Promise<boolean> {
+  if (existing.status !== 'personal' || existing.hasDesignMd) return false;
+  const cutoff = new Date(Date.now() - ABANDONED_DRAFT_AGE_MS);
+  if (existing.createdAt >= cutoff) return false;
+  try {
+    const archived = await db
+      .update(bundles)
+      .set({ status: 'archived', updatedAt: new Date() })
+      .where(
+        and(
+          eq(bundles.id, existing.id),
+          eq(bundles.status, 'personal'),
+          isNull(bundles.designMd),
+          lt(bundles.createdAt, cutoff),
+        ),
+      )
+      .returning({ id: bundles.id });
+    return archived.length > 0;
+  } catch (err) {
+    console.error('[/api/generate] archiving abandoned draft failed:', safeGenerationErrorDetail(err));
+    return false;
+  }
+}
+
+// 409 bodies carry a `reason` the client turns into plain copy. The slug is
+// only exposed when the caller may open the bundle: it is published, or it
+// is the caller's own draft.
+function existingBundleResponse(existing: ExistingBundle, userId: string | null) {
+  if (existing.status === 'published') {
+    return NextResponse.json(
+      { error: 'Already exists', reason: 'published', existingBundleSlug: existing.slug },
+      { status: 409 },
+    );
+  }
+  if (userId && existing.createdBy === userId) {
+    return NextResponse.json(
+      { error: 'Already exists', reason: 'yours', existingBundleSlug: existing.slug },
+      { status: 409 },
+    );
+  }
+  return NextResponse.json(
+    {
+      error: 'A bundle for this URL is already being processed',
+      reason: existing.status === 'personal' && !existing.hasDesignMd ? 'in_progress' : 'in_review',
+    },
+    { status: 409 },
   );
 }

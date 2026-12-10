@@ -70,6 +70,7 @@ export function publicGenerationError(status: string, step: string | null): stri
   if (step === 'watchdog' || step === 'supervisor-reap') return 'generation_timed_out';
   if (step === 'scraping-blocked') return 'site_blocks_automation';
   if (step === 'scraping-unsupported') return 'site_not_supported';
+  if (step === 'extracting-sparse') return 'page_too_sparse';
   return 'generation_failed';
 }
 

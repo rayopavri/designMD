@@ -28,6 +28,7 @@ import {
   MAX_UPLOAD_BYTES,
 } from "@/lib/image/compress";
 import { parseSiteInput } from "@/lib/generator/url";
+import { NETWORK_ERROR_MESSAGE, existingBundleMessage, startErrorMessage } from "@/lib/generator/start-errors";
 
 type Status = "idle" | "running" | "done" | "failed";
 
@@ -40,6 +41,8 @@ const JOB_ERROR_MESSAGES: Record<string, string> = {
   site_not_supported: SITE_BLOCKS_BOTS_MESSAGE,
   site_blocks_automation: SITE_BLOCKS_BOTS_MESSAGE,
   generation_timed_out: "This took too long and was stopped. Try again, or upload a screenshot instead.",
+  page_too_sparse:
+    "We couldn't find enough colors and fonts on this page to describe its design. Try the site's homepage, or upload a clear screenshot of it.",
   generation_failed: "Something went wrong generating this design skill. Try again, or try another URL.",
 };
 
@@ -47,7 +50,28 @@ const JOB_ERROR_MESSAGES: Record<string, string> = {
 const SITE_REFUSED_CODES = new Set(["site_not_supported", "site_blocks_automation"]);
 
 // Failures where a screenshot upload is the reliable way forward.
-const SCREENSHOT_FALLBACK_CODES = new Set(["site_not_supported", "site_blocks_automation", "generation_timed_out"]);
+const SCREENSHOT_FALLBACK_CODES = new Set([
+  "site_not_supported",
+  "site_blocks_automation",
+  "generation_timed_out",
+  "page_too_sparse",
+  "already_in_progress",
+]);
+
+// Short tag shown before the error message: only "error" when it's on us.
+function errorLabel(code: string | null): string {
+  if (code && SITE_REFUSED_CODES.has(code)) return "blocked";
+  if (code === "page_too_sparse") return "not enough to read";
+  if (code === "already_in_progress") return "in progress";
+  return "error";
+}
+
+function errorFooter(code: string | null): string {
+  if (code && SITE_REFUSED_CODES.has(code)) return "site blocks automated access — upload a screenshot instead";
+  if (code === "page_too_sparse") return "page too sparse — try the homepage or a screenshot";
+  if (code === "already_in_progress") return "already being generated — check back in a few minutes";
+  return "pipeline failed — try again in a minute";
+}
 
 function friendlyJobError(code: string | null | undefined): string {
   return (code && JOB_ERROR_MESSAGES[code]) || JOB_ERROR_MESSAGES.generation_failed;
@@ -204,6 +228,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const [validation, setValidation] = useState<string | null>(null);
   const timersRef = useRef<number[]>([]);
   const [existingSlug, setExistingSlug] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // Public failure code from the job poll; drives the "upload instead" action.
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -341,6 +366,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       setStepIdx(0);
       setPalette([]);
       setExistingSlug(null);
+    setNoticeMsg(null);
       setErrorMsg(null);
       setErrorCode(null);
       void startBundleUpload(uploadFile, brandName.trim());
@@ -367,6 +393,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     setStepIdx(0);
     setPalette([]);
     setExistingSlug(null);
+    setNoticeMsg(null);
     setErrorMsg(null);
     setErrorCode(null);
 
@@ -381,10 +408,17 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         body: JSON.stringify({ url: submitUrl }),
       });
       if (res.status === 409) {
-        const body = (await res.json()) as { existingBundleSlug?: string };
-        setExistingSlug(body.existingBundleSlug ?? null);
-        setStatus("done");
-        setStepIdx(bundleSteps.length);
+        const body = (await res.json().catch(() => ({}))) as { existingBundleSlug?: string; reason?: string };
+        if (body.existingBundleSlug) {
+          // Something the visitor can open: link to it instead of generating again.
+          setExistingSlug(body.existingBundleSlug);
+          setNoticeMsg(existingBundleMessage(body.reason));
+          setStatus("idle");
+          return;
+        }
+        setErrorCode("already_in_progress");
+        setErrorMsg(existingBundleMessage(body.reason));
+        setStatus("failed");
         return;
       }
       if (res.status === 429) {
@@ -405,8 +439,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         return;
       }
       if (!res.ok) {
-        const body = await res.json().catch(() => ({ error: res.statusText }));
-        setErrorMsg(body.error || `Failed to start (${res.status})`);
+        const body = (await res.json().catch(() => ({}))) as { error?: unknown };
+        setErrorMsg(startErrorMessage(res.status, body.error));
         setStatus("failed");
         return;
       }
@@ -414,7 +448,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       saveActiveGenJob(body.jobId, submitUrl);
       pollJob(body.jobId);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Network error");
+      setErrorMsg(NETWORK_ERROR_MESSAGE);
       setStatus("failed");
     }
   }
@@ -443,8 +477,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         return;
       }
       if (!res.ok) {
-        const body = await res.json().catch(() => ({ error: res.statusText }));
-        setErrorMsg(body.error || `Failed to start (${res.status})`);
+        const body = (await res.json().catch(() => ({}))) as { error?: unknown };
+        setErrorMsg(startErrorMessage(res.status, body.error));
         setStatus("failed");
         return;
       }
@@ -452,7 +486,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       saveActiveGenJob(body.jobId, `upload:${name}`);
       pollJob(body.jobId);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Network error");
+      setErrorMsg(NETWORK_ERROR_MESSAGE);
       setStatus("failed");
     }
   }
@@ -542,6 +576,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     setPalette([]);
     setValidation(null);
     setExistingSlug(null);
+    setNoticeMsg(null);
     setErrorMsg(null);
     setErrorCode(null);
     setCompanionStartedAt(null);
@@ -787,8 +822,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[11.5px] max-w-2xl text-left"
               style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
             >
-              <span style={{ color: PEACH }}>
-                {errorCode && SITE_REFUSED_CODES.has(errorCode) ? "blocked" : "error"}
+              <span className="shrink-0 whitespace-nowrap" style={{ color: PEACH }}>
+                {errorLabel(errorCode)}
               </span>
               <span>{errorMsg}</span>
               {errorCode && SCREENSHOT_FALLBACK_CODES.has(errorCode) && bundleMode === "url" ? (
@@ -811,7 +846,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
 
           {existingSlug ? (
             <div className="mt-4 inline-flex items-center gap-2 text-[11.5px]" style={{ fontFamily: MONO, color: SUB }}>
-              already a design skill —
+              {noticeMsg ?? "already a design skill —"}
               <a
                 href={`/library/${existingSlug}`}
                 className="underline underline-offset-4"
@@ -828,9 +863,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               : status === "running"
               ? `${(elapsedMs / 1000).toFixed(1)}s · step ${stepIdx + 1} of ${steps.length} · ${steps[Math.max(0, Math.min(stepIdx, steps.length - 1))]?.label ?? "starting"}`
               : status === "failed"
-              ? errorCode && SITE_REFUSED_CODES.has(errorCode)
-                ? "site blocks automated access — upload a screenshot instead"
-                : "pipeline failed — try another URL or refresh"
+              ? errorFooter(errorCode)
               : `done · ${(elapsedMs / 1000).toFixed(1)}s · opening design skill…`}
           </div>
         </div>

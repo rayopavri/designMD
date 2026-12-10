@@ -115,6 +115,7 @@ describe('public generation job status', () => {
     assert.equal(publicGenerationError('failed', 'watchdog'), 'generation_timed_out');
     assert.equal(publicGenerationError('failed', 'scraping-blocked'), 'site_blocks_automation');
     assert.equal(publicGenerationError('failed', 'scraping-unsupported'), 'site_not_supported');
+    assert.equal(publicGenerationError('failed', 'extracting-sparse'), 'page_too_sparse');
     assert.equal(publicGenerationError('failed', 'extracting'), 'generation_failed');
     assert.equal(publicGenerationError('running', 'extracting'), 'generation_failed');
   });

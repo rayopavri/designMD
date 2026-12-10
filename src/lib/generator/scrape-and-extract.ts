@@ -253,7 +253,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   if (brand.colors.length < 3 || brand.typography.length < 2) {
     return failJob(
       jobId,
-      'extracting',
+      'extracting-sparse',
       new Error(
         `Sparse extraction: ${brand.colors.length} color(s), ${brand.typography.length} typography token(s) — insufficient to author a meaningful DESIGN.md`,
       ),
