@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-10** (DESIGN.md product brief, usage scopes, reserved status colors, WCAG rows)
+> Last updated: **2026-12-10** (Unblock stuck URLs; plain-language generate errors)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,8 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-10** - Free URLs locked by failed runs' empty drafts, replace the fake "done" on duplicate URLs with honest copy, plain-language start errors, and a specific "page too sparse" message (a669057)
+- [x] **2026-12-10** - Fix 3 production queue-auth tests that crashed on a CommonJS import wrapper (0928981)
 - [x] **2026-12-10** - DESIGN.md: Overview opens with audience + primary job, observed color/type usage scopes, component usage, deterministic reserved status-color rows; WCAG rows now actually appended; coverage scores real Do's/Don'ts rows (2e02f27, 8ec4a77, 891d106)
 - [x] **2026-12-09** - Accept site input without https:// or www (aa.com, HTTPS://AA.COM, https//x.com) (5bb5305)
 - [x] **2026-12-09** - Classify Firecrawl refusals by HTTP status so blocked sites always show "this website blocks bots — UIUXskills is working fine" with screenshot upload (7fc584a)
