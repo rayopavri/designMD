@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: '%s — UIUXskills',
   },
   description:
-    'Curated design skills + calibrated Claude prompts. Make AI tools follow your design system.',
+    'Design skills: a DESIGN.md plus a companion prompt for Claude. Make AI tools follow your design system.',
   metadataBase: new URL('https://uiuxskills.com'),
   openGraph: {
     siteName: 'UIUXskills',

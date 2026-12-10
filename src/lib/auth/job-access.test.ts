@@ -117,6 +117,12 @@ describe('public generation job status', () => {
     assert.equal(publicGenerationError('failed', 'scraping-unsupported'), 'site_not_supported');
     assert.equal(publicGenerationError('failed', 'extracting-sparse'), 'page_too_sparse');
     assert.equal(publicGenerationError('failed', 'persisting-duplicate'), 'already_in_progress');
+    assert.equal(publicGenerationError('failed', 'scraping-not-found'), 'page_not_found');
+    assert.equal(publicGenerationError('failed', 'scraping-site-down'), 'site_down');
+    assert.equal(publicGenerationError('failed', 'scraping'), 'page_unreachable');
+    assert.equal(publicGenerationError('failed', 'extracting-sparse', 'upload'), 'image_too_sparse');
+    assert.equal(publicGenerationError('failed', 'extracting', 'upload'), 'image_unreadable');
+    assert.equal(publicGenerationError('failed', 'processing-image', 'upload'), 'image_unreadable');
     assert.equal(publicGenerationError('failed', 'extracting'), 'generation_failed');
     assert.equal(publicGenerationError('running', 'extracting'), 'generation_failed');
   });

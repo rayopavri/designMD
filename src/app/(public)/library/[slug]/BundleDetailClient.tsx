@@ -250,7 +250,7 @@ function Breadcrumb({ item }: { item: BundleItem }) {
         </Link>
         <ChevronRight className="h-3 w-3" />
         <span style={{ color: INK }}>
-          {item.name.toLowerCase()} · № {item.num}
+          {item.name.toLowerCase()}
         </span>
       </div>
     </div>

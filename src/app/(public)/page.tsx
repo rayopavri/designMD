@@ -85,7 +85,7 @@ async function Home() {
             name: 'How do I use a design skill?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Open any skill in the library, copy the DESIGN.md and companion prompt (or download the bundle), and drop them into your AI coding tool. The tool then ships UI that matches that brand’s design system.',
+              text: 'Open any skill in the library, copy the DESIGN.md and companion prompt (or download the zip), and drop them into your AI coding tool. The tool then ships UI that matches that brand’s design system.',
             },
           },
           {

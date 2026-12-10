@@ -8,7 +8,6 @@ import {
   BORDER,
   INK,
   INK_ON_LIGHT,
-  LIME,
   MONO,
   MUTED,
   SUB,
@@ -123,7 +122,7 @@ export function ActionsCard({
             className="text-[9.5px] uppercase tracking-[0.18em] mb-2 inline-flex items-center gap-1.5 flex-wrap"
             style={{ fontFamily: MONO, color: MUTED }}
           >
-            <span>plate {bundle.num}</span>
+            <span>design skill</span>
             <span style={{ color: BORDER }}>·</span>
             <span>v{bundle.version}</span>
           </div>
@@ -173,9 +172,9 @@ export function ActionsCard({
             style={{ borderColor: BORDER, fontFamily: MONO, color: MUTED }}
           >
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: MUTED }} />
               <span style={{ color: INK }}>{bundle.coverage}%</span>
-              {" "}coverage
+              {" "}complete
               <span
                 title="Coverage measures how complete this DESIGN.md is (how many colors, fonts, components and rules it covers), not whether it is accurate. Check it against the source."
                 className="cursor-help underline decoration-dotted underline-offset-2"

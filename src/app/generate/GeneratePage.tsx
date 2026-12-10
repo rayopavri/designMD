@@ -34,50 +34,102 @@ type Status = "idle" | "running" | "done" | "failed";
 
 // Public failure codes from publicGenerationError() (src/lib/auth/job-access.ts)
 // mapped to copy a person can act on. The raw codes are never shown.
-const SITE_BLOCKS_BOTS_MESSAGE =
-  "This website blocks bots and automated tools, so we can't read it from the link. UIUXskills is working fine — upload a screenshot of the site instead.";
+interface JobErrorCopy {
+  /** Short tag before the message: only "error" when it's on our side. */
+  label: string;
+  message: string;
+  /** Status line under the form. */
+  footer: string;
+  /** Offer the screenshot upload as the way forward. */
+  screenshot: boolean;
+}
 
-const JOB_ERROR_MESSAGES: Record<string, string> = {
-  site_not_supported: SITE_BLOCKS_BOTS_MESSAGE,
-  site_blocks_automation: SITE_BLOCKS_BOTS_MESSAGE,
-  generation_timed_out:
-    "This is taking much longer than usual. It may still finish in the background: check Your design skills (if you're signed in) or the library in a few minutes, or upload a screenshot instead.",
-  page_too_sparse:
-    "We couldn't find enough colors and fonts on this page to describe its design. Try the site's homepage, or upload a clear screenshot of it.",
-  generation_failed: "Something went wrong generating this design skill. Try again, or try another URL.",
-  already_in_progress:
-    "Another run for this website started a moment before this one, so we stopped this one to avoid two copies. Try again in a few minutes, or upload a screenshot instead.",
+const SITE_BLOCKS_BOTS: JobErrorCopy = {
+  label: "blocked",
+  message:
+    "This website blocks bots and automated tools, so we can't read it from the link. UIUXskills is working fine. Upload a screenshot of the site instead.",
+  footer: "the website refused automated access · a screenshot upload works",
+  screenshot: true,
 };
 
-// Failures caused by the target website, not by UIUXskills.
-const SITE_REFUSED_CODES = new Set(["site_not_supported", "site_blocks_automation"]);
+const OUR_SIDE: JobErrorCopy = {
+  label: "error",
+  message: "Something went wrong on our side while making this design skill. Try again in a minute, or try another URL.",
+  footer: "our pipeline failed · try again in a minute",
+  screenshot: false,
+};
 
-// Failures where a screenshot upload is the reliable way forward.
-const SCREENSHOT_FALLBACK_CODES = new Set([
-  "site_not_supported",
-  "site_blocks_automation",
-  "generation_timed_out",
-  "page_too_sparse",
-  "already_in_progress",
-]);
+const JOB_ERRORS: Record<string, JobErrorCopy> = {
+  site_not_supported: SITE_BLOCKS_BOTS,
+  site_blocks_automation: SITE_BLOCKS_BOTS,
+  page_not_found: {
+    label: "not found",
+    message:
+      "That page says it doesn't exist (404). Check the link for typos, or try the site's homepage.",
+    footer: "page not found · check the link",
+    screenshot: false,
+  },
+  site_down: {
+    label: "site down",
+    message:
+      "That website answered with a server error, so it may be down right now. That's on their side. Try again later, or upload a screenshot.",
+    footer: "the website returned an error · try later or upload a screenshot",
+    screenshot: true,
+  },
+  page_unreachable: {
+    label: "couldn't open",
+    message:
+      "We couldn't open that page. The site may be slow or the page reader had a hiccup. Try again in a few minutes, or upload a screenshot.",
+    footer: "couldn't open the page · try again or upload a screenshot",
+    screenshot: true,
+  },
+  generation_timed_out: {
+    label: "slow",
+    message:
+      "This is taking much longer than usual. It may still finish in the background: check Your design skills (if you're signed in) or the library in a few minutes, or upload a screenshot instead.",
+    footer: "taking longer than usual · it may still finish",
+    screenshot: true,
+  },
+  page_too_sparse: {
+    label: "not enough to read",
+    message:
+      "We couldn't find enough colors and fonts on this page to describe its design. Try the site's homepage, or upload a clear screenshot of it.",
+    footer: "page too sparse · try the homepage or a screenshot",
+    screenshot: true,
+  },
+  image_too_sparse: {
+    label: "not enough to read",
+    message:
+      "We couldn't find enough colors and text styles in this screenshot. Try a full-width screenshot of the homepage with a heading, body text and buttons visible.",
+    footer: "screenshot too sparse · try a fuller screenshot",
+    screenshot: false,
+  },
+  image_unreadable: {
+    label: "couldn't read",
+    message:
+      "We couldn't read a design from this image. Try a sharp PNG or JPG screenshot of the page at full width (not a photo of a screen).",
+    footer: "couldn't read the image · try a sharper screenshot",
+    screenshot: false,
+  },
+  already_in_progress: {
+    label: "taken for now",
+    message:
+      "Another run for this website started a moment before this one, so we stopped this one to avoid two copies. Try again in a few minutes, or upload a screenshot instead.",
+    footer: "this website is taken for now · a screenshot upload still works",
+    screenshot: true,
+  },
+  job_missing: {
+    label: "lost track",
+    message:
+      "We lost track of this run: it may have been started in another browser or account. Check Your design skills if you're signed in, or start it again.",
+    footer: "run not found for this browser",
+    screenshot: false,
+  },
+  generation_failed: OUR_SIDE,
+};
 
-// Short tag shown before the error message: only "error" when it's on us.
-function errorLabel(code: string | null): string {
-  if (code && SITE_REFUSED_CODES.has(code)) return "blocked";
-  if (code === "page_too_sparse") return "not enough to read";
-  if (code === "already_in_progress") return "taken for now";
-  return "error";
-}
-
-function errorFooter(code: string | null): string {
-  if (code && SITE_REFUSED_CODES.has(code)) return "site blocks automated access — upload a screenshot instead";
-  if (code === "page_too_sparse") return "page too sparse — try the homepage or a screenshot";
-  if (code === "already_in_progress") return "this website is taken for now — a screenshot upload still works";
-  return "pipeline failed — try again in a minute";
-}
-
-function friendlyJobError(code: string | null | undefined): string {
-  return (code && JOB_ERROR_MESSAGES[code]) || JOB_ERROR_MESSAGES.generation_failed;
+function jobErrorCopy(code: string | null | undefined): JobErrorCopy {
+  return (code && JOB_ERRORS[code]) || OUR_SIDE;
 }
 
 interface JobPollResult {
@@ -116,33 +168,33 @@ type PipelineStep = {
 const BUNDLE_STEPS_URL: PipelineStep[] = [
   {
     id: "collect",
-    label: "Page collection",
+    label: "Read the page",
     tool: "Firecrawl",
-    detail: "Crawl + screenshot + computed-style parse",
+    detail: "Open the site, take a screenshot and read its styles",
     durationMs: 10000,
     steps: ["scraping", "parsing-computed"],
   },
   {
     id: "extract",
-    label: "Brand extraction",
+    label: "Find the design",
     tool: "Gemini 3.5 Flash",
-    detail: "Multi-modal token extraction + token wiring",
+    detail: "Pick out the colors, fonts, spacing and components",
     durationMs: 13000,
     steps: ["extracting", "resolving-orphans"],
   },
   {
     id: "author",
-    label: "Design.md authored",
+    label: "Write the DESIGN.md",
     tool: "Gemini 3.5 Flash",
-    detail: "Gemini 3.5 Flash · write canonical DESIGN.md",
+    detail: "Describe the design system as rules an AI tool can follow",
     durationMs: 19000,
     steps: ["persisting", "writing-design-md"],
   },
   {
     id: "validate",
-    label: "Validate & score",
+    label: "Check it",
     tool: "@google/design.md",
-    detail: "Lint, WCAG check, coverage scoring",
+    detail: "Check the file is valid, test color contrast, measure how complete it is",
     durationMs: 2000,
     steps: ["linting", "scoring"],
   },
@@ -150,7 +202,7 @@ const BUNDLE_STEPS_URL: PipelineStep[] = [
     id: "companion",
     label: "Companion prompt",
     tool: "Claude Sonnet",
-    detail: "System prompt for applying design tokens in AI tools",
+    detail: "Instructions for Claude to build in this style (finishes a little later)",
     durationMs: 15000,
     steps: [],
   },
@@ -160,33 +212,33 @@ const BUNDLE_STEPS_URL: PipelineStep[] = [
 const BUNDLE_STEPS_UPLOAD: PipelineStep[] = [
   {
     id: "process",
-    label: "Image processing",
+    label: "Read the image",
     tool: "Decode + validate",
-    detail: "SHA-256, mime check, base64 ready for Gemini",
+    detail: "Check the file and get it ready",
     durationMs: 1500,
     steps: ["processing-image"],
   },
   {
     id: "extract",
-    label: "Brand extraction",
+    label: "Find the design",
     tool: "Gemini 3.5 Flash",
-    detail: "Vision-only token extraction + token wiring",
+    detail: "Pick out the colors, fonts, spacing and components from the image",
     durationMs: 15000,
     steps: ["extracting", "resolving-orphans"],
   },
   {
     id: "author",
-    label: "Design.md authored",
+    label: "Write the DESIGN.md",
     tool: "Gemini 3.5 Flash",
-    detail: "Gemini 3.5 Flash · write canonical DESIGN.md",
+    detail: "Describe the design system as rules an AI tool can follow",
     durationMs: 19000,
     steps: ["persisting", "writing-design-md"],
   },
   {
     id: "validate",
-    label: "Validate & score",
+    label: "Check it",
     tool: "@google/design.md",
-    detail: "Lint, WCAG check, coverage scoring",
+    detail: "Check the file is valid, test color contrast, measure how complete it is",
     durationMs: 2000,
     steps: ["linting", "scoring"],
   },
@@ -194,7 +246,7 @@ const BUNDLE_STEPS_UPLOAD: PipelineStep[] = [
     id: "companion",
     label: "Companion prompt",
     tool: "Claude Sonnet",
-    detail: "System prompt for applying design tokens in AI tools",
+    detail: "Instructions for Claude to build in this style (finishes a little later)",
     durationMs: 15000,
     steps: [],
   },
@@ -228,7 +280,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const [url, setUrl] = useState(prefillUrl);
   const [status, setStatus] = useState<Status>("idle");
   const [stepIdx, setStepIdx] = useState(-1);
-  const [palette, setPalette] = useState<string[]>([]);
   const [validation, setValidation] = useState<string | null>(null);
   const timersRef = useRef<number[]>([]);
   const [existingSlug, setExistingSlug] = useState<string | null>(null);
@@ -369,7 +420,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       stopPolling();
       setStatus("running");
       setStepIdx(0);
-      setPalette([]);
       setExistingSlug(null);
     setNoticeMsg(null);
       setErrorMsg(null);
@@ -396,7 +446,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     stopPolling();
     setStatus("running");
     setStepIdx(0);
-    setPalette([]);
     setExistingSlug(null);
     setNoticeMsg(null);
     setErrorMsg(null);
@@ -426,7 +475,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         setStatus("failed");
         // A week-old draft can be replaced by anyone who is signed in.
         if (body.reason === "draft_stale_sign_in") {
-          openAuthModal("/generate", "Sign in to generate a fresh design skill for this website.");
+          openAuthModal(`/generate?url=${encodeURIComponent(submitUrl)}`, "Sign in to generate a fresh design skill for this website.");
         }
         return;
       }
@@ -440,7 +489,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         setStatus("failed");
         // Anonymous visitors get one free generation — open the sign-in wall.
         if (body.tier === "anonymous") {
-          openAuthModal("/generate", rateLimitSignInPrompt(body.reason));
+          openAuthModal(`/generate?url=${encodeURIComponent(submitUrl)}`, rateLimitSignInPrompt(body.reason));
         }
         return;
       }
@@ -500,7 +549,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         const res = await fetch(`/api/generate/${id}`);
         if (!res.ok) {
           if (res.status === 404) {
-            setErrorMsg("Job not found.");
+            setErrorCode("job_missing");
+            setErrorMsg(jobErrorCopy("job_missing").message);
             setStatus("failed");
             return;
           }
@@ -528,7 +578,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         if (job.status === "failed") {
           clearActiveGenJob();
           setErrorCode(job.errorMessage ?? null);
-          setErrorMsg(friendlyJobError(job.errorMessage));
+          setErrorMsg(jobErrorCopy(job.errorMessage).message);
           setStatus("failed");
           return;
         }
@@ -557,7 +607,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     if (job.companionDoneAt) setCompanionDoneAt(job.companionDoneAt);
     const step = job.currentStep;
     if (!step) return;
-    if (step === "ready_for_review" || step === "held_as_draft") {
+    if (step === "ready_for_review" || step === "held_as_draft" || step === "done_unchecked") {
       setStepIdx(bundleSteps.length);
       return;
     }
@@ -589,7 +639,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     setBackgroundMsg(null);
     setStatus("idle");
     setStepIdx(-1);
-    setPalette([]);
     setValidation(null);
     setExistingSlug(null);
     setNoticeMsg(null);
@@ -840,10 +889,10 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
             >
               <span className="shrink-0 whitespace-nowrap" style={{ color: PEACH }}>
-                {errorLabel(errorCode)}
+                {jobErrorCopy(errorCode).label}
               </span>
               <span>{errorMsg}</span>
-              {errorCode && SCREENSHOT_FALLBACK_CODES.has(errorCode) && bundleMode === "url" ? (
+              {errorCode && jobErrorCopy(errorCode).screenshot && bundleMode === "url" ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -887,11 +936,11 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
 
           <div className="mt-4 text-[11px]" style={{ fontFamily: MONO, color: MUTED }}>
             {status === "idle"
-              ? "real pipeline · free · review-required"
+              ? "1 free run · sign in for 10 an hour · results start as private drafts"
               : status === "running"
               ? `${(elapsedMs / 1000).toFixed(1)}s · step ${stepIdx + 1} of ${steps.length} · ${steps[Math.max(0, Math.min(stepIdx, steps.length - 1))]?.label ?? "starting"}`
               : status === "failed"
-              ? errorFooter(errorCode)
+              ? errorCode ? jobErrorCopy(errorCode).footer : "couldn't start · see the message above"
               : `done · ${(elapsedMs / 1000).toFixed(1)}s · opening design skill…`}
           </div>
         </div>
@@ -1004,46 +1053,33 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
           </div>
 
           <div className="p-8" style={{ background: BG }}>
-            <SectionLabel n="03" t="Early preview" />
+            <SectionLabel n="03" t="What you'll get" />
             <div
               className="mt-6 rounded-lg border p-6"
               style={{ borderColor: BORDER, background: SURFACE }}
             >
-              <div
-                className="text-[11px] uppercase tracking-[0.22em] mb-4"
-                style={{ fontFamily: MONO, color: MUTED }}
-              >
-                detected palette
-              </div>
-              {palette.length === 0 ? (
-                <div
-                  className="h-12 rounded border-dashed border flex items-center justify-center text-[12px]"
-                  style={{ borderColor: BORDER, color: MUTED, fontFamily: MONO }}
-                >
-                  waiting for extraction…
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <div className="flex h-8 rounded overflow-hidden">
-                    {palette.map((c) => (
-                      <span key={c} className="flex-1" style={{ background: c }} />
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-5 gap-2 text-[10.5px]" style={{ fontFamily: MONO, color: SUB }}>
-                    {palette.map((c) => (
-                      <span key={c}>{c.toUpperCase()}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <ul className="space-y-2.5 text-[13px] leading-[1.55]" style={{ color: INK }}>
+                <li>
+                  <strong className="font-semibold">DESIGN.md</strong>
+                  <span style={{ color: SUB }}> — the site&apos;s colors, type, spacing and components, written so an AI coding tool can follow them.</span>
+                </li>
+                <li>
+                  <strong className="font-semibold">Companion prompt</strong>
+                  <span style={{ color: SUB }}> — instructions for Claude to build in this style. It finishes a minute or two after the DESIGN.md.</span>
+                </li>
+                <li>
+                  <strong className="font-semibold">A private draft</strong>
+                  <span style={{ color: SUB }}> — not listed in the library. Anyone you send the link to can open it. You decide whether to submit it to the library.</span>
+                </li>
+              </ul>
               <div
                 className="mt-6 grid grid-cols-2 gap-4 text-[12px]"
                 style={{ color: SUB }}
               >
                 <Field label="source" value={host || "—"} />
                 <Field label="type" value={meta.label} accent={meta.accent} />
-                <Field label="status" value={status === "done" ? "draft ready" : status === "running" ? "running" : "idle"} accent={status === "done" ? LIME : undefined} />
-                <Field label="license" value={status === "done" ? "review-required" : "—"} />
+                <Field label="status" value={status === "done" ? "private draft ready" : status === "running" ? "running" : status === "failed" ? "stopped" : "not started"} accent={status === "done" ? LIME : undefined} />
+                <Field label="use" value="reference only" />
               </div>
             </div>
           </div>

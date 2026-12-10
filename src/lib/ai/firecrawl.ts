@@ -380,7 +380,7 @@ const PREP_ACTIONS: ActionOption[] = [
 // error-message checks in scrapeUrl()'s catch never see them. looksBlocked()
 // catches those: a blocking status code, known challenge markers, or thin
 // content with no renderer-extracted branding to fall back on.
-const BLOCKED_STATUS = new Set([401, 403, 429, 503, 520, 522]);
+const BLOCKED_STATUS = new Set([401, 403, 429]);
 const CHALLENGE_MARKERS =
   /just a moment|checking your browser|cf-browser-verification|challenge-platform|cf-turnstile|challenges\.cloudflare\.com|datadome|captcha-delivery|px-captcha|enable javascript and cookies|attention required/i;
 
@@ -393,6 +393,34 @@ function looksBlocked(
   // branding — a visual landing page can be text-thin yet still scrape fine.
   if ((result.markdown ?? '').trim().length < 200 && !result.branding) return true;
   return false;
+}
+
+// ─── Pages that answered with an error ───────────────────────
+//
+// A 404 page or a server error page can still carry the site's branding, so
+// without this check we would write a DESIGN.md from an error page. A 5xx
+// that shows an anti-bot challenge is a block, not an outage (Cloudflare
+// serves challenges as 503).
+export const SITE_NOT_FOUND_MESSAGE = 'SITE_NOT_FOUND: the page returned 404/410';
+export const SITE_DOWN_MESSAGE = 'SITE_DOWN: the site returned a server error';
+
+export function pageStatusFailure(
+  result: Pick<ScrapeResult, 'statusCode' | 'markdown' | 'html'>,
+): string | null {
+  const status = result.statusCode;
+  if (status == null) return null;
+  if (status === 404 || status === 410) return SITE_NOT_FOUND_MESSAGE;
+  if (status >= 500 && !CHALLENGE_MARKERS.test(`${result.markdown ?? ''}\n${result.html ?? ''}`)) {
+    return SITE_DOWN_MESSAGE;
+  }
+  return null;
+}
+
+/** Throws the tagged error when the page itself answered with an error status. */
+function assertPageAnswered(result: ScrapeResult): ScrapeResult {
+  const failure = pageStatusFailure(result);
+  if (failure) throw new Error(failure);
+  return result;
 }
 
 // ─── Sites we cannot read ────────────────────────────────────
@@ -527,23 +555,29 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
       // Timed out (often JS-heavy sites): drop screenshot/branding/actions and
       // grab text fast so Gemini still has something to work with.
       console.warn(`[firecrawl] Primary scrape timed out for ${safeDiagnosticUrl(url)}; retrying markdown-only.`);
-      return await scrapeUrlOnce(url, { formats: ['markdown', 'html'], waitFor: 0, timeout: 10_000 });
+      return assertPageAnswered(
+        await scrapeUrlOnce(url, { formats: ['markdown', 'html'], waitFor: 0, timeout: 10_000 }),
+      );
     } else {
       // Any other failure (e.g. a Firecrawl plan that gates executeJavascript) —
       // retry once WITHOUT actions so we never regress below a plain screenshot.
       console.warn(
         `[firecrawl] scrape with actions failed for ${safeDiagnosticUrl(url)} (${scrapeFailureDetail(err)}); retrying without actions.`,
       );
+      let plain: ScrapeResult;
       try {
-        return await scrapeUrlOnce(url, { formats: primaryFormats, waitFor: 1_500, timeout: 25_000 });
+        plain = await scrapeUrlOnce(url, { formats: primaryFormats, waitFor: 1_500, timeout: 25_000 });
       } catch (plainErr) {
         console.warn(
           `[firecrawl] scrape without actions failed for ${safeDiagnosticUrl(url)}: ${scrapeFailureDetail(plainErr)}`,
         );
         throw classifyScrapeFailure(plainErr);
       }
+      return assertPageAnswered(plain);
     }
   }
+
+  assertPageAnswered(result);
 
   // Soft-block detection: challenge pages return HTTP 200 with challenge HTML /
   // thin content, so the catch above never sees them. Escalate once to the
@@ -563,6 +597,7 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
         );
         throw new Error(SITE_BLOCKED_MESSAGE);
       }
+      assertPageAnswered(result);
     }
     if (looksBlocked(result)) {
       throw new Error(SITE_BLOCKED_MESSAGE);

@@ -22,6 +22,8 @@ export interface GenerationJobForPublicStatus {
   updatedAt: Date | null;
   companionStartedAt: Date | null;
   companionDoneAt: Date | null;
+  /** 'url' or 'upload'; picks upload-specific failure codes. */
+  sourceType?: string | null;
 }
 
 export interface PublicGenerationJobStatus {
@@ -65,12 +67,21 @@ export function canReadGenerationJob(job: GenerationJobAccess, viewer: Generatio
  * persisted error string to the browser: those details are for logs/admin
  * diagnostics only.
  */
-export function publicGenerationError(status: string, step: string | null): string {
+export function publicGenerationError(
+  status: string,
+  step: string | null,
+  sourceType: string | null = null,
+): string {
   if (status !== 'failed') return 'generation_failed';
+  const upload = sourceType === 'upload';
   if (step === 'watchdog' || step === 'supervisor-reap') return 'generation_timed_out';
   if (step === 'scraping-blocked') return 'site_blocks_automation';
   if (step === 'scraping-unsupported') return 'site_not_supported';
-  if (step === 'extracting-sparse') return 'page_too_sparse';
+  if (step === 'scraping-not-found') return 'page_not_found';
+  if (step === 'scraping-site-down') return 'site_down';
+  if (step === 'scraping') return 'page_unreachable';
+  if (step === 'extracting-sparse') return upload ? 'image_too_sparse' : 'page_too_sparse';
+  if (upload && (step === 'processing-image' || step === 'extracting')) return 'image_unreadable';
   if (step === 'persisting-duplicate') return 'already_in_progress';
   return 'generation_failed';
 }
@@ -94,7 +105,7 @@ export function publicGenerationJobStatus(
     url: sanitizePublicJobUrl(job.url),
     status,
     currentStep: job.currentStep,
-    errorMessage: failed ? publicGenerationError(status, failureStep) : null,
+    errorMessage: failed ? publicGenerationError(status, failureStep, job.sourceType ?? null) : null,
     errorStep: failed ? 'generation_failed' : null,
     resultBundleId: job.resultBundleId,
     resultBundleSlug: options.resultBundleSlug,

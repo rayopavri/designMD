@@ -22,7 +22,7 @@
  */
 import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
@@ -233,6 +233,18 @@ async function handleUrl(
     // token on the job that produced it tells us it was this visitor.
     const viewerOwns = !userId && anonToken ? await anonViewerMadeBundle(existing.id, anonToken) : false;
     const decision = decideExistingBundle(existing, userId, Date.now(), viewerOwns);
+    // The viewer's own draft with no DESIGN.md yet: if a run (a re-run, say)
+    // is still writing it, hand that run back so the page keeps watching it
+    // instead of linking to an empty draft.
+    if (decision.kind === 'block' && decision.reason === 'yours' && !existing.hasDesignMd) {
+      const running = await activeRunForBundle(existing.id).catch(() => null);
+      if (running) {
+        return NextResponse.json(
+          { jobId: running.id, status: running.status, currentStep: running.currentStep ?? null },
+          { status: 202 },
+        );
+      }
+    }
     if (decision.kind === 'block' || !(await archiveFreedDraft(existing, decision.why))) {
       return existingBundleResponse(
         existing,
@@ -452,6 +464,22 @@ async function archiveFreedDraft(
 // 409 bodies carry a `reason` the client turns into plain copy. The slug is
 // only exposed when the caller may open the bundle: it is published, or it
 // is the caller's own draft.
+/** A queued or running job that is writing this bundle, if any. */
+async function activeRunForBundle(bundleId: string) {
+  const [job] = await db
+    .select({ id: generationJobs.id, status: generationJobs.status, currentStep: generationJobs.currentStep })
+    .from(generationJobs)
+    .where(
+      and(
+        or(eq(generationJobs.resultBundleId, bundleId), eq(generationJobs.targetBundleId, bundleId)),
+        inArray(generationJobs.status, ['queued', 'running']),
+        sql`${generationJobs.updatedAt} > now() - interval '4 minutes'`,
+      ),
+    )
+    .limit(1);
+  return job ?? null;
+}
+
 function existingBundleResponse(existing: ExistingBundle, reason: ExistingBundleReason) {
   const showSlug = reason === 'published' || reason === 'yours';
   return NextResponse.json(

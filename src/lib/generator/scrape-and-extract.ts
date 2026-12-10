@@ -194,6 +194,12 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
           job.batchId,
         );
       }
+      if (msg.includes('SITE_NOT_FOUND')) {
+        return failJob(jobId, 'scraping-not-found', new Error('The page returned 404/410.'), job.batchId);
+      }
+      if (msg.includes('SITE_DOWN')) {
+        return failJob(jobId, 'scraping-site-down', new Error('The site returned a server error.'), job.batchId);
+      }
       if (msg.includes('SITE_BLOCKED')) {
         return failJob(
           jobId,

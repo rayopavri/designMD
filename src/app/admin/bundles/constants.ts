@@ -92,7 +92,8 @@ export function rerunPhaseIndex(currentStep: string | null): number {
   if (
     currentStep === "rerun_complete" ||
     currentStep === "ready_for_review" ||
-    currentStep === "held_as_draft"
+    currentStep === "held_as_draft" ||
+    currentStep === "done_unchecked"
   ) {
     return RERUN_PHASES.length;
   }

@@ -112,7 +112,7 @@ export function CompanionSection({
                 rightMeta={
                   <span className="inline-flex items-center gap-1.5" style={{ color: INK }}>
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: VIOLET }} />
-                    calibrated for Claude / GPT
+                    for Claude and other AI tools
                   </span>
                 }
               />

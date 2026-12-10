@@ -13,6 +13,10 @@ export type QualityCheck = { ok: true } | { ok: false; reasons: string[] };
  * reasons in plain words when it doesn't. The checker's error count comes
  * from the lint summary stored in review_notes ("errors=N").
  */
+/** Saved on a bundle whose DESIGN.md was written but whose checks failed to run. */
+export const CHECKS_DID_NOT_RUN_NOTE =
+  "Quality checks didn't run on this version (the DESIGN.md itself was saved). Re-run it to check it.";
+
 export function checkSubmitQuality(input: {
   hasDesignMd: boolean;
   coverageScore: number | null;
@@ -28,8 +32,8 @@ export function checkSubmitQuality(input: {
       `The DESIGN.md checker found ${errors} ${errors === 1 ? 'error' : 'errors'} (broken tokens or references). Re-run to try again.`,
     );
   }
-  const coverage = input.coverageScore ?? 0;
-  if (coverage < SUBMIT_MIN_COVERAGE) {
+  const coverage = input.coverageScore;
+  if (coverage !== null && coverage < SUBMIT_MIN_COVERAGE) {
     reasons.push(
       `It covers ${coverage}% of a full design system; the library needs at least ${SUBMIT_MIN_COVERAGE}%. Try the site's homepage, or re-run.`,
     );

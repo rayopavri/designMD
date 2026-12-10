@@ -26,7 +26,7 @@ export function OverviewSection({ bundle, n }: { bundle: Bundle; n: string }) {
       <div className="mx-auto max-w-6xl px-6 lg:px-8 py-16">
         <div className="grid grid-cols-12 gap-8">
           <div className="col-span-12 lg:col-span-3">
-            <SectionLabel n={n} t="Coverage & preview" />
+            <SectionLabel n={n} t="Completeness & preview" />
             <h2 className="mt-3 text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
               What&apos;s{" "}
               <span style={{ color: SUB }}>actually defined.</span>
@@ -42,7 +42,7 @@ export function OverviewSection({ bundle, n }: { bundle: Bundle; n: string }) {
                   className="text-[10.5px] uppercase tracking-[0.22em]"
                   style={{ fontFamily: MONO, color: MUTED }}
                 >
-                  coverage by surface
+                  completeness by area
                 </div>
                 <div className="text-[24px] leading-none font-medium" style={{ color: INK }}>
                   {bundle.coverage}

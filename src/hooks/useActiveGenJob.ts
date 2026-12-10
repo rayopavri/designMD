@@ -26,6 +26,17 @@ interface StoredJob {
   jobId: string;
   url: string;
   startedAt: number;
+  /** Set once the run ended; the pill keeps its link until dismissed. */
+  finishedAt?: number;
+}
+
+// A finished run's link stays in the top bar for a day unless dismissed.
+const FINISHED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+function markStoredJobFinished(jobId: string): void {
+  const entry = readStoredJob();
+  if (!entry || entry.jobId !== jobId || entry.finishedAt) return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...entry, finishedAt: Date.now() }));
 }
 
 export function saveActiveGenJob(jobId: string, url: string): void {
@@ -49,7 +60,10 @@ export function readStoredJob(): StoredJob | null {
     if (!raw) return null;
     const entry = JSON.parse(raw) as StoredJob;
     if (!entry.jobId || !entry.url || !entry.startedAt) return null;
-    if (Date.now() - entry.startedAt > MAX_AGE_MS) {
+    const expired = entry.finishedAt
+      ? Date.now() - entry.finishedAt > FINISHED_MAX_AGE_MS
+      : Date.now() - entry.startedAt > MAX_AGE_MS;
+    if (expired) {
       localStorage.removeItem(STORAGE_KEY);
       return null;
     }
@@ -71,7 +85,10 @@ export function useActiveGenJob(): ActiveGenJob | null {
 
   useEffect(() => {
     const stored = readStoredJob();
-    if (!stored) return;
+    if (!stored) {
+      setJob(null);
+      return;
+    }
 
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
@@ -83,7 +100,7 @@ export function useActiveGenJob(): ActiveGenJob | null {
       // MAX_POLL_MS, give up regardless of what the server says. The server
       // also detects stuck rows via its own staleness check, but this ensures
       // the UI never loops forever even if both checks race.
-      if (Date.now() - stored!.startedAt > MAX_POLL_MS) {
+      if (!stored!.finishedAt && Date.now() - stored!.startedAt > MAX_POLL_MS) {
         clearActiveGenJob();
         setJob((prev) =>
           prev
@@ -118,7 +135,9 @@ export function useActiveGenJob(): ActiveGenJob | null {
         };
         setJob(next);
         if (data.status === "completed" || data.status === "failed") {
-          clearActiveGenJob();
+          // Keep it (marked finished) so the link survives page loads until
+          // the person dismisses it.
+          markStoredJobFinished(stored!.jobId);
           return;
         }
         if (!cancelled) timeoutId = setTimeout(poll, POLL_MS);

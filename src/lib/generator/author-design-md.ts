@@ -33,7 +33,7 @@ import {
   renderLintSummary,
   type LintSummary,
 } from '@/lib/generator/lint-design-md';
-import { SUBMIT_MIN_COVERAGE } from '@/lib/generator/owner-actions';
+import { CHECKS_DID_NOT_RUN_NOTE, SUBMIT_MIN_COVERAGE } from '@/lib/generator/owner-actions';
 
 export interface AuthorDesignMdPayload {
   jobId: string;
@@ -129,7 +129,10 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
   try {
     lintSummary = await lintDesignMd(designMdContent);
   } catch (err) {
-    return failJob(jobId, 'linting', err, batchId);
+    // The DESIGN.md is already saved and usable: finish the run and say the
+    // checks didn't run, rather than failing a run that produced a result.
+    console.error(`[author-design-md] job ${jobId} lint failed; finishing without checks:`, safeGenerationErrorDetail(err));
+    return finishUnchecked();
   }
 
   // Splice WCAG-derived don'ts back into the Do's and Don'ts table.
@@ -213,49 +216,69 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
       // never move an archived bundle back to a live status.
       .where(and(eq(bundles.id, bundleId), ne(bundles.status, 'archived')));
   } catch (err) {
-    return failJob(jobId, 'scoring', err, batchId);
+    console.error(`[author-design-md] job ${jobId} scoring failed; finishing without checks:`, safeGenerationErrorDetail(err));
+    return finishUnchecked();
   }
 
-  await db
-    .update(generationJobs)
-    .set({
-      status: 'completed',
-      currentStep: preserveStatus
-        ? 'rerun_complete'
-        : meetsAutoPublishBar
-          ? 'published'
-          : autoPublish
-            ? 'held_for_review'
-            : shouldPromote
-              ? 'ready_for_review'
-              : 'held_as_draft',
-      resultBundleId: bundleId,
-      imageData: null,
-      // Keep a slim payload (no page text) instead of clearing it: the
-      // companion worker reads brand + styles from it and may start after this
-      // worker finishes. Clearing it here left the companion "pending" forever.
-      phasePayload: { ...hydrated, scrapedMarkdown: '' },
-      updatedAt: new Date(),
-    })
-    .where(eq(generationJobs.id, jobId));
+  return finishJob(
+    preserveStatus
+      ? 'rerun_complete'
+      : meetsAutoPublishBar
+        ? 'published'
+        : autoPublish
+          ? 'held_for_review'
+          : shouldPromote
+            ? 'ready_for_review'
+            : 'held_as_draft',
+  );
 
-  // Re-runs write the companion only now, after the new DESIGN.md is in, so a
-  // failed re-run never pairs the old DESIGN.md with a new companion.
-  if (isRerun) {
-    await enqueueTask('generate-companion', { jobId }).catch((err) =>
-      console.error(`[author-design-md] companion enqueue after re-run (${jobId}) failed:`, safeGenerationErrorDetail(err)),
-    );
+  /** The DESIGN.md is saved but the quality checks could not run. */
+  async function finishUnchecked(): Promise<void> {
+    await db
+      .update(bundles)
+      .set({
+        reviewNotes: CHECKS_DID_NOT_RUN_NOTE,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(bundles.id, bundleId), ne(bundles.status, 'archived')))
+      .catch((err) => console.warn('[author-design-md] could not mark checks as not run:', safeGenerationErrorDetail(err)));
+    return finishJob('done_unchecked');
   }
 
-  // Batch job done → free its slot and refill immediately. Best-effort; the
-  // supervisor cron backstops this if the call is lost.
-  if (batchId) {
-    await dispatchReady().catch((dispatchErr) =>
-      console.error(
-        `[author-design-md] dispatchReady after complete (${jobId}) failed:`,
-        safeGenerationErrorDetail(dispatchErr),
-      ),
-    );
+  async function finishJob(finalStep: string): Promise<void> {
+    await db
+      .update(generationJobs)
+      .set({
+        status: 'completed',
+        currentStep: finalStep,
+        resultBundleId: bundleId,
+        imageData: null,
+        // Keep a slim payload (no page text) instead of clearing it: the
+        // companion worker reads brand + styles from it and may start after this
+        // worker finishes. Clearing it here left the companion "pending" forever.
+        phasePayload: { ...hydrated, scrapedMarkdown: '' },
+        updatedAt: new Date(),
+      })
+      .where(eq(generationJobs.id, jobId));
+
+    // Re-runs write the companion only now, after the new DESIGN.md is in, so a
+    // failed re-run never pairs the old DESIGN.md with a new companion.
+    if (isRerun) {
+      await enqueueTask('generate-companion', { jobId }).catch((err) =>
+        console.error(`[author-design-md] companion enqueue after re-run (${jobId}) failed:`, safeGenerationErrorDetail(err)),
+      );
+    }
+
+    // Batch job done → free its slot and refill immediately. Best-effort; the
+    // supervisor cron backstops this if the call is lost.
+    if (batchId) {
+      await dispatchReady().catch((dispatchErr) =>
+        console.error(
+          `[author-design-md] dispatchReady after complete (${jobId}) failed:`,
+          safeGenerationErrorDetail(dispatchErr),
+        ),
+      );
+    }
   }
 }
 

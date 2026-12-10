@@ -39,7 +39,7 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
             className="text-[10.5px] uppercase tracking-[0.22em]"
             style={{ fontFamily: MONO, color: MUTED }}
           >
-            Top design skills by coverage
+            Most complete design skills
           </div>
           {!loading && top20.length > 0 && (
             <span className="text-[10.5px]" style={{ fontFamily: MONO, color: MUTED }}>

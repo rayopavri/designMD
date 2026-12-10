@@ -70,7 +70,7 @@ export const TYPE_META: Record<
   ItemType,
   { label: string; plural: string; accent: string; icon: string }
 > = {
-  bundle: { label: "Design system", plural: "Design systems", accent: VIOLET, icon: "▢" },
+  bundle: { label: "Design skill", plural: "Design skills", accent: VIOLET, icon: "▢" },
 };
 
 // ─────────────────────────────────────────────────────────────

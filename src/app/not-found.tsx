@@ -73,9 +73,8 @@ export default function NotFound() {
       <div
         className="mt-10 text-[11px] inline-block px-3 py-1 rounded-md"
         style={{ color: MUTED, fontFamily: MONO, border: `1px solid #1F1F23` }}
-        title="Plate = our internal name for a catalog entry"
       >
-        ERR_NO_PLATE · 404
+        404 · page not found
       </div>
     </div>
   );

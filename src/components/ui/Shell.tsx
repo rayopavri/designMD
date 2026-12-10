@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Loader2 } from "lucide-react";
-import { useActiveGenJob } from "@/hooks/useActiveGenJob";
+import { Loader2, X } from "lucide-react";
+import { clearActiveGenJob, useActiveGenJob } from "@/hooks/useActiveGenJob";
 import { BG_SOFT_HEADER } from "@/lib/ui-data/constants";
 import {
   BG,
@@ -41,46 +41,65 @@ const NAV: NavItem[] = [
 ];
 
 const STEP_LABELS: Record<string, string> = {
-  "scraping": "crawling",
-  "parsing-computed": "parsing styles",
-  "extracting": "extracting brand",
-  "resolving-orphans": "wiring tokens",
-  "persisting": "saving draft",
-  "writing-design-md": "writing design.md",
-  "linting": "linting",
-  "scoring": "scoring",
-  "processing-image": "processing image",
+  "scraping": "reading the page",
+  "parsing-computed": "reading styles",
+  "extracting": "finding the design",
+  "resolving-orphans": "finding the design",
+  "persisting": "saving",
+  "writing-design-md": "writing DESIGN.md",
+  "linting": "checking",
+  "scoring": "checking",
+  "processing-image": "reading the image",
 };
 
 function GenPill() {
   const job = useActiveGenJob();
-  const location = usePathname();
-  // Generate page shows its own full progress UI — no need to duplicate.
-  if (!job || location.startsWith("/generate")) return null;
+  if (!job) return null;
+
+  const dismiss = (
+    <button
+      type="button"
+      onClick={() => clearActiveGenJob()}
+      aria-label="Dismiss"
+      title="Dismiss"
+      className="-mr-1 ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full"
+      style={{ color: MUTED }}
+    >
+      <X className="h-3 w-3" aria-hidden="true" />
+    </button>
+  );
 
   if (job.status === "completed") {
     return (
-      <Link
-        href={job.resultBundleSlug ? `/library/${job.resultBundleSlug}` : "/library"}
-        className="hidden sm:flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium"
+      <span
+        className="flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium"
         style={{ borderColor: LIME, color: LIME, background: SURFACE }}
       >
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
-        Done · View design skill
-      </Link>
+        <Link href={job.resultBundleSlug ? `/library/${job.resultBundleSlug}` : "/library"}>
+          Done<span className="hidden sm:inline"> · View design skill</span>
+        </Link>
+        {dismiss}
+      </span>
     );
   }
 
   if (job.status === "failed") {
     return (
-      <Link
-        href="/generate"
-        className="hidden sm:flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px]"
+      <span
+        className="flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px]"
         style={{ borderColor: PEACH, color: PEACH, background: SURFACE }}
       >
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: PEACH }} />
-        Generation failed
-      </Link>
+        <Link href="/generate">
+          {job.currentStep && job.currentStep.startsWith("Taking longer") ? (
+            <>Slow<span className="hidden sm:inline"> · may still finish</span></>
+          ) : (
+            <>Stopped<span className="hidden sm:inline"> · see why</span></>
+          )}
+        </Link>
+        {dismiss}
+      </span>
     );
   }
 
@@ -89,14 +108,14 @@ function GenPill() {
   return (
     <Link
       href="/generate"
-      className="hidden sm:flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px]"
+      className="flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px]"
       style={{ borderColor: BORDER, color: SUB, background: SURFACE }}
       title="Generation in progress — click to view"
     >
       <Loader2 className="h-3 w-3 animate-spin" style={{ color: VIOLET }} aria-hidden="true" />
       <span style={{ color: INK }}>Generating</span>
-      <span>·</span>
-      <span>{stepLabel}</span>
+      <span className="hidden sm:inline">·</span>
+      <span className="hidden sm:inline">{stepLabel}</span>
     </Link>
   );
 }

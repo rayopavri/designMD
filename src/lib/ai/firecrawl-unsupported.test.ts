@@ -65,6 +65,18 @@ describe('Firecrawl refusal classification', () => {
     assert.equal(fc.isAccessRefusedError(new SdkError('Internal error', 500)), false);
   });
 
+  it('tells a missing page and a down site apart from a block', () => {
+    const page = (statusCode: number | null, html = '<h1>Acme</h1>') => ({ statusCode, markdown: 'Acme', html });
+    assert.match(fc.pageStatusFailure(page(404)) ?? '', /^SITE_NOT_FOUND/);
+    assert.match(fc.pageStatusFailure(page(410)) ?? '', /^SITE_NOT_FOUND/);
+    assert.match(fc.pageStatusFailure(page(502)) ?? '', /^SITE_DOWN/);
+    assert.match(fc.pageStatusFailure(page(522)) ?? '', /^SITE_DOWN/);
+    // Cloudflare serves its challenge as a 503: that is a block, not an outage.
+    assert.equal(fc.pageStatusFailure(page(503, '<div class="cf-turnstile">Just a moment</div>')), null);
+    assert.equal(fc.pageStatusFailure(page(200)), null);
+    assert.equal(fc.pageStatusFailure(page(null)), null);
+  });
+
   it('fails an unsupported site fast with SITE_UNSUPPORTED', async () => {
     rejectScrapes(new SdkError('This website is not currently supported.', 403));
     const message = await scrapeFailure('https://aa.com');
