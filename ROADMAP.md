@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-10** (QA fixes 5-13, 18)
+> Last updated: **2026-12-10** (QA 14-17 + security lows)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-10** - Code health and ops: shared worker job helper, dead code removed, limits/colour constants, quoted test glob, failure-rate alert email (ALERT_EMAIL), server-side /admin editor gate, CSP_ENFORCE switch (95d6535)
 - [x] **2026-12-10** - QA fixes: no stale result on /generate, empty drafts cleared after dead runs, lost companions re-sent, page refresh after runs, unified run timings, pill keeps slow state, plain owner-action errors, screen-reader announcements (165ab27)
 - [x] **2026-12-10** - QA + security fixes: unguessable draft addresses (clean on publish), screenshots deleted after failed runs, no ghost queued runs, atomic anonymous free run, sign-out revokes the session (c8e964a)
 - [x] **2026-12-10** - Review 2 phase 4: '# inferred' token markers in DESIGN.md + confidence passed to the companion; 'this address' wording; fixed wrapped unique-violation detection (race, email, handle); tests for race, delete-mid-run and every 409 reason (3152c2e)
