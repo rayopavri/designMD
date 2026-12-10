@@ -35,7 +35,9 @@ export function existingBundleMessage(reason: unknown): string {
     case 'in_review':
       return 'A design skill for this website was already made and is waiting for review. It will appear in the library once approved.';
     case 'draft_held':
-      return "Someone else made a private draft for this website in the last week. If they don't publish or delete it, you can generate it yourself after a week. Or upload a screenshot of the site now.";
+      return "Someone made a private draft for this website without an account in the last week. If it isn't used, you can generate it yourself after a week. Or upload a screenshot of the site now.";
+    case 'draft_private':
+      return "Someone else has a private draft for this website. It stays theirs unless they delete it. You can still make your own by uploading a screenshot of the site.";
     case 'draft_stale_sign_in':
       return "Someone else's old draft is holding this website. Sign in and try again to generate a fresh one.";
     default:

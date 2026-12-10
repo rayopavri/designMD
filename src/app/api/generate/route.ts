@@ -166,6 +166,7 @@ async function handleUrl(req: NextRequest, userId: string | null, anonToken: str
         hasDesignMd: sql<boolean>`${bundles.designMd} IS NOT NULL`,
         createdAt: bundles.createdAt,
         updatedAt: bundles.updatedAt,
+        publishedAt: bundles.publishedAt,
       })
       .from(bundles)
       .where(
@@ -393,7 +394,11 @@ async function archiveFreedDraft(
           lt(bundles.createdAt, new Date(Date.now() - ABANDONED_DRAFT_AGE_MS)),
           lt(bundles.updatedAt, new Date(Date.now() - ABANDONED_DRAFT_AGE_MS)),
         )
-      : lt(bundles.updatedAt, new Date(Date.now() - STALE_DRAFT_AGE_MS));
+      : and(
+          isNull(bundles.createdBy),
+          isNull(bundles.publishedAt),
+          lt(bundles.updatedAt, new Date(Date.now() - STALE_DRAFT_AGE_MS)),
+        );
   try {
     const archived = await db
       .update(bundles)

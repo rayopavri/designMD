@@ -268,6 +268,11 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   try {
     bundleId = await writeDraftBundle({ job, scrape, brand });
   } catch (err) {
+    // Another run for the same website created its draft first. Stop here
+    // instead of writing into a draft this job didn't create.
+    if (err instanceof DuplicateActiveBundleError) {
+      return failJob(jobId, 'persisting-duplicate', err, job.batchId);
+    }
     return failJob(jobId, 'persisting', err, job.batchId);
   }
 
@@ -495,34 +500,30 @@ Source: ${job.url}
       .returning({ id: bundles.id });
   } catch (err) {
     // Backstop for the uq_bundles_source_active guard: a concurrent job won
-    // the race and already created an active bundle for this URL. The unique
-    // index blocks the duplicate row; rather than fail, we attach this job to
-    // the existing winner. (Uploads insert a NULL source URL and can't hit
-    // the partial index, so this only applies to URL jobs.)
+    // the race and already created an active bundle for this URL. This job
+    // must not attach to it: that draft belongs to someone else (or is a
+    // separate run of yours), and writing into it would replace their content
+    // and status. (Uploads insert a NULL source URL and can't hit the partial
+    // index, so this only applies to URL jobs.)
     if (!isUpload && job.normalizedUrl && isUniqueViolation(err)) {
-      const [winner] = await db
-        .select({ id: bundles.id })
-        .from(bundles)
-        .where(
-          and(
-            eq(bundles.sourceUrlNormalized, job.normalizedUrl),
-            inArray(bundles.status, ['personal', 'pending_review', 'published', 'flagged']),
-          ),
-        )
-        .limit(1);
-      if (winner) {
-        console.warn(
-          `[scrape-and-extract] duplicate active bundle for ${safeDiagnosticUrl(job.normalizedUrl)}; ` +
-            `attaching job ${job.id} to existing bundle ${winner.id}`,
-        );
-        return winner.id;
-      }
+      console.warn(
+        `[scrape-and-extract] duplicate active bundle for ${safeDiagnosticUrl(job.normalizedUrl)}; ` +
+          `failing job ${job.id} instead of writing into it`,
+      );
+      throw new DuplicateActiveBundleError();
     }
     throw err;
   }
 
   if (!row) throw new Error('Failed to insert draft bundle');
   return row.id;
+}
+
+class DuplicateActiveBundleError extends Error {
+  constructor() {
+    super('Another run created the active bundle for this URL first');
+    this.name = 'DuplicateActiveBundleError';
+  }
 }
 
 /**

@@ -16,6 +16,7 @@ const facts = (over: Partial<ExistingBundleFacts>): ExistingBundleFacts => ({
   hasDesignMd: true,
   createdAt: ago(60_000),
   updatedAt: ago(60_000),
+  publishedAt: null,
   ...over,
 });
 
@@ -46,12 +47,26 @@ describe('decideExistingBundle', () => {
     assert.deepEqual(d, { kind: 'block', reason: 'yours' });
   });
 
-  it("holds someone else's recent draft", () => {
-    assert.deepEqual(decideExistingBundle(facts({}), 'me', NOW), { kind: 'block', reason: 'draft_held' });
+  it("never takes over a signed-in person's draft, however old", () => {
+    const d = decideExistingBundle(facts({ updatedAt: ago(STALE_DRAFT_AGE_MS * 5) }), 'me', NOW);
+    assert.deepEqual(d, { kind: 'block', reason: 'draft_private' });
   });
 
-  it("lets a signed-in user take over someone else's week-old draft", () => {
-    const stale = facts({ updatedAt: ago(STALE_DRAFT_AGE_MS + 1) });
+  it('never takes over a draft that was published and then unpublished', () => {
+    const d = decideExistingBundle(
+      facts({ createdBy: null, publishedAt: ago(STALE_DRAFT_AGE_MS * 2), updatedAt: ago(STALE_DRAFT_AGE_MS * 2) }),
+      'me',
+      NOW,
+    );
+    assert.deepEqual(d, { kind: 'block', reason: 'draft_private' });
+  });
+
+  it("holds an anonymous visitor's recent draft", () => {
+    assert.deepEqual(decideExistingBundle(facts({ createdBy: null }), 'me', NOW), { kind: 'block', reason: 'draft_held' });
+  });
+
+  it("lets a signed-in user take over an anonymous week-old draft", () => {
+    const stale = facts({ createdBy: null, updatedAt: ago(STALE_DRAFT_AGE_MS + 1) });
     assert.deepEqual(decideExistingBundle(stale, 'me', NOW), { kind: 'free', why: 'stale_draft' });
     assert.deepEqual(decideExistingBundle(stale, null, NOW), { kind: 'block', reason: 'draft_stale_sign_in' });
   });

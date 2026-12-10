@@ -31,7 +31,9 @@ export function EditorPublishBar({ slug, status }: { slug: string; status: Statu
     };
   }, [user]);
 
-  if (!isEditor || (status !== "personal" && status !== "pending_review")) return null;
+  // Only drafts submitted for review. Someone's private draft is theirs to
+  // submit; editors publish their own drafts from the admin area.
+  if (!isEditor || status !== "pending_review") return null;
 
   async function publish() {
     setState("publishing");

@@ -1,17 +1,18 @@
 /**
  * POST /api/admin/bundles/[slug]/publish
  *
- * Editor-only. Promotes a pending_review bundle to published. Records
- * who reviewed it and when.
+ * Editor-only. Promotes a pending_review bundle (or the editor's own
+ * private draft) to published, once its DESIGN.md exists and no run is
+ * still writing it. Records who reviewed it and when.
  *
  * Body: { reviewNotes?: string }
  */
 import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
-import { bundles } from '@/lib/db/schema';
+import { bundles, generationJobs } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
 import { invalidateSearchIndex } from '@/lib/search';
 
@@ -40,6 +41,8 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
       id: bundles.id,
       status: bundles.status,
       submittedAt: bundles.submittedAt,
+      createdBy: bundles.createdBy,
+      hasDesignMd: sql<boolean>`${bundles.designMd} IS NOT NULL`,
     })
     .from(bundles)
     .where(eq(bundles.slug, slug))
@@ -53,6 +56,36 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   if (existing.status !== 'pending_review' && existing.status !== 'personal') {
     return NextResponse.json(
       { error: `Cannot publish from status ${existing.status}` },
+      { status: 409 },
+    );
+  }
+  // A private draft belongs to its creator: editors may publish their own,
+  // but someone else's only once it has been submitted for review.
+  if (existing.status === 'personal' && existing.createdBy !== editor.id) {
+    return NextResponse.json(
+      { error: "This is someone else's private draft. It can only be published once it is submitted for review." },
+      { status: 409 },
+    );
+  }
+  if (!existing.hasDesignMd) {
+    return NextResponse.json(
+      { error: 'This design skill has no DESIGN.md yet. Wait for the run to finish.' },
+      { status: 409 },
+    );
+  }
+  const [running] = await db
+    .select({ id: generationJobs.id })
+    .from(generationJobs)
+    .where(
+      and(
+        inArray(generationJobs.status, ['queued', 'running']),
+        or(eq(generationJobs.targetBundleId, existing.id), eq(generationJobs.resultBundleId, existing.id)),
+      ),
+    )
+    .limit(1);
+  if (running) {
+    return NextResponse.json(
+      { error: 'A run is still updating this design skill. Publish it once the run finishes.' },
       { status: 409 },
     );
   }
@@ -86,5 +119,6 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   // The detail page is cached for a few minutes; drop it so the "draft"
   // banner disappears as soon as the editor confirms.
   revalidatePath(`/library/${slug}`);
+  revalidatePath(`/library/${slug}/raw`);
   return NextResponse.json({ ok: true, slug });
 }

@@ -9,6 +9,8 @@ export type ExistingBundleFacts = {
   hasDesignMd: boolean;
   createdAt: Date;
   updatedAt: Date;
+  /** Set once it was ever published (kept when the owner unpublishes). */
+  publishedAt: Date | null;
 };
 
 export type ExistingBundleReason =
@@ -17,6 +19,7 @@ export type ExistingBundleReason =
   | 'in_progress'
   | 'in_review'
   | 'draft_held'
+  | 'draft_private'
   | 'draft_stale_sign_in';
 
 export type ExistingBundleDecision =
@@ -27,8 +30,11 @@ export type ExistingBundleDecision =
 // supervisor's resume), so a draft still being written is never touched.
 export const ABANDONED_DRAFT_AGE_MS = 20 * 60 * 1000;
 
-// Someone else's finished private draft that nobody has touched for a week
-// stops holding the website: a signed-in visitor can generate a fresh one.
+// A finished private draft made without an account (so nobody can manage it)
+// and never published stops holding the website after a week untouched: a
+// signed-in visitor can generate a fresh one. Drafts that belong to a
+// signed-in person, or that were published and then unpublished, are never
+// taken over: they stay their owner's until the owner deletes them.
 export const STALE_DRAFT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function decideExistingBundle(
@@ -46,6 +52,9 @@ export function decideExistingBundle(
   if (userId && existing.createdBy === userId) return { kind: 'block', reason: 'yours' };
   if (isDraft && !existing.hasDesignMd) return { kind: 'block', reason: 'in_progress' };
   if (isDraft) {
+    if (existing.createdBy !== null || existing.publishedAt !== null) {
+      return { kind: 'block', reason: 'draft_private' };
+    }
     const stale = existing.updatedAt.getTime() < now - STALE_DRAFT_AGE_MS;
     if (!stale) return { kind: 'block', reason: 'draft_held' };
     return userId ? { kind: 'free', why: 'stale_draft' } : { kind: 'block', reason: 'draft_stale_sign_in' };

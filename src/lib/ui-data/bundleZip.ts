@@ -13,7 +13,11 @@ export async function downloadBundleZip(args: {
 }) {
   const { slug, name, version, designMd, companionMd, tool } = args;
   const label = toolLabel(tool);
-  const steps = INSTALL_STEPS[tool];
+  // Without companion.md in the zip, drop the "paste the companion prompt"
+  // step instead of telling people to paste a file that isn't there.
+  const steps = INSTALL_STEPS[tool]
+    .filter((step) => companionMd || !/companion prompt/i.test(step.t))
+    .map((step, i) => ({ ...step, n: String(i + 1) }));
 
   const readme = [
     `# ${name} — UIUXskills design system (v${version})`,

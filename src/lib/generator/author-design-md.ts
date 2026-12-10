@@ -18,7 +18,7 @@
  * Both run concurrently and hydrate their inputs from the DB, so the supervisor
  * can resume either one after a dropped message without re-scraping.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { generateDesignMd, appendWcagRows } from '@/lib/ai/generate-design-md';
@@ -202,7 +202,9 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
                 }),
         updatedAt: new Date(),
       })
-      .where(eq(bundles.id, bundleId));
+      // A draft its owner deleted while this run was going stays deleted:
+      // never move an archived bundle back to a live status.
+      .where(and(eq(bundles.id, bundleId), ne(bundles.status, 'archived')));
   } catch (err) {
     return failJob(jobId, 'scoring', err, batchId);
   }

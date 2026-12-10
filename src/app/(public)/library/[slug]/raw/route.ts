@@ -39,7 +39,9 @@ export async function GET(_req: Request, ctx: RouteContext) {
     bundle.sourceUrl ? `- **Source:** ${bundle.sourceUrl}` : null,
     bundle.primaryCategoryName ? `- **Category:** ${bundle.primaryCategoryName}` : null,
     `- **Compatible tools:** ${tools}`,
-    bundle.coverageScore != null ? `- **Coverage:** ${bundle.coverageScore}%` : null,
+    bundle.coverageScore != null
+      ? `- **Coverage:** ${bundle.coverageScore}% (how complete the spec is, not how accurate)`
+      : null,
     `- **License:** ${bundle.license ?? 'none stated (an AI reconstruction for reference, not affiliated with the brand)'}`,
     `- **Last updated:** ${bundle.updatedAt.toISOString()}`,
   ]
@@ -54,7 +56,9 @@ export async function GET(_req: Request, ctx: RouteContext) {
     sections.push('_The DESIGN.md for this skill is still being generated._', '');
   }
 
-  if (bundle.companionPrompt && bundle.companionStatus !== 'pending') {
+  // Only a finished companion: a pending or failed one still holds the
+  // placeholder text, which must never reach an AI tool as if it were real.
+  if (bundle.companionPrompt && bundle.companionStatus === 'ready') {
     sections.push('---', '', '## Companion prompt', '', bundle.companionPrompt.trim(), '');
   }
 
@@ -64,8 +68,9 @@ export async function GET(_req: Request, ctx: RouteContext) {
     status: 200,
     headers: {
       'Content-Type': 'text/markdown; charset=utf-8',
-      // Cache at the edge; the detail page's data changes infrequently.
-      'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400',
+      // Short edge cache: an unpublished or deleted design skill must stop
+      // being served within minutes, not a day.
+      'Cache-Control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=300',
     },
   });
 }

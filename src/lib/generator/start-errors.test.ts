@@ -21,7 +21,7 @@ describe('startErrorMessage', () => {
 
 describe('existingBundleMessage', () => {
   it('has distinct copy per reason and a safe default', () => {
-    const reasons = ['published', 'yours', 'in_progress', 'in_review', 'draft_held', 'draft_stale_sign_in'];
+    const reasons = ['published', 'yours', 'in_progress', 'in_review', 'draft_held', 'draft_private', 'draft_stale_sign_in'];
     assert.equal(new Set(reasons.map(existingBundleMessage)).size, reasons.length);
     assert.equal(existingBundleMessage(undefined), existingBundleMessage('in_progress'));
   });

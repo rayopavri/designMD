@@ -71,6 +71,7 @@ export function publicGenerationError(status: string, step: string | null): stri
   if (step === 'scraping-blocked') return 'site_blocks_automation';
   if (step === 'scraping-unsupported') return 'site_not_supported';
   if (step === 'extracting-sparse') return 'page_too_sparse';
+  if (step === 'persisting-duplicate') return 'already_in_progress';
   return 'generation_failed';
 }
 

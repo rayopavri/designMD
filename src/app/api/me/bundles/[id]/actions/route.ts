@@ -88,7 +88,9 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
       .set(
         action === 'delete'
           ? { status: 'archived', updatedAt: new Date() }
-          : { status: 'personal', publishedAt: null, updatedAt: new Date() },
+          : // publishedAt is kept: it marks a draft that was published once,
+            // which is never released to other people (existing-bundle.ts).
+            { status: 'personal', updatedAt: new Date() },
       )
       .where(ownedThisStatus)
       .returning({ id: bundles.id });
@@ -100,6 +102,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     }
     invalidateSearchIndex();
     revalidatePath(`/library/${bundle.slug}`);
+    revalidatePath(`/library/${bundle.slug}/raw`);
     revalidatePath('/library');
     return NextResponse.json({ ok: true, action });
   }

@@ -44,6 +44,8 @@ const JOB_ERROR_MESSAGES: Record<string, string> = {
   page_too_sparse:
     "We couldn't find enough colors and fonts on this page to describe its design. Try the site's homepage, or upload a clear screenshot of it.",
   generation_failed: "Something went wrong generating this design skill. Try again, or try another URL.",
+  already_in_progress:
+    "Another run for this website started a moment before this one, so we stopped this one to avoid two copies. Try again in a few minutes, or upload a screenshot instead.",
 };
 
 // Failures caused by the target website, not by UIUXskills.
