@@ -32,7 +32,7 @@ import {
   type ExtractedElevation,
 } from './gemini';
 import { safePerfDiagnosticValue } from '@/lib/security/diagnostics';
-import { findDosAndDontsSection } from './dos-and-donts';
+import { findDosAndDontsTable } from './dos-and-donts';
 
 const SYSTEM_PROMPT = `You write the markdown body of canonical Google DESIGN.md files.
 
@@ -70,9 +70,10 @@ voice. No tokens here.>
 <Bulleted list of the most important colors with their hex and role. Reference the YAML
 token name in the prose, e.g. "Primary (#1A1C1E): Deep ink for headlines.">
 
-<When a color has a boundary, end its bullet with that boundary as a short "never" clause:
-"Primary (#1B4DFF): CTAs and active states. Never a section background or body text."
-Only state boundaries that are given — do not invent one for colors without it.>
+<When a color has a boundary, end its bullet with that observed scope as a short "keep it
+to" clause: "Primary (#1B4DFF): CTAs and active states. Keep it to interactive elements."
+Only state boundaries that are given — do not invent one, and do not turn an observed
+scope into a broader prohibition.>
 
 <For any color whose source token has confidence: "inferred", append "(inferred)" to the
 bullet's role label, e.g. "Primary (inferred) (#1A1C1E): Deep ink for headlines." Skip the
@@ -84,8 +85,8 @@ annotation when confidence is "observed" or missing — only mark the ones that 
 
 <Bulleted list of key typography levels. Reference families and roles, NOT exhaustive
 sizes — the tokens have those. Apply the same "(inferred)" rule as Colors. When a level has
-a boundary, add it as a "never" clause, e.g. "display-lg: hero and page titles only. Never
-inside cards or tables.">
+a boundary, add that observed scope as a short "keep it to" clause, e.g. "display-lg: hero
+and page titles. Keep it to page-level headings." Do not broaden it into a prohibition.>
 
 ## Layout
 
@@ -116,7 +117,8 @@ elevationNotes states the values were inferred, note that briefly.>
 
 <For each major component listed in the YAML, 2-3 sentences on its anatomy, states, and
 "use when" rule. Use ### subheadings for each component. When the component has a usage
-field, base its "use when / use something else when" rule on it rather than inventing one.>
+field, base its "use when" rule on that observed use; do not invent rules for when to
+use a different component.>
 
 ## Do's and Don'ts
 
@@ -397,24 +399,6 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
 }
 
 /**
- * Locates the Do's and Don'ts section and the end of its last table row.
- *
- * The section runs from its heading to the next "## " heading or end of file.
- * (An earlier pattern used a multiline `$` as the end anchor, which matched
- * the end of the heading line itself — so no table row was ever found and
- * WCAG rows were silently never appended.)
- */
-function findDosAndDontsTable(markdown: string): { section: string; insertOffset: number } | null {
-  const found = findDosAndDontsSection(markdown);
-  if (!found) return null;
-  const { section, start } = found;
-  const rows = [...section.matchAll(/^\|[^\n]+\|[ \t]*$/gm)];
-  if (rows.length === 0) return null;
-  const last = rows[rows.length - 1];
-  return { section, insertOffset: start + last.index! + last[0].length };
-}
-
-/**
  * Append WCAG-derived "don't" rows to the Do's and Don'ts table.
  *
  * These are produced by the @google/design.md linter AFTER the markdown body
@@ -466,20 +450,25 @@ const STATUS_MEANING: Record<string, string> = {
  */
 export function appendReservedStatusRows(
   markdown: string,
-  colors: ReadonlyArray<Pick<ExtractedColor, 'name'>>,
+  colors: ReadonlyArray<Pick<ExtractedColor, 'name' | 'confidence'>>,
 ): string {
-  const statusNames = [...new Set(colors.map((c) => c.name))].filter((name) => STATUS_COLOR_PATTERN.test(name));
+  // Inferred status roles are guesses about meaning; an exclusive rule built
+  // on a guess can contradict the source site, so only observed (or unrated)
+  // status tokens get one.
+  const statusNames = [
+    ...new Set(colors.filter((c) => c.confidence !== 'inferred').map((c) => c.name)),
+  ].filter((name) => STATUS_COLOR_PATTERN.test(name));
   if (statusNames.length === 0) return markdown;
 
   const table = findDosAndDontsTable(markdown);
   if (!table) return markdown;
   const { section, insertOffset } = table;
 
-  // Already reserved if any single line names the token AND says reserve/only.
-  const lines = section.split('\n');
+  // Already reserved if a single table cell names the token AND restricts it.
+  const cells = section.split('\n').flatMap((line) => line.split(/(?<!\\)\|/));
   const missing = statusNames.filter((name) => {
-    const token = new RegExp(`\\{colors\\.${name}\\}`, 'i');
-    return !lines.some((line) => token.test(line) && /\breserv\w*\b/i.test(line));
+    const token = `{colors.${name}}`;
+    return !cells.some((cell) => cell.includes(token) && /\b(reserv\w*|only)\b/i.test(cell));
   });
   if (missing.length === 0) return markdown;
 

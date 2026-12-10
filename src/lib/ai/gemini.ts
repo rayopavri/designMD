@@ -731,16 +731,17 @@ Elevation — MINIMUM 3 entries (sm, md, lg). This section is REQUIRED — never
 Motion — optional. If CSS transitions are observable, include 3+
   entries: duration-short, duration-medium, easing-standard.
 
-USAGE BOUNDARIES — the most valuable guidance for a coding agent is where a token must NOT
-go. Fill these ONLY from what the page actually shows; leave them null rather than invent:
-- colors[].boundary: where this color is never used. Example for a primary seen only on
-  buttons: "Only on CTAs and active states; never a section background or body text."
-  Status colors (error/success/warning/info): "Status only; never decorative or for emphasis."
-- typography[].boundary: where this level is never used. Example for display-lg seen only in
-  the hero: "Hero and page titles only; never inside cards, tables, or components."
-- components[].usage: one or two sentences on when to use this component and when to use a
-  different one instead. Example for card: "For browsable items the user picks between;
-  use list rows for sequential content read top to bottom." Ground it in how the page uses it.
+USAGE BOUNDARIES — tell a coding agent where each token belongs. Fill these ONLY from what
+the page actually shows; leave them null rather than invent:
+- colors[].boundary: the scope this color was observed in, as a limit. Fill only when the
+  color appears several times in one consistent role across the page. Example for a primary
+  seen only on buttons: "Seen only on CTAs and active states." Do not write prohibitions
+  about places the page simply does not show.
+- typography[].boundary: the scope this level was observed in, same rule. Example for
+  display-lg seen only in the hero: "Seen only in the hero and page titles."
+- components[].usage: one sentence on what the page uses this component for. Example for
+  card: "Used for the browsable pricing plans." Describe observed use only; do not invent
+  when to switch to a different component.
 
 TOKEN CONFIDENCE — mark each color, typography level, scale entry, component, and motion
 token with a "confidence" field:

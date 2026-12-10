@@ -8,7 +8,7 @@
  */
 import { load as yamlLoad } from 'js-yaml';
 import type { LintSummary } from './lint-design-md';
-import { findDosAndDontsSection } from '@/lib/ai/dos-and-donts';
+import { findDosAndDontsSection, findDosAndDontsTable } from '@/lib/ai/dos-and-donts';
 
 export interface CoverageBreakdown {
   colors: number;
@@ -126,12 +126,11 @@ function scoreProseSection(md: string, aliases: string[]): number {
 function scoreDosDonts(md: string): number {
   const found = findDosAndDontsSection(md);
   if (!found) return 20;
-  const body = found.section;
-  // Count table rows or bullet points.
-  const rows = (body.match(/^\|[^\n]+\|/gm) ?? []).length;
-  const bullets = (body.match(/^\s*[-*]\s+/gm) ?? []).length;
-  const items = Math.max(rows - 1, bullets); // -1 for the header row
-  return clamp(40 + items * 8);
+  // Count guidance rows of the table (header and separator excluded), or
+  // bullet points when the author used a list instead of a table.
+  const rows = findDosAndDontsTable(md)?.bodyRows ?? 0;
+  const bullets = (found.section.match(/^\s*[-*]\s+/gm) ?? []).length;
+  return clamp(40 + Math.max(rows, bullets) * 8);
 }
 
 function escapeRegex(s: string): string {

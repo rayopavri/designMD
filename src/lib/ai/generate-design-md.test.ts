@@ -108,6 +108,23 @@ describe('appendReservedStatusRows', () => {
     assert.equal(section.match(/Reserve `\{colors\.error\}`/g)?.length, 1);
   });
 
+  it('judges an existing reservation per cell, not per line', () => {
+    const md = BODY.replace(
+      '| Use `{colors.primary}` for CTAs | Use it for body text |',
+      '| Use `{colors.error}` for banners | Reserve `{colors.warning}` for warnings |',
+    );
+    assert.match(dosSection(appendReservedStatusRows(md, [{ name: 'error' }])), /Reserve `\{colors\.error\}`/);
+    const already = BODY.replace(
+      '| Use `{colors.primary}` for CTAs | Use it for body text |',
+      '| Use `{colors.error}` only for validation errors | Use it decoratively |',
+    );
+    assert.equal(appendReservedStatusRows(already, [{ name: 'error' }]), already);
+  });
+
+  it('skips status colors whose role was only inferred', () => {
+    assert.equal(appendReservedStatusRows(BODY, [{ name: 'error', confidence: 'inferred' }]), BODY);
+  });
+
   it('is a no-op without status colors', () => {
     assert.equal(appendReservedStatusRows(BODY, [{ name: 'primary' }]), BODY);
   });
