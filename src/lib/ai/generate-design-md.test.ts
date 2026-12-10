@@ -1,7 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { appendReservedStatusRows, appendWcagRows, buildYamlFrontMatter } from './generate-design-md';
+import {
+  appendReservedStatusRows,
+  appendWcagRows,
+  buildYamlFrontMatter,
+  pageLanguageInstruction,
+} from './generate-design-md';
 import { sanitizeExtractedBrand, type ExtractedBrand } from './gemini';
 
 const BODY = [
@@ -160,5 +165,20 @@ describe('new extraction fields', () => {
     assert.equal(cleaned.colors[0].boundary, 'Never a background.');
     assert.equal('boundary' in cleaned.colors[1], false);
     assert.equal('usage' in cleaned.components[0], false);
+  });
+});
+
+describe('pageLanguageInstruction', () => {
+  it('says nothing for English or unknown pages', () => {
+    assert.equal(pageLanguageInstruction('en-US'), '');
+    assert.equal(pageLanguageInstruction(null), '');
+    assert.equal(pageLanguageInstruction('not a tag!'), '');
+  });
+
+  it('names the language and asks for untranslated examples', () => {
+    const text = pageLanguageInstruction('fr');
+    assert.match(text, /French \(fr\)/);
+    assert.match(text, /Do not translate/);
+    assert.match(text, /## Overview/);
   });
 });

@@ -1,7 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildProvenanceHeader, countTokenConfidence, parseProvenance } from './provenance';
+import {
+  buildProvenanceHeader,
+  countTokenConfidence,
+  isEnglish,
+  normalizePageLanguage,
+  parseProvenance,
+} from './provenance';
 import type { ExtractedBrand } from './gemini';
 
 const wrap = (header: string) => `---\n${header}version: alpha\nname: Acme\n---\n\n## Overview\n`;
@@ -13,6 +19,7 @@ describe('provenance header', () => {
       sourceUrl: 'https://acme.com',
       capturedUrl: 'https://www.acme.com/us',
       generated: '2026-12-10',
+      language: 'fr_FR',
       tokensObserved: 9,
       tokensRated: 12,
     });
@@ -21,6 +28,7 @@ describe('provenance header', () => {
       sourceUrl: 'https://acme.com',
       capturedUrl: 'https://www.acme.com/us',
       generated: '2026-12-10',
+      language: 'fr-FR',
       tokensObserved: 9,
       tokensRated: 12,
     });
@@ -74,5 +82,21 @@ describe('countTokenConfidence', () => {
       components: [{ name: 'card', confidence: 'inferred' }],
     } as unknown as ExtractedBrand;
     assert.deepEqual(countTokenConfidence(brand), { observed: 2, rated: 4 });
+  });
+});
+
+describe('page language', () => {
+  it('cleans declared language tags and rejects junk', () => {
+    assert.equal(normalizePageLanguage('pt_BR'), 'pt-BR');
+    assert.equal(normalizePageLanguage(' DE '), 'de');
+    assert.equal(normalizePageLanguage('en-US, en'), 'en-US');
+    assert.equal(normalizePageLanguage('<script>'), null);
+    assert.equal(normalizePageLanguage(42), null);
+  });
+
+  it('treats any English variant (or unknown) as English', () => {
+    assert.ok(isEnglish('en-GB'));
+    assert.ok(isEnglish(null));
+    assert.ok(!isEnglish('es'));
   });
 });

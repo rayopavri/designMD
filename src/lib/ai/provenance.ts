@@ -15,11 +15,36 @@ export interface Provenance {
   capturedUrl: string | null;
   /** ISO date (YYYY-MM-DD) the DESIGN.md was generated. */
   generated: string;
+  /** The page's declared language tag (e.g. "fr", "pt-BR"), when known. */
+  language?: string | null;
   tokensObserved: number;
   tokensRated: number;
 }
 
 const HEADER_PREFIX = '# uiuxskills ';
+
+/** A page's declared language as a clean BCP 47 tag, or null if unusable. */
+export function normalizePageLanguage(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  // "en-US, en" lists several; take the first. Anything with spaces is junk.
+  const tag = raw.split(/[,;]/)[0].trim().replace(/_/g, '-');
+  if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(tag)) return null;
+  const [base, ...rest] = tag.split('-');
+  return [base.toLowerCase(), ...rest].join('-');
+}
+
+export function isEnglish(tag: string | null | undefined): boolean {
+  return !tag || /^en(-|$)/i.test(tag);
+}
+
+/** "French", "Portuguese (Brazil)"… falls back to the tag itself. */
+export function languageName(tag: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) ?? tag;
+  } catch {
+    return tag;
+  }
+}
 
 export function countTokenConfidence(brand: ExtractedBrand): { observed: number; rated: number } {
   const groups: ReadonlyArray<ReadonlyArray<{ confidence?: string }> | undefined> = [
@@ -54,6 +79,8 @@ export function buildProvenanceHeader(p: Provenance): string {
     lines.push(`${HEADER_PREFIX}captured-url: ${p.capturedUrl}`);
   }
   lines.push(`${HEADER_PREFIX}generated: ${p.generated}`);
+  const language = normalizePageLanguage(p.language);
+  if (language) lines.push(`${HEADER_PREFIX}page-language: ${language}`);
   if (p.tokensRated > 0) {
     lines.push(`${HEADER_PREFIX}tokens-observed: ${p.tokensObserved} of ${p.tokensRated}`);
   }
@@ -65,6 +92,7 @@ export interface ParsedProvenance {
   sourceUrl: string | null;
   capturedUrl: string | null;
   generated: string | null;
+  language: string | null;
   tokensObserved: number | null;
   tokensRated: number | null;
 }
@@ -89,6 +117,7 @@ export function parseProvenance(designMd: string | null | undefined): ParsedProv
     sourceUrl: source === 'uploaded screenshot' || source === 'unknown' ? null : source,
     capturedUrl: fields.get('captured-url') ?? null,
     generated: generated && /^\d{4}-\d{2}-\d{2}$/.test(generated) ? generated : null,
+    language: normalizePageLanguage(fields.get('page-language')),
     tokensObserved: tokens ? Number(tokens[1]) : null,
     tokensRated: tokens ? Number(tokens[2]) : null,
   };

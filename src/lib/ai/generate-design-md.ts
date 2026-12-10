@@ -33,7 +33,14 @@ import {
 } from './gemini';
 import { safePerfDiagnosticValue } from '@/lib/security/diagnostics';
 import { findDosAndDontsTable } from './dos-and-donts';
-import { buildProvenanceHeader, countTokenConfidence, type Provenance } from './provenance';
+import {
+  buildProvenanceHeader,
+  countTokenConfidence,
+  isEnglish,
+  languageName,
+  normalizePageLanguage,
+  type Provenance,
+} from './provenance';
 
 const SYSTEM_PROMPT = `You write the markdown body of canonical Google DESIGN.md files.
 
@@ -191,6 +198,8 @@ interface Input {
   /** On re-runs: free-text editor feedback about what was wrong last time. Folded into the
    *  prose + token rationale so the write-up reflects the correction. */
   userFeedback?: string | null;
+  /** The page's declared language tag (e.g. "fr"), when known. */
+  language?: string | null;
   /** Where the tokens came from; written as comments atop the front matter. */
   provenance?: Omit<Provenance, 'tokensObserved' | 'tokensRated'>;
 }
@@ -379,6 +388,7 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
     input.derivedDonts && input.derivedDonts.length > 0
       ? `\nDerived WCAG-derived donts to fold into Do's and Don'ts (paraphrase, don't drop):\n${input.derivedDonts.map((d) => `- ${d}`).join('\n')}`
       : '',
+    pageLanguageInstruction(input.language),
     input.userFeedback
       ? `\nUSER-REPORTED ISSUE FROM THE PREVIOUS RUN (address this directly in the prose and token rationale):\n${input.userFeedback}`
       : '',
@@ -543,4 +553,22 @@ async function callAuthorModel(userPrompt: string): Promise<string> {
   if (!text) throw new Error('Gemini direct returned empty markdown body');
   logMissingHeadings('gemini-direct', text);
   return text;
+}
+
+/**
+ * The DESIGN.md is written in English so every tool reads it the same way,
+ * but a non-English site's voice must not be described as if it were English.
+ * Returns '' for English or unknown pages.
+ */
+export function pageLanguageInstruction(language: string | null | undefined): string {
+  const tag = normalizePageLanguage(language);
+  if (!tag || isEnglish(tag)) return '';
+  const name = languageName(tag);
+  return [
+    '',
+    `PAGE LANGUAGE: the site's content is in ${name} (${tag}). Keep writing this DESIGN.md in English, and:`,
+    `- In ## Overview, say the site's copy is in ${name}.`,
+    `- In ## Content Style, describe how the voice works in ${name} (casing, formality, typical length) and quote any example labels or headings exactly as they appear on the page, in ${name}. Do not translate them or describe the copy as English.`,
+    `- Typography advice must keep the characters ${name} needs (accents, scripts) in mind.`,
+  ].join('\n');
 }

@@ -91,11 +91,13 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
       url,
       scrapedMarkdown,
       userFeedback,
+      language: source?.language ?? null,
       provenance: {
         kind: source?.kind ?? (url?.startsWith('http') ? 'url' : 'upload'),
         sourceUrl: url?.startsWith('http') ? url : null,
         capturedUrl: source?.capturedUrl ?? null,
         generated: new Date().toISOString().slice(0, 10),
+        language: source?.language ?? null,
       },
     });
     designMdContent = generated.content;

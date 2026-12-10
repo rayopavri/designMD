@@ -14,14 +14,14 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: 'Design Systems for AI Tools',
   description:
-    'Browse curated design skills for Linear, Stripe, Vercel, and 40+ more brands — or generate one from any URL in seconds.',
+    'Browse curated design skills for Linear, Stripe, Vercel, and 40+ more brands — or generate one from any URL in about a minute.',
   alternates: {
     canonical: 'https://uiuxskills.com',
   },
   openGraph: {
     title: 'Design Systems for AI Tools',
     description:
-      'Browse curated design skills for Linear, Stripe, Vercel, and 40+ more brands — or generate one from any URL in seconds.',
+      'Browse curated design skills for Linear, Stripe, Vercel, and 40+ more brands — or generate one from any URL in about a minute.',
     url: 'https://uiuxskills.com',
     type: 'website',
   },

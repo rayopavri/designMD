@@ -16,6 +16,7 @@
  * the DB, so a dropped message is recovered by the supervisor as a resume of
  * the current phase — never a re-scrape.
  */
+import { normalizePageLanguage } from '@/lib/ai/provenance';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles, categories, generationJobs } from '@/lib/db/schema';
@@ -284,7 +285,11 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     userFeedback: feedback ?? null,
     source: isUpload
       ? { kind: 'upload', capturedUrl: null }
-      : { kind: 'url', capturedUrl: scrape.finalUrl ?? null },
+      : {
+          kind: 'url',
+          capturedUrl: scrape.finalUrl ?? null,
+          language: normalizePageLanguage(scrape.language),
+        },
   };
   try {
     await db

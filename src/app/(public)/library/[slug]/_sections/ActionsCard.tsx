@@ -18,7 +18,7 @@ import {
 } from "@/lib/ui-data/tokens";
 import { TOOLS, toolLabel, type ToolId } from "@/lib/ui-data/toolPref";
 import { type BundleItem } from "@/lib/ui-data/items";
-import type { ParsedProvenance } from "@/lib/ai/provenance";
+import { isEnglish, languageName, type ParsedProvenance } from "@/lib/ai/provenance";
 
 function formatGeneratedDate(isoDate: string | null): string | null {
   if (!isoDate) return null;
@@ -54,6 +54,9 @@ function ProvenanceLine({ provenance }: { provenance: ParsedProvenance }) {
         Generated{date ? ` ${date}` : ""}
         {source ? ` from ${source}` : ""}
         {provenance.capturedUrl ? ` (page loaded as ${shortAddress(provenance.capturedUrl)})` : ""}
+        {provenance.language && !isEnglish(provenance.language)
+          ? ` · page in ${languageName(provenance.language)}`
+          : ""}
       </div>
       {provenance.tokensRated ? (
         <div>

@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "gen_job";
+// Fired when the stored job changes in this tab, so the top-bar pill (mounted
+// once in the root layout) picks up a run started or stopped after load.
+const CHANGE_EVENT = "gen-job-change";
 const POLL_MS = 3000;
 // On Vercel Hobby each phase caps at 60s; with QStash hops plus one retry per
 // phase a healthy run still finishes well under ~5 min.
@@ -29,11 +32,14 @@ export function saveActiveGenJob(jobId: string, url: string): void {
   if (typeof window === "undefined") return;
   const entry: StoredJob = { jobId, url, startedAt: Date.now() };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(entry));
+  window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 export function clearActiveGenJob(): void {
   if (typeof window === "undefined") return;
+  if (localStorage.getItem(STORAGE_KEY) == null) return;
   localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 export function readStoredJob(): StoredJob | null {
@@ -55,6 +61,13 @@ export function readStoredJob(): StoredJob | null {
 
 export function useActiveGenJob(): ActiveGenJob | null {
   const [job, setJob] = useState<ActiveGenJob | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setVersion((v) => v + 1);
+    window.addEventListener(CHANGE_EVENT, bump);
+    return () => window.removeEventListener(CHANGE_EVENT, bump);
+  }, []);
 
   useEffect(() => {
     const stored = readStoredJob();
@@ -120,7 +133,7 @@ export function useActiveGenJob(): ActiveGenJob | null {
       cancelled = true;
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, []);
+  }, [version]);
 
   return job;
 }

@@ -20,7 +20,7 @@ import {
   SURFACE_2,
 } from "@/lib/ui-data/tokens";
 import { TYPE_META } from "@/lib/ui-data/items";
-import { openAuthModal } from "@/lib/ui-data/mockAuth";
+import { openAuthModal, useAuth } from "@/lib/ui-data/mockAuth";
 import {
   compressImageForUpload,
   formatBytes,
@@ -210,6 +210,7 @@ function Generate({ modelLabel = "Gemini 3.5 Flash" }: { modelLabel?: string }) 
 }
 
 function GenerateContent({ modelLabel }: { modelLabel: string }) {
+  const { user } = useAuth();
   const _router = useRouter();
   const navigate = (path: string) => _router.push(path);
   const search = useSearchParams().toString();
@@ -229,6 +230,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const timersRef = useRef<number[]>([]);
   const [existingSlug, setExistingSlug] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+  const [backgroundMsg, setBackgroundMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // Public failure code from the job poll; drives the "upload instead" action.
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -565,10 +567,23 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   }
 
 
-  function reset() {
+  // Stop watching a run without cancelling it: the job keeps going on the
+  // server (and has already used a generation), so keep it stored for the
+  // progress pill in the top bar and tell the user where it will land.
+  function stopWatching() {
+    reset({ keepJob: true });
+    setBackgroundMsg(
+      user
+        ? "This keeps running in the background. Its progress shows in the top bar on other pages, and it will appear in Your design skills when it's done."
+        : "This keeps running in the background. Its progress shows in the top bar on other pages, with a link to the result when it's done.",
+    );
+  }
+
+  function reset({ keepJob = false }: { keepJob?: boolean } = {}) {
     clearTimers();
     stopPolling();
-    clearActiveGenJob();
+    if (!keepJob) clearActiveGenJob();
+    setBackgroundMsg(null);
     setStatus("idle");
     setStepIdx(-1);
     setPalette([]);
@@ -647,7 +662,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
           <h1 className="mt-5 text-[44px] sm:text-[56px] leading-[1.02] font-medium tracking-[-0.022em]">
             Paste any URL —
             <br />
-            <span style={{ color: SUB }}>get a design.md in seconds.</span>
+            <span style={{ color: SUB }}>get a design.md in about a minute.</span>
           </h1>
           <p className="mt-6 text-[15px] leading-[1.65] max-w-[34rem] mx-auto" style={{ color: SUB }}>
             Point us at a brand site, or upload a screenshot. We extract the palette, type, and
@@ -734,7 +749,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                   ) : (
                     <button
                       type="button"
-                      onClick={reset}
+                      onClick={() => reset()}
                       className="h-10 rounded-full px-5 text-[12.5px] font-medium inline-flex items-center justify-center gap-2"
                       style={{ background: INK, color: INK_ON_LIGHT }}
                     >
@@ -784,18 +799,19 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                 </button>
                 <button
                   type="button"
-                  onClick={reset}
+                  onClick={stopWatching}
                   className="h-9 rounded-full px-3 text-[11.5px]"
                   style={{ color: SUB, fontFamily: MONO }}
-                  aria-label="Cancel generation"
+                  aria-label="Stop watching this run. It keeps running in the background."
+                  title="The run keeps going in the background"
                 >
-                  cancel
+                  stop watching
                 </button>
               </div>
             ) : (
               <button
                 type="button"
-                onClick={reset}
+                onClick={() => reset()}
                 className="h-9 rounded-full px-5 text-[12.5px] font-medium inline-flex items-center gap-2"
                 style={{ background: INK, color: INK_ON_LIGHT }}
               >
@@ -838,6 +854,17 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                 >
                   upload a screenshot
                 </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {backgroundMsg ? (
+            <div role="status" className="mt-4 text-[11.5px] leading-[1.6]" style={{ fontFamily: MONO, color: SUB }}>
+              {backgroundMsg}{" "}
+              {user ? (
+                <a href="/account/bundles" className="underline underline-offset-4" style={{ color: INK }}>
+                  Your design skills
+                </a>
               ) : null}
             </div>
           ) : null}

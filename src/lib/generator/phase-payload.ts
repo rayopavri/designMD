@@ -27,7 +27,7 @@ export interface AuthorPhasePayload {
   userFeedback: string | null;
   /** Where the tokens came from, recorded in the DESIGN.md header. Optional
    *  so payloads written before this field existed still parse. */
-  source?: { kind: 'url' | 'upload'; capturedUrl: string | null };
+  source?: { kind: 'url' | 'upload'; capturedUrl: string | null; language?: string | null };
 }
 
 // The payload is our own serialized object round-tripping through our own DB,
@@ -40,7 +40,11 @@ const AuthorPhasePayloadSchema = z.object({
   designStyles: z.array(z.string()),
   userFeedback: z.string().nullable(),
   source: z
-    .object({ kind: z.enum(['url', 'upload']), capturedUrl: z.string().nullable() })
+    .object({
+      kind: z.enum(['url', 'upload']),
+      capturedUrl: z.string().nullable(),
+      language: z.string().nullable().optional(),
+    })
     .optional(),
 });
 
