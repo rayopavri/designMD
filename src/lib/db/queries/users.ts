@@ -10,6 +10,7 @@ import {
   reuseExistingUserIdentity,
 } from '@/lib/auth/account-linking';
 import { db } from '@/lib/db/client';
+import { isUniqueViolation } from '@/lib/db/errors';
 import { users, type User } from '@/lib/db/schema';
 
 export interface FirebaseUserInput {
@@ -28,14 +29,7 @@ function nameFromEmail(email: string): string {
 }
 
 function isEmailUniqueViolation(err: unknown): boolean {
-  return (
-    !!err &&
-    typeof err === 'object' &&
-    'code' in err &&
-    (err as { code?: unknown }).code === '23505' &&
-    'constraint_name' in err &&
-    (err as { constraint_name?: unknown }).constraint_name === 'users_email_unique'
-  );
+  return isUniqueViolation(err, 'users_email_unique');
 }
 
 export async function upsertUserFromFirebase(input: FirebaseUserInput): Promise<User> {

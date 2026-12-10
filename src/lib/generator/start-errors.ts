@@ -25,23 +25,23 @@ export function startErrorMessage(status: number, code: unknown): string {
 export const NETWORK_ERROR_MESSAGE =
   "We couldn't reach UIUXskills. Check your internet connection and try again.";
 
-/** Copy for a 409: this website already has a design skill or one in progress. */
+/** Copy for a 409: this address already has a design skill or one in progress. */
 export function existingBundleMessage(reason: unknown): string {
   switch (reason) {
     case 'published':
-      return 'This website already has a design skill in the library.';
+      return 'This address already has a design skill in the library. (Other pages of the same site can each have their own.)';
     case 'yours':
-      return 'You already generated a design skill for this website.';
+      return 'You already generated a design skill for this address.';
     case 'in_review':
-      return 'A design skill for this website was already made and is waiting for review. It will appear in the library once approved.';
+      return 'A design skill for this address was already made and is waiting for review. It will appear in the library once approved.';
     case 'draft_held':
-      return "Someone made a private draft for this website without an account in the last week. If it isn't used, you can generate it yourself after a week. Or upload a screenshot of the site now.";
+      return "Someone made a private draft for this address without an account in the last week. If it isn't used, you can generate it yourself after a week. Or upload a screenshot of the site now.";
     case 'draft_private':
-      return "Someone else has a private draft for this website. It stays theirs unless they delete it. You can still make your own by uploading a screenshot of the site.";
+      return "Someone else has a private draft for this address. It stays theirs unless they delete it. You can still make your own by uploading a screenshot of the site.";
     case 'draft_stale_sign_in':
-      return "Someone else's old draft is holding this website. Sign in and try again to generate a fresh one.";
+      return "Someone else's old draft is holding this address. Sign in and try again to generate a fresh one.";
     default:
-      return 'A design skill for this website is being generated right now. Check the library again in a few minutes, or upload a screenshot instead.';
+      return 'A design skill for this address is being generated right now. Check the library again in a few minutes, or upload a screenshot instead.';
   }
 }
 

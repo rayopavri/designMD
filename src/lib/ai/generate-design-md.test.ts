@@ -7,6 +7,7 @@ import {
   buildYamlFrontMatter,
   pageLanguageInstruction,
 } from './generate-design-md';
+import { load as yamlLoad } from 'js-yaml';
 import { sanitizeExtractedBrand, type ExtractedBrand } from './gemini';
 
 const BODY = [
@@ -165,6 +166,30 @@ describe('new extraction fields', () => {
     assert.equal(cleaned.colors[0].boundary, 'Never a background.');
     assert.equal('boundary' in cleaned.colors[1], false);
     assert.equal('usage' in cleaned.components[0], false);
+  });
+});
+
+describe('inferred token markers', () => {
+  it('marks only inferred tokens and leaves the parsed YAML unchanged', () => {
+    const b = brand({
+      colors: [
+        { name: 'primary', hex: '#1B4DFF', rationale: 'CTAs', confidence: 'observed' },
+        { name: 'accent', hex: '#FF6600', rationale: 'Badges', confidence: 'inferred' },
+      ],
+      typography: [
+        { name: 'display-lg', fontFamily: 'Inter', fontSize: '48px', rationale: 'Hero', confidence: 'inferred' },
+        { name: 'body-md', fontFamily: 'Inter', fontSize: '16px', rationale: 'Body', confidence: 'observed' },
+      ],
+    });
+    const yaml = buildYamlFrontMatter(b);
+    assert.match(yaml, /^ {2}accent: .*# inferred$/m);
+    assert.match(yaml, /^ {2}display-lg: # inferred$/m);
+    assert.doesNotMatch(yaml, /primary: .*# inferred/);
+    assert.doesNotMatch(yaml, /body-md: # inferred/);
+    // Nested fields are never marked.
+    assert.doesNotMatch(yaml, /fontFamily: .*# inferred/);
+    const unmarked = yaml.replace(/ # inferred$/gm, '');
+    assert.deepEqual(yamlLoad(yaml), yamlLoad(unmarked));
   });
 });
 

@@ -19,6 +19,7 @@
 import { normalizePageLanguage } from '@/lib/ai/provenance';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
+import { isUniqueViolation } from '@/lib/db/errors';
 import { bundles, categories, generationJobs } from '@/lib/db/schema';
 import {
   extractBrandFromImage,
@@ -535,15 +536,3 @@ class DuplicateActiveBundleError extends Error {
   }
 }
 
-/**
- * Postgres unique-constraint violation (SQLSTATE 23505), as surfaced by the
- * postgres-js driver (errors carry a `.code` string).
- */
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code?: unknown }).code === '23505'
-  );
-}

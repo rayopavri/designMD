@@ -5,8 +5,11 @@ import {
   ABANDONED_DRAFT_AGE_MS,
   STALE_DRAFT_AGE_MS,
   decideExistingBundle,
+  existingBundleBody,
   type ExistingBundleFacts,
+  type ExistingBundleReason,
 } from './existing-bundle';
+import { existingBundleMessage } from './start-errors';
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 const ago = (ms: number) => new Date(NOW - ms);
@@ -81,3 +84,33 @@ describe('decideExistingBundle', () => {
     assert.deepEqual(d, { kind: 'block', reason: 'in_review' });
   });
 });
+
+describe('existingBundleBody (each 409 reason)', () => {
+  const ALL: ExistingBundleReason[] = [
+    'published',
+    'yours',
+    'in_progress',
+    'in_review',
+    'draft_held',
+    'draft_private',
+    'draft_stale_sign_in',
+  ];
+
+  it('links only to a published design skill or your own', () => {
+    for (const reason of ALL) {
+      const body = existingBundleBody(reason, 'acme');
+      assert.equal(body.reason, reason);
+      const shouldLink = reason === 'published' || reason === 'yours';
+      assert.equal(body.existingBundleSlug, shouldLink ? 'acme' : undefined, reason);
+    }
+  });
+
+  it('has plain-language copy for every reason', () => {
+    for (const reason of ALL) {
+      const message = existingBundleMessage(reason);
+      assert.ok(message.length > 20, reason);
+      assert.doesNotMatch(message, /bundle|409|_/i, reason);
+    }
+  });
+});
+

@@ -24,6 +24,7 @@ import { bundles, generationJobs } from '@/lib/db/schema';
 import { generateDesignMd, appendWcagRows } from '@/lib/ai/generate-design-md';
 import { dispatchReady } from '@/lib/generator/batch';
 import { enqueueTask } from '@/lib/queue';
+import { liveBundleWhere } from '@/lib/generator/bundle-guards';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generator/phase-payload';
 import { scoreFromLint } from '@/lib/generator/coverage';
@@ -214,7 +215,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
       })
       // A draft its owner deleted while this run was going stays deleted:
       // never move an archived bundle back to a live status.
-      .where(and(eq(bundles.id, bundleId), ne(bundles.status, 'archived')));
+      .where(liveBundleWhere(bundleId));
   } catch (err) {
     console.error(`[author-design-md] job ${jobId} scoring failed; finishing without checks:`, safeGenerationErrorDetail(err));
     return finishUnchecked();
@@ -240,7 +241,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
         reviewNotes: CHECKS_DID_NOT_RUN_NOTE,
         updatedAt: new Date(),
       })
-      .where(and(eq(bundles.id, bundleId), ne(bundles.status, 'archived')))
+      .where(liveBundleWhere(bundleId))
       .catch((err) => console.warn('[author-design-md] could not mark checks as not run:', safeGenerationErrorDetail(err)));
     return finishJob('done_unchecked');
   }

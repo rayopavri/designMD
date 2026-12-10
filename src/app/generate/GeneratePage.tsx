@@ -114,8 +114,8 @@ const JOB_ERRORS: Record<string, JobErrorCopy> = {
   already_in_progress: {
     label: "taken for now",
     message:
-      "Another run for this website started a moment before this one, so we stopped this one to avoid two copies. Try again in a few minutes, or upload a screenshot instead.",
-    footer: "this website is taken for now · a screenshot upload still works",
+      "Another run for this address started a moment before this one, so we stopped this one to avoid two copies. Try again in a few minutes, or upload a screenshot instead.",
+    footer: "this address is taken for now · a screenshot upload still works",
     screenshot: true,
   },
   job_missing: {
@@ -475,7 +475,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         setStatus("failed");
         // A week-old draft can be replaced by anyone who is signed in.
         if (body.reason === "draft_stale_sign_in") {
-          openAuthModal(`/generate?url=${encodeURIComponent(submitUrl)}`, "Sign in to generate a fresh design skill for this website.");
+          openAuthModal(`/generate?url=${encodeURIComponent(submitUrl)}`, "Sign in to generate a fresh design skill for this address.");
         }
         return;
       }

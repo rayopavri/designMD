@@ -297,13 +297,53 @@ export function buildYamlFrontMatter(brand: ExtractedBrand): string {
   }
 
   // YAML dump with consistent quoting (hex strings need quotes per spec).
-  return yamlDump(obj, {
+  const yaml = yamlDump(obj, {
     quotingType: '"',
     forceQuotes: false,
     lineWidth: 100,
     noRefs: true,
     sortKeys: false,
   });
+  return markInferredTokens(yaml, brand);
+}
+
+/** Token groups whose entries carry an observed/inferred confidence flag. */
+const RATED_GROUPS = ['colors', 'typography', 'rounded', 'spacing', 'components'] as const;
+
+/**
+ * Adds a "# inferred" YAML comment to each token the extractor guessed from
+ * the screenshot rather than read from the site's CSS, so the file itself
+ * says which values to double-check. Comments leave the parsed YAML (and the
+ * linter's view of it) unchanged.
+ */
+export function markInferredTokens(yaml: string, brand: ExtractedBrand): string {
+  const inferred = new Map<string, Set<string>>();
+  for (const group of RATED_GROUPS) {
+    const names = new Set(
+      ((brand[group] ?? []) as ReadonlyArray<{ name: string; confidence?: string }>)
+        .filter((t) => t.confidence === 'inferred')
+        .map((t) => t.name),
+    );
+    if (names.size > 0) inferred.set(group, names);
+  }
+  if (inferred.size === 0) return yaml;
+
+  let section: string | null = null;
+  return yaml
+    .split('\n')
+    .map((line) => {
+      const top = /^([A-Za-z][\w-]*):/.exec(line);
+      if (top) {
+        section = top[1];
+        return line;
+      }
+      const entry = /^  (?:"([^"]+)"|'([^']+)'|([^\s:#'"][^:#]*?)):(?=\s|$)/.exec(line);
+      if (!entry || !section) return line;
+      const name = entry[1] ?? entry[2] ?? entry[3];
+      if (!inferred.get(section)?.has(name)) return line;
+      return `${line} # inferred`;
+    })
+    .join('\n');
 }
 
 function mapFromList<T>(

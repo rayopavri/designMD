@@ -34,6 +34,7 @@ import {
   ABANDONED_DRAFT_AGE_MS,
   STALE_DRAFT_AGE_MS,
   decideExistingBundle,
+  existingBundleBody,
   type ExistingBundleFacts,
   type ExistingBundleReason,
 } from '@/lib/generator/existing-bundle';
@@ -481,15 +482,7 @@ async function activeRunForBundle(bundleId: string) {
 }
 
 function existingBundleResponse(existing: ExistingBundle, reason: ExistingBundleReason) {
-  const showSlug = reason === 'published' || reason === 'yours';
-  return NextResponse.json(
-    {
-      error: showSlug ? 'Already exists' : 'A bundle for this URL is already being processed',
-      reason,
-      ...(showSlug ? { existingBundleSlug: existing.slug } : {}),
-    },
-    { status: 409 },
-  );
+  return NextResponse.json(existingBundleBody(reason, existing.slug), { status: 409 });
 }
 
 type RateLimitReason = 'user_hourly' | 'network_hourly' | 'free_used';

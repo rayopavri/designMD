@@ -83,6 +83,9 @@ export function buildProvenanceHeader(p: Provenance): string {
   if (language) lines.push(`${HEADER_PREFIX}page-language: ${language}`);
   if (p.tokensRated > 0) {
     lines.push(`${HEADER_PREFIX}tokens-observed: ${p.tokensObserved} of ${p.tokensRated}`);
+    if (p.tokensObserved < p.tokensRated) {
+      lines.push('# Tokens ending in "# inferred" were estimated from the screenshot, not read from the site\'s CSS.');
+    }
   }
   return `${lines.join('\n')}\n`;
 }

@@ -63,3 +63,20 @@ export function decideExistingBundle(
   }
   return { kind: 'block', reason: 'in_review' };
 }
+
+/**
+ * Body of the 409 for an existing design skill. Only a published one or the
+ * viewer's own gets its link: someone else's private draft or a run in
+ * progress must not leak its address.
+ */
+export function existingBundleBody(
+  reason: ExistingBundleReason,
+  slug: string,
+): { error: string; reason: ExistingBundleReason; existingBundleSlug?: string } {
+  const showSlug = reason === 'published' || reason === 'yours';
+  return {
+    error: showSlug ? 'Already exists' : 'A bundle for this URL is already being processed',
+    reason,
+    ...(showSlug ? { existingBundleSlug: slug } : {}),
+  };
+}

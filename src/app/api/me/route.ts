@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
+import { isUniqueViolation } from '@/lib/db/errors';
 import { users } from '@/lib/db/schema';
 import { getCurrentUser, requireAuth } from '@/lib/auth/session';
 
@@ -70,7 +71,7 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ user: updated });
   } catch (err: unknown) {
-    if (err && typeof err === 'object' && 'code' in err && (err as { code: string }).code === '23505') {
+    if (isUniqueViolation(err)) {
       return NextResponse.json({ error: 'handle_taken' }, { status: 409 });
     }
     throw err;

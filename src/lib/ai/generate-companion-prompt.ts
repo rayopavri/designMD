@@ -70,8 +70,9 @@ Two bulleted sub-lists:
   on-surface for text on surface, primary for the brand's headline action).
 - For unspecified breakpoints, follow the responsive notes in Layout; if absent, default to
   mobile-first with one breakpoint at 768px.
-- Tokens marked "(inferred)" in the spec prose are visual approximations from a website
-  render. If the product has an authoritative design system (Figma tokens, Storybook, a
+- Tokens marked "(inferred)" in the spec prose, "# inferred" in its YAML, or with
+  confidence "inferred" in the brand data are visual approximations from a website
+  render, not values read from its CSS. If the product has an authoritative design system (Figma tokens, Storybook, a
   theme file), those values take precedence over inferred ones.
 
 # Rules
@@ -199,15 +200,21 @@ export function buildBrandUserPrompt(input: Input): string {
       brandTone: brand.brandTone,
       overview: brand.overview,
       designStyles: input.designStyles,
-      colors: brand.colors.map((c) => ({ name: c.name, hex: c.hex, rationale: c.rationale })),
+      colors: brand.colors.map((c) => ({
+        name: c.name,
+        hex: c.hex,
+        rationale: c.rationale,
+        confidence: c.confidence ?? null,
+      })),
       typography: brand.typography.map((t) => ({
         name: t.name,
         fontFamily: t.fontFamily,
         rationale: t.rationale,
+        confidence: t.confidence ?? null,
       })),
-      rounded: brand.rounded.map((r) => ({ name: r.name, value: r.value })),
-      spacing: brand.spacing.map((s) => ({ name: s.name, value: s.value })),
-      components: brand.components.map((c) => c.name),
+      rounded: brand.rounded.map((r) => ({ name: r.name, value: r.value, confidence: r.confidence ?? null })),
+      spacing: brand.spacing.map((s) => ({ name: s.name, value: s.value, confidence: s.confidence ?? null })),
+      components: brand.components.map((c) => ({ name: c.name, confidence: c.confidence ?? null })),
       layoutNotes: brand.layoutNotes,
       shapesNotes: brand.shapesNotes,
       dos: brand.dos,
