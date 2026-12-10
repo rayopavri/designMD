@@ -163,7 +163,7 @@ function BundleView({ item }: { item: BundleItem }) {
         name: bundle.name,
         version: bundle.version,
         designMd: bundle.designMd,
-        companionMd: bundle.companionPrompt,
+        companionMd: bundle.companionStatus === "ready" ? bundle.companionPrompt : null,
         tool,
       });
     } finally {

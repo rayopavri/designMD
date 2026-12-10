@@ -13,6 +13,7 @@
  * into a client-reference proxy that cannot be called on the server, so the
  * converter has to live in a neutral module.
  */
+import { NO_LICENSE_LABEL } from '@/lib/ui-data/license';
 import {
   type BundleItem,
   type DiscoveryMethod,
@@ -204,7 +205,7 @@ export function apiToBundleItem(row: ApiBundleListItem): BundleItem {
     forks: 0,
     updatedAgo: relativeAgo(row.updatedAt),
     url: row.sourceDomain ?? '',
-    license: row.license ?? 'MIT',
+    license: row.license ?? NO_LICENSE_LABEL,
     maintainer: row.authorName ?? '',
     version: '1.0.0',
     worksWith,
@@ -231,7 +232,7 @@ export function apiToBundleItem(row: ApiBundleListItem): BundleItem {
     attribution: {
       sourceUrl: `https://${row.sourceDomain ?? ''}`,
       author: row.authorName ?? '',
-      license: row.license ?? 'MIT',
+      license: row.license ?? NO_LICENSE_LABEL,
       discoveryMethod: (row.isCurated ? 'Editorial' : 'Auto-discovered') as DiscoveryMethod,
       discoveredAt: uiBundle.updatedAgo,
       verifiedAt: uiBundle.updatedAgo,

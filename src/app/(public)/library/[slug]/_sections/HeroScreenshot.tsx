@@ -73,6 +73,12 @@ export function HeroScreenshot({ bundle }: { bundle: Bundle }) {
           <ArrowUpRight className="h-3 w-3" />
         </span>
       </a>
+      <figcaption
+        className="px-4 py-2 border-t text-[10.5px]"
+        style={{ borderColor: BORDER_SOFT, color: MUTED, fontFamily: MONO }}
+      >
+        The page we captured. This design skill was built from what this view shows.
+      </figcaption>
     </figure>
   );
 }

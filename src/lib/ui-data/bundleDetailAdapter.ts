@@ -11,6 +11,8 @@
  *
  * No 'use client' directive — see the note in bundleListAdapter.ts.
  */
+import { NO_LICENSE_LABEL } from '@/lib/ui-data/license';
+import { parseProvenance } from '@/lib/ai/provenance';
 import {
   type BundleItem,
   type DiscoveryMethod,
@@ -240,12 +242,13 @@ export function detailToBundleItem(row: ApiBundleDetail): BundleItem {
     forks: row.copyCount + row.downloadCount + row.cliInstallCount,
     updatedAgo,
     url: row.sourceUrl ?? (row.sourceDomain ? `https://${row.sourceDomain}` : ''),
-    license: row.license ?? 'MIT',
+    license: row.license ?? NO_LICENSE_LABEL,
     maintainer: row.authorName ?? '',
     version: `1.0.${row.companionPromptVersion}`,
     worksWith,
     tags,
     designMd: row.designMd ?? '',
+    provenance: parseProvenance(row.designMd) ?? undefined,
     companionPrompt: row.companionPrompt,
     scores: [],
     accessibilityNotes: row.accessibilityNotes ?? undefined,
@@ -280,7 +283,7 @@ export function detailToBundleItem(row: ApiBundleDetail): BundleItem {
     attribution: {
       sourceUrl: row.sourceUrl ?? (row.sourceDomain ? `https://${row.sourceDomain}` : ''),
       author: row.authorName ?? '',
-      license: row.license ?? 'MIT',
+      license: row.license ?? NO_LICENSE_LABEL,
       discoveryMethod: (row.isCurated ? 'Editorial' : 'Auto-discovered') as DiscoveryMethod,
       discoveredAt: updatedAgo,
       verifiedAt: updatedAgo,

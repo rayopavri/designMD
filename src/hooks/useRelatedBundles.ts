@@ -12,6 +12,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { NO_LICENSE_LABEL } from '@/lib/ui-data/license';
 import {
   type BundleItem,
   type DiscoveryMethod,
@@ -177,7 +178,7 @@ function apiToBundleItem(row: ApiBundleListItem): BundleItem {
     forks: 0,
     updatedAgo: relativeAgo(row.updatedAt),
     url: row.sourceDomain ?? '',
-    license: row.license ?? 'MIT',
+    license: row.license ?? NO_LICENSE_LABEL,
     maintainer: row.authorName ?? '',
     version: '1.0.0',
     worksWith,
@@ -204,7 +205,7 @@ function apiToBundleItem(row: ApiBundleListItem): BundleItem {
     attribution: {
       sourceUrl: `https://${row.sourceDomain ?? ''}`,
       author: row.authorName ?? '',
-      license: row.license ?? 'MIT',
+      license: row.license ?? NO_LICENSE_LABEL,
       discoveryMethod: (row.isCurated ? 'Editorial' : 'Auto-discovered') as DiscoveryMethod,
       discoveredAt: uiBundle.updatedAgo,
       verifiedAt: uiBundle.updatedAgo,

@@ -25,6 +25,9 @@ export interface AuthorPhasePayload {
   designStyles: string[];
   /** Editor feedback for a re-run; null for fresh jobs. Ephemeral to the run. */
   userFeedback: string | null;
+  /** Where the tokens came from, recorded in the DESIGN.md header. Optional
+   *  so payloads written before this field existed still parse. */
+  source?: { kind: 'url' | 'upload'; capturedUrl: string | null };
 }
 
 // The payload is our own serialized object round-tripping through our own DB,
@@ -36,6 +39,9 @@ const AuthorPhasePayloadSchema = z.object({
   scrapedMarkdown: z.string(),
   designStyles: z.array(z.string()),
   userFeedback: z.string().nullable(),
+  source: z
+    .object({ kind: z.enum(['url', 'upload']), capturedUrl: z.string().nullable() })
+    .optional(),
 });
 
 /**
@@ -54,5 +60,6 @@ export function parseAuthorPhasePayload(value: unknown): AuthorPhasePayload {
     scrapedMarkdown: parsed.scrapedMarkdown,
     designStyles: parsed.designStyles,
     userFeedback: parsed.userFeedback,
+    source: parsed.source,
   };
 }

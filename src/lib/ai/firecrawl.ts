@@ -96,6 +96,8 @@ export interface ScrapeResult {
   brandLogoUrl: string | null;
   language: string | null;
   statusCode: number | null;
+  /** Page URL after redirects, when Firecrawl reports one. */
+  finalUrl?: string | null;
   /** Firecrawl renderer-extracted branding data — highest-confidence design tokens. */
   branding: BrandingProfile | null;
   /** Firecrawl LLM-extracted design tokens (requires FIRECRAWL_EXTRACT_ENABLED=true). */
@@ -659,6 +661,7 @@ async function scrapeUrlOnce(
     brandLogoUrl,
     language: typeof metadata.language === 'string' ? metadata.language : null,
     statusCode: typeof metadata.statusCode === 'number' ? metadata.statusCode : null,
+    finalUrl: typeof metadata.url === 'string' ? metadata.url : null,
     branding,
     designExtract,
   };

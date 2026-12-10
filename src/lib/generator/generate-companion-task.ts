@@ -23,6 +23,9 @@ import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generato
 import { perf } from '@/lib/generator/perf-log';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 
+const RETRY_IF_FAILED_WITHIN_MS = 25_000;
+const RETRY_DELAY_MS = 3_000;
+
 export interface GenerateCompanionPayload {
   jobId: string;
 }
@@ -85,11 +88,23 @@ export async function runGenerateCompanion(payload: GenerateCompanionPayload): P
   await stampJob(jobId, { companionStartedAt: new Date() });
 
   try {
-    const companion = await generateCompanionPrompt({
-      brandName: bundle.title,
-      brand,
-      designStyles,
-    });
+    const input = { brandName: bundle.title, brand, designStyles };
+    const attemptStart = Date.now();
+    let companion: string;
+    try {
+      companion = await generateCompanionPrompt(input);
+    } catch (firstErr) {
+      // One more full attempt, but only when the first failed fast (an
+      // overload or bad response, not a hang): a second attempt's worst case
+      // (~145s, see SONNET_TIMEOUT_MS) must still fit the 180s worker budget.
+      if (Date.now() - attemptStart > RETRY_IF_FAILED_WITHIN_MS) throw firstErr;
+      console.warn(
+        `[generate-companion] first attempt failed for ${bundleId}; retrying once:`,
+        safeGenerationErrorDetail(firstErr),
+      );
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      companion = await generateCompanionPrompt(input);
+    }
     await db
       .update(bundles)
       .set({

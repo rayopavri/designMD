@@ -282,6 +282,9 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     scrapedMarkdown: scrape.markdown.slice(0, PHASE_2_MARKDOWN_CAP),
     designStyles: brand.designStyles ?? [],
     userFeedback: feedback ?? null,
+    source: isUpload
+      ? { kind: 'upload', capturedUrl: null }
+      : { kind: 'url', capturedUrl: scrape.finalUrl ?? null },
   };
   try {
     await db

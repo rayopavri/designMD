@@ -37,6 +37,7 @@ export function InstallSection({
   n: string;
 }) {
   const designLines = bundle.designMd.split("\n").length;
+  const companionReady = bundle.companionStatus === "ready";
 
   return (
     <section id="install-steps" className="border-b" style={{ borderColor: BORDER_SOFT }}>
@@ -119,7 +120,8 @@ export function InstallSection({
               </button>
               <button
                 onClick={() => copyText(bundle.companionPrompt, "prompt")}
-                className="rounded-xl border p-5 text-left transition-colors"
+                disabled={!companionReady}
+                className="rounded-xl border p-5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                 style={{ borderColor: copiedPrompt ? `${LIME}88` : BORDER, background: SURFACE }}
               >
                 <div className="flex items-center justify-between mb-2">
@@ -136,10 +138,14 @@ export function InstallSection({
                   )}
                 </div>
                 <div className="text-[14px] font-medium" style={{ color: INK }}>
-                  {copiedPrompt ? "Copied ✓" : "Copy companion prompt"}
+                  {copiedPrompt ? "Copied ✓" : companionReady ? "Copy companion prompt" : "Companion prompt not ready"}
                 </div>
                 <div className="text-[11.5px] mt-1" style={{ color: SUB }}>
-                  calibrated for {bundle.worksWith.join(" · ")}
+                  {companionReady
+                    ? `calibrated for ${bundle.worksWith.join(" · ")}`
+                    : bundle.companionStatus === "failed"
+                      ? "couldn't be written for this design skill"
+                      : "still being written, check back shortly"}
                 </div>
               </button>
             </div>

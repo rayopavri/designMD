@@ -18,6 +18,55 @@ import {
 } from "@/lib/ui-data/tokens";
 import { TOOLS, toolLabel, type ToolId } from "@/lib/ui-data/toolPref";
 import { type BundleItem } from "@/lib/ui-data/items";
+import type { ParsedProvenance } from "@/lib/ai/provenance";
+
+function formatGeneratedDate(isoDate: string | null): string | null {
+  if (!isoDate) return null;
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+function shortAddress(url: string): string {
+  return url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
+}
+
+/**
+ * Where this DESIGN.md came from and how much of it was seen versus guessed,
+ * read from the provenance header the pipeline writes into the file.
+ */
+function ProvenanceLine({ provenance }: { provenance: ParsedProvenance }) {
+  const date = formatGeneratedDate(provenance.generated);
+  const source =
+    provenance.kind === "upload"
+      ? "an uploaded screenshot"
+      : provenance.sourceUrl
+        ? shortAddress(provenance.sourceUrl)
+        : null;
+  const inferred =
+    provenance.tokensRated != null && provenance.tokensObserved != null
+      ? provenance.tokensRated - provenance.tokensObserved
+      : null;
+
+  return (
+    <div className="mt-2 space-y-0.5 text-[10.5px] leading-relaxed" style={{ fontFamily: MONO, color: MUTED }}>
+      <div>
+        Generated{date ? ` ${date}` : ""}
+        {source ? ` from ${source}` : ""}
+        {provenance.capturedUrl ? ` (page loaded as ${shortAddress(provenance.capturedUrl)})` : ""}
+      </div>
+      {provenance.tokensRated ? (
+        <div>
+          <span style={{ color: INK }}>
+            {provenance.tokensObserved} of {provenance.tokensRated}
+          </span>{" "}
+          tokens seen on the page
+          {inferred ? ` · ${inferred} inferred (best guesses to check)` : ""}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function hostnameSafe(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -113,6 +162,8 @@ export function ActionsCard({
             <AttributionRow attr={item.attribution} />
           </div>
 
+          {bundle.provenance ? <ProvenanceLine provenance={bundle.provenance} /> : null}
+
           {/* Coverage stat — bordered top + bottom */}
           <div
             className="mt-3 pt-3 pb-3 border-t border-b flex items-center justify-between text-[10.5px]"
@@ -122,6 +173,12 @@ export function ActionsCard({
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
               <span style={{ color: INK }}>{bundle.coverage}%</span>
               {" "}coverage
+              <span
+                title="Coverage measures how complete this DESIGN.md is (how many colors, fonts, components and rules it covers), not whether it is accurate. Check it against the source."
+                className="cursor-help underline decoration-dotted underline-offset-2"
+              >
+                (completeness, not accuracy)
+              </span>
             </span>
             <span>{item.updatedAgo}</span>
           </div>

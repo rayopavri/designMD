@@ -1,3 +1,4 @@
+import type { ParsedProvenance } from "@/lib/ai/provenance";
 export type SectionCoverage = {
   colors: number;
   typography: number;
@@ -60,6 +61,8 @@ export type Bundle = {
    * decide whether the async screenshot capture could still be in flight
    * (and thus whether to keep polling for `previewImageUrl`). */
   updatedAt?: string;
+  /** Where the DESIGN.md came from, read from its header; absent on older bundles. */
+  provenance?: ParsedProvenance;
 };
 
 const linear = `---

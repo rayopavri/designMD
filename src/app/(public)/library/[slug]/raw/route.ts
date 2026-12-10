@@ -40,7 +40,7 @@ export async function GET(_req: Request, ctx: RouteContext) {
     bundle.primaryCategoryName ? `- **Category:** ${bundle.primaryCategoryName}` : null,
     `- **Compatible tools:** ${tools}`,
     bundle.coverageScore != null ? `- **Coverage:** ${bundle.coverageScore}%` : null,
-    `- **License:** ${bundle.license ?? 'MIT'}`,
+    `- **License:** ${bundle.license ?? 'none stated (an AI reconstruction for reference, not affiliated with the brand)'}`,
     `- **Last updated:** ${bundle.updatedAt.toISOString()}`,
   ]
     .filter(Boolean)

@@ -81,7 +81,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
   } catch (err) {
     return failJob(jobId, 'hydrate-payload', err, batchId);
   }
-  const { bundleId, brand, scrapedMarkdown, userFeedback } = hydrated;
+  const { bundleId, brand, scrapedMarkdown, userFeedback, source } = hydrated;
 
   await setJobStep(jobId, 'writing-design-md');
   let designMdContent: string;
@@ -91,6 +91,12 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
       url,
       scrapedMarkdown,
       userFeedback,
+      provenance: {
+        kind: source?.kind ?? (url?.startsWith('http') ? 'url' : 'upload'),
+        sourceUrl: url?.startsWith('http') ? url : null,
+        capturedUrl: source?.capturedUrl ?? null,
+        generated: new Date().toISOString().slice(0, 10),
+      },
     });
     designMdContent = generated.content;
   } catch (err) {

@@ -33,6 +33,7 @@ import {
 } from './gemini';
 import { safePerfDiagnosticValue } from '@/lib/security/diagnostics';
 import { findDosAndDontsTable } from './dos-and-donts';
+import { buildProvenanceHeader, countTokenConfidence, type Provenance } from './provenance';
 
 const SYSTEM_PROMPT = `You write the markdown body of canonical Google DESIGN.md files.
 
@@ -190,6 +191,8 @@ interface Input {
   /** On re-runs: free-text editor feedback about what was wrong last time. Folded into the
    *  prose + token rationale so the write-up reflects the correction. */
   userFeedback?: string | null;
+  /** Where the tokens came from; written as comments atop the front matter. */
+  provenance?: Omit<Provenance, 'tokensObserved' | 'tokensRated'>;
 }
 
 const MAX_OUTPUT_TOKENS = 16_384;
@@ -205,8 +208,16 @@ export async function generateDesignMd(input: Input): Promise<GeneratedDesignMd>
   const yaml = buildYamlFrontMatter(input.brand);
   const body = appendReservedStatusRows(await generateMarkdownBody(input, yaml), input.brand.colors);
 
-  const content = `---\n${yaml}---\n\n${body.trim()}\n`;
+  const header = input.provenance
+    ? buildProvenanceHeader({ ...input.provenance, ...tokenCounts(input.brand) })
+    : '';
+  const content = `---\n${header}${yaml}---\n\n${body.trim()}\n`;
   return { content, yamlFrontMatter: yaml };
+}
+
+function tokenCounts(brand: ExtractedBrand): { tokensObserved: number; tokensRated: number } {
+  const { observed, rated } = countTokenConfidence(brand);
+  return { tokensObserved: observed, tokensRated: rated };
 }
 
 // ─── YAML construction (deterministic, no AI) ───────────────
