@@ -11,7 +11,7 @@
  *   [perf] author.gemini ok 11240ms cacheMs=80 cached=true prompt=4200 thoughts=1850 output=2030
  *   [perf] companion.sonnet ok 14880ms in=3900 out=410 cacheRead=3712 cacheWrite=0
  *   [perf] companion.hydrate skip 12ms reason=payload-consumed-or-malformed
- *   [perf] worker.author done 64200ms jobId=...
+ *   [perf] worker.author-design-md done 64200ms jobId=...
  *
  * Why this exists: the author (Gemini, 150s abort) and companion (Sonnet, 70s ×
  * retries) steps were observed timing out, and we can't reproduce locally

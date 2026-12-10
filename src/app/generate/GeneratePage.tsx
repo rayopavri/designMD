@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Globe, Image as ImageIcon, Loader2, RefreshCw, Upload, X as XIcon } from "lucide-react";
 import { SectionLabel } from "@/components/ui/Shell";
@@ -29,232 +29,20 @@ import {
 } from "@/lib/image/compress";
 import { parseSiteInput } from "@/lib/generator/url";
 import { ANON_FREE_RUNS, SIGNED_IN_RUNS_PER_HOUR } from "@/lib/rate-limit/config";
+import {
+  BUNDLE_STEPS_UPLOAD,
+  BUNDLE_STEPS_URL,
+  UPLOAD_JOB_PREFIX,
+  formatStepElapsed,
+  jobErrorCopy,
+  type JobPollResult,
+} from "./pipeline-copy";
+import { Field, UploadFields } from "./UploadFields";
+import { useJobPoller } from "./useJobPoller";
+import { useStepTimer } from "./useStepTimer";
 import { NETWORK_ERROR_MESSAGE, existingBundleMessage, rateLimitSignInPrompt, startErrorMessage } from "@/lib/generator/start-errors";
 
 type Status = "idle" | "running" | "done" | "failed";
-
-// Upload runs are stored for the progress pill as "upload:<brand name>".
-const UPLOAD_JOB_PREFIX = "upload:";
-
-// Public failure codes from publicGenerationError() (src/lib/auth/job-access.ts)
-// mapped to copy a person can act on. The raw codes are never shown.
-interface JobErrorCopy {
-  /** Short tag before the message: only "error" when it's on our side. */
-  label: string;
-  message: string;
-  /** Status line under the form. */
-  footer: string;
-  /** Offer the screenshot upload as the way forward. */
-  screenshot: boolean;
-}
-
-const SITE_BLOCKS_BOTS: JobErrorCopy = {
-  label: "blocked",
-  message:
-    "This website blocks bots and automated tools, so we can't read it from the link. UIUXskills is working fine. Upload a screenshot of the site instead.",
-  footer: "the website refused automated access · a screenshot upload works",
-  screenshot: true,
-};
-
-const OUR_SIDE: JobErrorCopy = {
-  label: "error",
-  message: "Something went wrong on our side while making this design skill. Try again in a minute, or try another URL.",
-  footer: "our pipeline failed · try again in a minute",
-  screenshot: false,
-};
-
-const JOB_ERRORS: Record<string, JobErrorCopy> = {
-  site_not_supported: SITE_BLOCKS_BOTS,
-  site_blocks_automation: SITE_BLOCKS_BOTS,
-  page_not_found: {
-    label: "not found",
-    message:
-      "That page says it doesn't exist (404). Check the link for typos, or try the site's homepage.",
-    footer: "page not found · check the link",
-    screenshot: false,
-  },
-  site_down: {
-    label: "site down",
-    message:
-      "That website answered with a server error, so it may be down right now. That's on their side. Try again later, or upload a screenshot.",
-    footer: "the website returned an error · try later or upload a screenshot",
-    screenshot: true,
-  },
-  page_unreachable: {
-    label: "couldn't open",
-    message:
-      "We couldn't open that page. The site may be slow or the page reader had a hiccup. Try again in a few minutes, or upload a screenshot.",
-    footer: "couldn't open the page · try again or upload a screenshot",
-    screenshot: true,
-  },
-  generation_timed_out: {
-    label: "slow",
-    message:
-      "This is taking much longer than usual. It may still finish in the background: check Your design skills (if you're signed in) or the library in a few minutes, or upload a screenshot instead.",
-    footer: "taking longer than usual · it may still finish",
-    screenshot: true,
-  },
-  page_too_sparse: {
-    label: "not enough to read",
-    message:
-      "We couldn't find enough colors and fonts on this page to describe its design. Try the site's homepage, or upload a clear screenshot of it.",
-    footer: "page too sparse · try the homepage or a screenshot",
-    screenshot: true,
-  },
-  image_too_sparse: {
-    label: "not enough to read",
-    message:
-      "We couldn't find enough colors and text styles in this screenshot. Try a full-width screenshot of the homepage with a heading, body text and buttons visible.",
-    footer: "screenshot too sparse · try a fuller screenshot",
-    screenshot: false,
-  },
-  image_unreadable: {
-    label: "couldn't read",
-    message:
-      "We couldn't read a design from this image. Try a sharp PNG or JPG screenshot of the page at full width (not a photo of a screen).",
-    footer: "couldn't read the image · try a sharper screenshot",
-    screenshot: false,
-  },
-  already_in_progress: {
-    label: "taken for now",
-    message:
-      "Another run for this address started a moment before this one, so we stopped this one to avoid two copies. Try again in a few minutes, or upload a screenshot instead.",
-    footer: "this address is taken for now · a screenshot upload still works",
-    screenshot: true,
-  },
-  job_missing: {
-    label: "lost track",
-    message:
-      "We lost track of this run: it may have been started in another browser or account. Check Your design skills if you're signed in, or start it again.",
-    footer: "run not found for this browser",
-    screenshot: false,
-  },
-  generation_failed: OUR_SIDE,
-};
-
-function jobErrorCopy(code: string | null | undefined): JobErrorCopy {
-  return (code && JOB_ERRORS[code]) || OUR_SIDE;
-}
-
-interface JobPollResult {
-  jobId: string;
-  status: "queued" | "running" | "completed" | "failed";
-  currentStep: string | null;
-  errorMessage: string | null;
-  errorStep: string | null;
-  resultBundleId: string | null;
-  resultBundleSlug: string | null;
-  companionStartedAt: string | null;
-  companionDoneAt: string | null;
-}
-
-type PipelineStep = {
-  id: string;
-  label: string;
-  tool: string;
-  detail: string;
-  durationMs: number;
-  /**
-   * Backend `currentStep` values that mark this phase as active. A phase
-   * is `active` when the polled `currentStep` is in this list, `done`
-   * when stepIdx has advanced past it.
-   */
-  steps?: string[];
-};
-
-/**
- * Bundle pipeline phases (URL mode). 4 visible phases that each group
- * one or more backend `currentStep` values from
- * `lib/generator/scrape-and-extract.ts`. Each phase contains at least
- * one slow operation (Firecrawl, Gemini, or Sonnet) so the elapsed
- * timer always shows meaningful real time — never "0.0s".
- */
-const BUNDLE_STEPS_URL: PipelineStep[] = [
-  {
-    id: "collect",
-    label: "Read the page",
-    tool: "Firecrawl",
-    detail: "Open the site, take a screenshot and read its styles",
-    durationMs: 10000,
-    steps: ["scraping", "parsing-computed"],
-  },
-  {
-    id: "extract",
-    label: "Find the design",
-    tool: "Gemini 3.5 Flash",
-    detail: "Pick out the colors, fonts, spacing and components",
-    durationMs: 13000,
-    steps: ["extracting", "resolving-orphans"],
-  },
-  {
-    id: "author",
-    label: "Write the DESIGN.md",
-    tool: "Gemini 3.5 Flash",
-    detail: "Describe the design system as rules an AI tool can follow",
-    durationMs: 19000,
-    steps: ["persisting", "writing-design-md"],
-  },
-  {
-    id: "validate",
-    label: "Check it",
-    tool: "@google/design.md",
-    detail: "Check the file is valid, test color contrast, measure how complete it is",
-    durationMs: 2000,
-    steps: ["linting", "scoring"],
-  },
-  {
-    id: "companion",
-    label: "Companion prompt",
-    tool: "Claude Sonnet",
-    detail: "Instructions for Claude to build in this style (finishes a little later)",
-    durationMs: 15000,
-    steps: [],
-  },
-];
-
-/** Upload variant — same 5-phase shape, image-only first phase. */
-const BUNDLE_STEPS_UPLOAD: PipelineStep[] = [
-  {
-    id: "process",
-    label: "Read the image",
-    tool: "Decode + validate",
-    detail: "Check the file and get it ready",
-    durationMs: 1500,
-    steps: ["processing-image"],
-  },
-  {
-    id: "extract",
-    label: "Find the design",
-    tool: "Gemini 3.5 Flash",
-    detail: "Pick out the colors, fonts, spacing and components from the image",
-    durationMs: 15000,
-    steps: ["extracting", "resolving-orphans"],
-  },
-  {
-    id: "author",
-    label: "Write the DESIGN.md",
-    tool: "Gemini 3.5 Flash",
-    detail: "Describe the design system as rules an AI tool can follow",
-    durationMs: 19000,
-    steps: ["persisting", "writing-design-md"],
-  },
-  {
-    id: "validate",
-    label: "Check it",
-    tool: "@google/design.md",
-    detail: "Check the file is valid, test color contrast, measure how complete it is",
-    durationMs: 2000,
-    steps: ["linting", "scoring"],
-  },
-  {
-    id: "companion",
-    label: "Companion prompt",
-    tool: "Claude Sonnet",
-    detail: "Instructions for Claude to build in this style (finishes a little later)",
-    durationMs: 15000,
-    steps: [],
-  },
-];
 
 /** Anyone can run the generator and see metadata for the resulting draft;
  * the draft body itself is blurred until they sign in. Keeping a single
@@ -293,14 +81,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [companionStartedAt, setCompanionStartedAt] = useState<string | null>(null);
   const [companionDoneAt, setCompanionDoneAt] = useState<string | null>(null);
-  const pollRef = useRef<number | null>(null);
-  // Per-step start times keyed by step index. Captured every time stepIdx
-  // advances. Used to compute real elapsed for done steps + live elapsed
-  // for the active step.
-  const [stepTimes, setStepTimes] = useState<{ startedAt: number; endedAt: number | null }[]>([]);
-  // Force re-render every 250ms while pipeline runs so the active step's
-  // live timer ticks up smoothly without spamming setState.
-  const [, setTick] = useState(0);
   // Source mode: 'url' uses the scrape pipeline; 'upload' takes a screenshot.
   const [bundleMode, setBundleMode] = useState<"url" | "upload">("url");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -551,64 +331,37 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     }
   }
 
-  function pollJob(id: string) {
-    const tick = async () => {
-      try {
-        const res = await fetch(`/api/generate/${id}`);
-        if (!res.ok) {
-          if (res.status === 404) {
-            setErrorCode("job_missing");
-            setErrorMsg(jobErrorCopy("job_missing").message);
-            setStatus("failed");
-            return;
-          }
-          // Transient — try again on next tick.
-          schedulePoll(id);
-          return;
-        }
-        const job = (await res.json()) as JobPollResult;
-        applyJobUpdate(job);
-        if (job.status === "completed") {
-          clearActiveGenJob();
-          setStatus("done");
-          // Redirect straight to the bundle's library detail page. The
-          // library page loads its own data and handles all statuses
-          // (pending_review, personal, published) with the appropriate
-          // banner. Brief delay lets the user see the "Done" state.
-          if (job.resultBundleSlug) {
-            const slug = job.resultBundleSlug;
-            window.setTimeout(() => {
-              navigate(`/library/${slug}`);
-            }, 600);
-          }
-          return;
-        }
-        if (job.status === "failed") {
-          clearActiveGenJob();
-          setErrorCode(job.errorMessage ?? null);
-          setErrorMsg(jobErrorCopy(job.errorMessage).message);
-          setStatus("failed");
-          return;
-        }
-        schedulePoll(id);
-      } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : "Polling error");
-        schedulePoll(id);
+  const poller = useJobPoller({
+    onUpdate: applyJobUpdate,
+    onCompleted: (job) => {
+      clearActiveGenJob();
+      setStatus("done");
+      // Redirect straight to the bundle's library detail page. The
+      // library page loads its own data and handles all statuses
+      // (pending_review, personal, published) with the appropriate
+      // banner. Brief delay lets the user see the "Done" state.
+      if (job.resultBundleSlug) {
+        const slug = job.resultBundleSlug;
+        window.setTimeout(() => {
+          navigate(`/library/${slug}`);
+        }, 600);
       }
-    };
-    void tick();
-  }
-
-  function schedulePoll(id: string) {
-    pollRef.current = window.setTimeout(() => pollJob(id), 2000);
-  }
-
-  function stopPolling() {
-    if (pollRef.current !== null) {
-      clearTimeout(pollRef.current);
-      pollRef.current = null;
-    }
-  }
+    },
+    onFailed: (job) => {
+      clearActiveGenJob();
+      setErrorCode(job.errorMessage ?? null);
+      setErrorMsg(jobErrorCopy(job.errorMessage).message);
+      setStatus("failed");
+    },
+    onMissing: () => {
+      setErrorCode("job_missing");
+      setErrorMsg(jobErrorCopy("job_missing").message);
+      setStatus("failed");
+    },
+    onError: (message) => setErrorMsg(message),
+  });
+  const pollJob = poller.poll;
+  const stopPolling = poller.stop;
 
   function applyJobUpdate(job: JobPollResult) {
     if (job.companionStartedAt) setCompanionStartedAt(job.companionStartedAt);
@@ -657,57 +410,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     // wipe what the user just configured; they can clear manually.
   }
 
-  useEffect(() => () => stopPolling(), []);
-
-  // Record step transitions for the real-time timer. Closes the previous
-  // step's endedAt and opens the new one. Resets cleanly when stepIdx
-  // goes back to -1.
-  useEffect(() => {
-    if (stepIdx < 0) {
-      setStepTimes([]);
-      return;
-    }
-    setStepTimes((prev) => {
-      const now = Date.now();
-      const next = [...prev];
-      // Close any earlier step that's still open.
-      for (let i = 0; i < stepIdx; i++) {
-        if (!next[i]) next[i] = { startedAt: now, endedAt: now };
-        else if (next[i].endedAt === null) next[i] = { ...next[i], endedAt: now };
-      }
-      // Open the current step. If we passed the end (>= steps.length),
-      // it means the pipeline finished — close the last step.
-      if (stepIdx >= steps.length) {
-        const last = steps.length - 1;
-        if (next[last] && next[last].endedAt === null) {
-          next[last] = { ...next[last], endedAt: now };
-        }
-      } else if (!next[stepIdx]) {
-        next[stepIdx] = { startedAt: now, endedAt: null };
-      }
-      return next;
-    });
-  }, [stepIdx, steps.length]);
-
-  // Tick the active step's live timer while the pipeline is running.
-  useEffect(() => {
-    if (status !== "running") return;
-    const id = window.setInterval(() => setTick((t) => t + 1), 250);
-    return () => clearInterval(id);
-  }, [status]);
-
-
-
-  // Total real elapsed across all steps so far (live for active step).
-  const elapsedMs = (() => {
-    if (stepTimes.length === 0) return 0;
-    const first = stepTimes[0]?.startedAt;
-    if (!first) return 0;
-    const lastEnd =
-      stepTimes[stepTimes.length - 1]?.endedAt ??
-      (status === "running" ? Date.now() : stepTimes[stepTimes.length - 1]?.startedAt ?? first);
-    return Math.max(0, lastEnd - first);
-  })();
+  const { stepTimes, elapsedMs } = useStepTimer(stepIdx, steps.length, status === "running");
 
   return (
     <>
@@ -1102,173 +805,6 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   );
 }
 
-function UploadFields(props: {
-  file: File | null;
-  preview: string | null;
-  onFile: (f: File | null) => void;
-  preparing: boolean;
-  originalBytes: number | null;
-  brandName: string;
-  onBrandName: (v: string) => void;
-  status: "idle" | "running" | "done" | "failed";
-  onSubmitButton: React.ReactNode;
-}) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const [dragOver, setDragOver] = useState(false);
-  const disabled = props.status === "running" || props.preparing;
 
-  const accept = "image/png,image/jpeg,image/webp";
-
-  // Show "12.4 MB → 0.8 MB" when we shrank the file, else just the size.
-  const sizeLabel =
-    props.file && props.originalBytes && props.originalBytes !== props.file.size
-      ? `${formatBytes(props.originalBytes)} → ${formatBytes(props.file.size)}`
-      : props.file
-        ? formatBytes(props.file.size)
-        : "";
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div
-        onDragOver={(e) => {
-          if (disabled) return;
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          if (disabled) return;
-          e.preventDefault();
-          setDragOver(false);
-          const f = e.dataTransfer.files?.[0];
-          if (f) props.onFile(f);
-        }}
-        onClick={() => !disabled && inputRef.current?.click()}
-        role="button"
-        aria-label="Upload screenshot"
-        tabIndex={disabled ? -1 : 0}
-        onKeyDown={(e) => {
-          if (disabled) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            inputRef.current?.click();
-          }
-        }}
-        className="rounded-xl border-2 border-dashed px-6 py-8 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors"
-        style={{
-          borderColor: dragOver ? INK : BORDER,
-          background: dragOver ? SURFACE_2 : SURFACE,
-          opacity: disabled ? 0.6 : 1,
-        }}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          accept={accept}
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0] ?? null;
-            props.onFile(f);
-          }}
-          disabled={disabled}
-        />
-        {props.preparing ? (
-          <div className="flex items-center gap-3 py-2" style={{ color: SUB }}>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="text-[12.5px]">Optimizing screenshot…</span>
-          </div>
-        ) : props.file && props.preview ? (
-          <div className="flex items-center gap-4 w-full">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={props.preview}
-              alt={props.file.name}
-              className="rounded-md border"
-              style={{ borderColor: BORDER, maxHeight: 96, maxWidth: 160, objectFit: "cover" }}
-            />
-            <div className="flex-1 min-w-0">
-              <div className="text-[12.5px] truncate" style={{ color: INK }}>
-                {props.file.name}
-              </div>
-              <div className="text-[10.5px]" style={{ color: MUTED, fontFamily: MONO }}>
-                {sizeLabel} · {props.file.type}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                props.onFile(null);
-              }}
-              className="h-7 w-7 rounded-full inline-flex items-center justify-center"
-              style={{ background: SURFACE_2, color: SUB, border: `1px solid ${BORDER}` }}
-              aria-label="Remove image"
-              disabled={disabled}
-            >
-              <XIcon className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ) : (
-          <>
-            <span
-              className="inline-flex h-9 w-9 rounded-full items-center justify-center"
-              style={{ background: SURFACE_2, color: INK, border: `1px solid ${BORDER_SOFT}` }}
-            >
-              <Upload className="h-4 w-4" />
-            </span>
-            <div className="text-[13.5px]" style={{ color: INK }}>
-              Drop a screenshot or click to browse
-            </div>
-            <div className="text-[11px]" style={{ color: MUTED, fontFamily: MONO }}>
-              PNG, JPEG, WebP — big screenshots are auto-optimized
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch">
-        <input
-          type="text"
-          value={props.brandName}
-          onChange={(e) => props.onBrandName(e.target.value)}
-          placeholder="Brand name (e.g. Acme Design)"
-          maxLength={120}
-          className="flex-1 h-10 rounded-full border px-4 text-[13px] bg-transparent"
-          style={{ color: INK, borderColor: BORDER, background: SURFACE }}
-          disabled={disabled}
-        />
-        {props.onSubmitButton}
-      </div>
-    </div>
-  );
-}
-
-function Field({ label, value, accent }: { label: string; value: string; accent?: string }) {
-  return (
-    <div>
-      <div className="text-[10.5px] uppercase tracking-[0.22em]" style={{ fontFamily: MONO, color: MUTED }}>
-        {label}
-      </div>
-      <div className="mt-1 flex items-baseline gap-2">
-        <span className="text-[14px]" style={{ color: INK, fontFamily: MONO }}>
-          {value}
-        </span>
-        {accent ? <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent }} /> : null}
-      </div>
-    </div>
-  );
-}
-
-/** Formats per-step elapsed time. Pending shows nothing, active shows
- * live counter, done shows actual measured duration. */
-function formatStepElapsed(
-  entry: { startedAt: number; endedAt: number | null } | undefined,
-  state: "done" | "active" | "pending",
-): string {
-  if (state === "pending" || !entry) return "—";
-  const end = entry.endedAt ?? Date.now();
-  const seconds = (end - entry.startedAt) / 1000;
-  return `${seconds.toFixed(1)}s`;
-}
 
 export default Generate;

@@ -49,6 +49,21 @@ export interface RateLimitResult {
    * (releaseFreeGeneration) if no job is created.
    */
   freeRunClaimed?: true;
+  /**
+   * A signed-in user's hourly run was counted by this request. If no job ends
+   * up started, the caller gives it back with refundSignedInRun.
+   */
+  signedInRunCounted?: true;
+}
+
+/** The pieces of Redis this module uses — swapped for fakes in tests. */
+type RedisLike = Pick<Redis, 'set' | 'del' | 'getdel'>;
+type LimiterLike = Pick<Ratelimit, 'limit'>;
+let _testBackend: { redis: RedisLike; signedIn: LimiterLike; anonIp: LimiterLike } | null = null;
+
+/** Tests only: run the real gate logic against in-memory fakes. */
+export function __setRateLimitBackendForTests(backend: typeof _testBackend): void {
+  _testBackend = backend;
 }
 
 let _redis: Redis | null = null;
@@ -56,7 +71,8 @@ let _signedInLimiter: Ratelimit | null = null;
 let _anonIpLimiter: Ratelimit | null = null;
 let _warnedDisabled = false;
 
-function client(): Redis | null {
+function client(): RedisLike | null {
+  if (_testBackend) return _testBackend.redis;
   if (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN) return null;
   if (_redis) return _redis;
   _redis = new Redis({
@@ -127,8 +143,9 @@ export async function refundFreeGenerationForJob(jobId: string): Promise<boolean
   return true;
 }
 
-function signedInLimiter(): Ratelimit | null {
-  const redis = client();
+function signedInLimiter(): LimiterLike | null {
+  if (_testBackend) return _testBackend.signedIn;
+  const redis = client() as Redis | null;
   if (!redis) return null;
   if (_signedInLimiter) return _signedInLimiter;
   _signedInLimiter = new Ratelimit({
@@ -143,8 +160,9 @@ function signedInLimiter(): Ratelimit | null {
 // Hard ceiling for anonymous traffic — 3 generations per hour per client IP.
 // This is the enforcement layer that can't be reset by the client (unlike the
 // __anon_id cookie). The one-free-generation gate sits on top as a UX nudge.
-function anonIpLimiter(): Ratelimit | null {
-  const redis = client();
+function anonIpLimiter(): LimiterLike | null {
+  if (_testBackend) return _testBackend.anonIp;
+  const redis = client() as Redis | null;
   if (!redis) return null;
   if (_anonIpLimiter) return _anonIpLimiter;
   _anonIpLimiter = new Ratelimit({
@@ -154,6 +172,17 @@ function anonIpLimiter(): Ratelimit | null {
     prefix: 'rl:generate:anon-ip',
   });
   return _anonIpLimiter;
+}
+
+/**
+ * Give back a signed-in user's hourly run that was counted but never turned
+ * into a started job (the job couldn't be saved or queued). The sliding
+ * window accepts a negative rate as a refund.
+ */
+export async function refundSignedInRun(userId: string): Promise<void> {
+  const limiter = signedInLimiter();
+  if (!limiter) return;
+  await limiter.limit(userId, { rate: -1 });
 }
 
 export interface RateLimitInput {
@@ -172,7 +201,7 @@ export async function rateLimitGenerate(input: RateLimitInput): Promise<RateLimi
     return { ok: true, retryAfter: 0, limit: Infinity, remaining: Infinity, tier: 'editor' };
   }
 
-  const configuration = redisRateLimitConfiguration({
+  const configuration = _testBackend ? 'configured' : redisRateLimitConfiguration({
     nodeEnv: env.NODE_ENV,
     redisUrl: env.UPSTASH_REDIS_REST_URL,
     redisToken: env.UPSTASH_REDIS_REST_TOKEN,
@@ -205,6 +234,7 @@ export async function rateLimitGenerate(input: RateLimitInput): Promise<RateLimi
         limit: r.limit,
         remaining: r.remaining,
         tier: 'signed-in',
+        ...(r.success ? { signedInRunCounted: true as const } : {}),
       };
     }
 

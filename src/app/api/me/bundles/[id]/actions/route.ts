@@ -24,7 +24,7 @@ import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { requireAuth } from '@/lib/auth/session';
 import { enqueueTask } from '@/lib/queue';
-import { rateLimitGenerate } from '@/lib/rate-limit';
+import { rateLimitGenerate, refundSignedInRun } from '@/lib/rate-limit';
 import { invalidateSearchIndex } from '@/lib/search';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { checkOwnerAction, checkSubmitQuality } from '@/lib/generator/owner-actions';
@@ -210,21 +210,37 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
         );
   }
 
-  const [job] = await db
-    .insert(generationJobs)
-    .values({
-      url: bundle.sourceUrl!,
-      normalizedUrl: bundle.sourceUrlNormalized,
-      sourceType: 'url',
-      status: 'queued',
-      currentStep: 'queued',
-      userId: user.id,
-      targetBundleId: bundle.id,
-      // Re-runs keep the draft's status; they never publish.
-      autoPublish: false,
-    })
-    .returning({ id: generationJobs.id });
+  // If the run can't be saved or queued, the hourly run counted above is
+  // given back: nothing started, so it shouldn't cost the owner anything.
+  const giveBackRun = async () => {
+    if (!rl.signedInRunCounted) return;
+    await refundSignedInRun(user.id).catch((err) =>
+      console.error('[me/bundles actions] could not refund hourly run:', safeDiagnosticErrorDetail(err)),
+    );
+  };
+
+  let job: { id: string } | undefined;
+  try {
+    [job] = await db
+      .insert(generationJobs)
+      .values({
+        url: bundle.sourceUrl!,
+        normalizedUrl: bundle.sourceUrlNormalized,
+        sourceType: 'url',
+        status: 'queued',
+        currentStep: 'queued',
+        userId: user.id,
+        targetBundleId: bundle.id,
+        // Re-runs keep the draft's status; they never publish.
+        autoPublish: false,
+      })
+      .returning({ id: generationJobs.id });
+  } catch (err) {
+    await giveBackRun();
+    throw err;
+  }
   if (!job) {
+    await giveBackRun();
     return NextResponse.json(
       { error: 'database_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
       { status: 503 },
@@ -240,6 +256,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
       .set({ status: 'failed', errorStep: 'enqueueing', errorMessage: 'Could not queue the run', updatedAt: new Date() })
       .where(eq(generationJobs.id, job.id))
       .catch(() => {});
+    await giveBackRun();
     return NextResponse.json(
       { error: 'queue_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
       { status: 503 },

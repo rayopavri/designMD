@@ -40,7 +40,13 @@ import {
 } from '@/lib/generator/existing-bundle';
 import { enqueueTask } from '@/lib/queue';
 import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
-import { linkFreeGenerationToJob, rateLimitGenerate, releaseFreeGeneration } from '@/lib/rate-limit';
+import {
+  linkFreeGenerationToJob,
+  rateLimitGenerate,
+  refundSignedInRun,
+  releaseFreeGeneration,
+} from '@/lib/rate-limit';
+import { settleQuota, type SettleDeps } from '@/lib/rate-limit/settle';
 import {
   isMultipartFormData,
   MAX_GENERATE_MULTIPART_BYTES,
@@ -72,6 +78,9 @@ export async function POST(req: NextRequest) {
   // Set when this request claimed the anonymous free run (rateLimitGate):
   // it is then linked to the new job, or given back if no job was created.
   let freeRunClaimed = false;
+  // Set when the gate counted a signed-in user's hourly run: given back if
+  // no job ends up started (the save or the queue failed).
+  let countedRunFor: string | null = null;
   try {
     // Sign-in is optional now. Signed-in users still get attribution
     // (created_by = user.id); anonymous gets null.
@@ -92,6 +101,7 @@ export async function POST(req: NextRequest) {
     const rateLimitGate: RateLimitGate = async () => {
       const rl = await rateLimitGenerate({ req, userId, isEditor, anonToken });
       if (rl.freeRunClaimed) freeRunClaimed = true;
+      if (rl.signedInRunCounted && userId) countedRunFor = userId;
       if (rl.ok) return null;
       if (rl.unavailable) return NextResponse.json({ error: 'rate_limit_unavailable' }, { status: 503 });
       return NextResponse.json(
@@ -119,34 +129,38 @@ export async function POST(req: NextRequest) {
       ? await handleUpload(req, userId, anonToken, rateLimitGate)
       : await handleUrl(req, userId, anonToken, rateLimitGate);
 
-    // Anonymous: the free run claimed by the gate is linked to the job it
-    // started, so a failed run hands it back (refundFreeGenerationForJob in
-    // the status route). If no job was created, it is given back now.
-    if (freeRunClaimed) {
-      const created =
-        res.status === 202
-          ? ((await res.clone().json().catch(() => null)) as { jobId?: unknown } | null)
-          : null;
-      try {
-        if (typeof created?.jobId === 'string') await linkFreeGenerationToJob(req, created.jobId);
-        else await releaseFreeGeneration(req);
-      } catch (err) {
-        // The job (if any) is already running: still return it, with the
-        // cookie that lets this browser follow it.
-        console.error('[/api/generate] free-run bookkeeping failed:', safeGenerationErrorDetail(err));
-      }
-    }
+    // Keep the quota for a run that started; give it back otherwise.
+    const created =
+      res.status === 202 && (freeRunClaimed || countedRunFor)
+        ? ((await res.clone().json().catch(() => null)) as { jobId?: unknown } | null)
+        : null;
+    await settleQuota(
+      { freeRunClaimed, countedRunFor },
+      typeof created?.jobId === 'string' ? created.jobId : null,
+      quotaDeps(req),
+    );
+    freeRunClaimed = false; // settled: the catch below must not settle twice
+    countedRunFor = null;
 
     if (isNew && anonToken) attachAnonToken(res, anonToken);
     return res;
   } catch (err) {
     console.error('[/api/generate] unhandled error:', safeGenerationErrorDetail(err));
-    if (freeRunClaimed) await releaseFreeGeneration(req).catch(() => {});
+    await settleQuota({ freeRunClaimed, countedRunFor }, null, quotaDeps(req));
     return NextResponse.json({ error: 'generation_failed' }, { status: 500 });
   }
 }
 
 type RateLimitGate = () => Promise<NextResponse | null>;
+
+function quotaDeps(req: NextRequest): SettleDeps {
+  return {
+    linkFreeRun: (jobId) => linkFreeGenerationToJob(req, jobId),
+    releaseFreeRun: () => releaseFreeGeneration(req),
+    refundSignedInRun,
+    onError: (what, err) => console.error(`[/api/generate] ${what} failed:`, safeGenerationErrorDetail(err)),
+  };
+}
 
 async function handleUrl(
   req: NextRequest,
