@@ -7,7 +7,7 @@
  *   - delete: archives it. It leaves the library and the owner's list, and the
  *     website can be generated again.
  *   - unpublish: takes a published design skill out of the library; it stays
- *     as the owner's private draft.
+ *     as the owner's private draft, at a new unguessable address.
  *   - submit: sends a private draft to the editors' review queue, if it
  *     clears the quality bar (checkSubmitQuality). Nothing is submitted
  *     without the owner asking.
@@ -28,6 +28,7 @@ import { rateLimitGenerate } from '@/lib/rate-limit';
 import { invalidateSearchIndex } from '@/lib/search';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { checkOwnerAction, checkSubmitQuality } from '@/lib/generator/owner-actions';
+import { draftSlug } from '@/lib/generator/slug';
 
 export const runtime = 'nodejs';
 
@@ -133,21 +134,24 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
           ? { status: 'archived', updatedAt: new Date() }
           : // publishedAt is kept: it marks a draft that was published once,
             // which is never released to other people (existing-bundle.ts).
-            { status: 'personal', updatedAt: new Date() },
+            // It gets an unguessable draft address again: the old public one
+            // stops working, so it is really private.
+            { status: 'personal', slug: draftSlug(bundle.slug), updatedAt: new Date() },
       )
       .where(ownedThisStatus)
-      .returning({ id: bundles.id });
+      .returning({ id: bundles.id, slug: bundles.slug });
     if (updated.length === 0) {
       return NextResponse.json(
         { error: 'conflict', message: 'This design skill just changed. Refresh and try again.' },
         { status: 409 },
       );
     }
+    const updatedSlug = updated[0].slug;
     invalidateSearchIndex();
     revalidatePath(`/library/${bundle.slug}`);
     revalidatePath(`/library/${bundle.slug}/raw`);
     revalidatePath('/library');
-    return NextResponse.json({ ok: true, action });
+    return NextResponse.json({ ok: true, action, slug: updatedSlug });
   }
 
   // regenerate
@@ -218,6 +222,12 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     await enqueueTask('scrape-and-extract', { jobId: job.id });
   } catch (err) {
     console.error('[me/bundles actions] enqueue failed:', safeDiagnosticErrorDetail(err));
+    // Otherwise this never-started run would block Submit and Re-run.
+    await db
+      .update(generationJobs)
+      .set({ status: 'failed', errorStep: 'enqueueing', errorMessage: 'Could not queue the run', updatedAt: new Date() })
+      .where(eq(generationJobs.id, job.id))
+      .catch(() => {});
     return NextResponse.json(
       { error: 'queue_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
       { status: 503 },

@@ -98,7 +98,20 @@ export async function POST(req: NextRequest) {
   return res;
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
+  // End the session on the server too, not just in this browser: a copied
+  // session cookie would otherwise keep working until it expires (5 days).
+  // Session checks use verifySessionCookie(..., checkRevoked = true), so this
+  // signs the person out everywhere. Best-effort: the cookie is cleared anyway.
+  const sessionCookie = req.cookies.get(SESSION_COOKIE)?.value;
+  if (sessionCookie) {
+    try {
+      const decoded = await adminAuth().verifySessionCookie(sessionCookie);
+      await adminAuth().revokeRefreshTokens(decoded.sub);
+    } catch (err) {
+      console.warn('[auth/session] sign-out revoke skipped:', safeDiagnosticErrorDetail(err));
+    }
+  }
   const res = NextResponse.json({ ok: true });
   res.cookies.set({
     name: SESSION_COOKIE,

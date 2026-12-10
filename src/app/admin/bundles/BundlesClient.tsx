@@ -603,7 +603,9 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
         setActionError(body.error || `Publish failed (${res.status})`);
         return;
       }
-      await loadDetail(detail.slug);
+      const published = (await res.json().catch(() => ({}))) as { slug?: string };
+      if (published.slug && published.slug !== detail.slug) setSelectedSlug(published.slug);
+      await loadDetail(published.slug ?? detail.slug);
       await loadList();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Network error");

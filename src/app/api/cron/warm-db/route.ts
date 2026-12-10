@@ -16,7 +16,7 @@
  * Auth: requires `Authorization: Bearer <CRON_SECRET>`.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { generationJobs } from '@/lib/db/schema';
 import { isCronAuthorized } from '@/lib/security/cron-auth';
@@ -79,6 +79,7 @@ export async function GET(req: NextRequest) {
         errorStep: 'watchdog',
         errorMessage: `Worker exceeded ${Math.round(STUCK_JOB_AGE_MS / 60_000)}min budget without status update`,
         phasePayload: null,
+        imageData: null,
         updatedAt: new Date(),
       })
       .where(
@@ -90,11 +91,26 @@ export async function GET(req: NextRequest) {
       )
       .returning({ id: generationJobs.id });
 
+    // 3. Delete uploaded screenshots from runs that have ended, whatever
+    //    path ended them (worker failure, watchdog, admin cancel). They are
+    //    only needed while a run is going.
+    const purged = await db
+      .update(generationJobs)
+      .set({ imageData: null })
+      .where(
+        and(
+          isNotNull(generationJobs.imageData),
+          inArray(generationJobs.status, ['completed', 'failed']),
+        ),
+      )
+      .returning({ id: generationJobs.id });
+
     const elapsedMs = Date.now() - startedAt;
     return NextResponse.json({
       ok: true,
       ping: row?.ping ?? null,
       expiredJobs: expired.length,
+      purgedScreenshots: purged.length,
       elapsedMs,
     });
   } catch (err) {

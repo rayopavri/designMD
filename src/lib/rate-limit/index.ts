@@ -5,10 +5,10 @@
  *   - anonymous  → one free generation per client IP (UX nudge to sign in),
  *                  plus a hard ceiling of 3 generations per hour keyed by client
  *                  IP (sliding window). The 3/hour ceiling is the real abuse gate
- *                  — it cannot be reset by the client. The one-free-generation
- *                  gate is *peeked* here and only *consumed*
- *                  (markFreeGenerationUsed) once a job is actually created, so a
- *                  400/409 doesn't burn it.
+ *                  — it cannot be reset by the client. The free run is claimed
+ *                  atomically here, only when a job is about to be created (the
+ *                  route checks input and duplicates first, so a 400/409 doesn't
+ *                  burn it), and given back if no job is created.
  *   - signed-in  → 10 generations per hour (sliding window), keyed by userId
  *   - editor     → unlimited (rate limit not applied)
  *
@@ -43,6 +43,12 @@ export interface RateLimitResult {
   /** Which tier applied — useful for debug / 429 response. */
   tier: 'anonymous' | 'signed-in' | 'editor' | 'disabled' | 'unavailable';
   unavailable?: true;
+  /**
+   * The anonymous free run was claimed by this request. The caller must link
+   * it to the job it creates (linkFreeGenerationToJob) or give it back
+   * (releaseFreeGeneration) if no job is created.
+   */
+  freeRunClaimed?: true;
 }
 
 let _redis: Redis | null = null;
@@ -75,48 +81,36 @@ function anonFreeKey(req: Request): string {
 }
 
 /**
- * Peek whether this client has already used its one free generation.
- * Non-consuming. Returns false (allow) when Redis isn't configured.
+ * Claim this client's one free generation, atomically (SET NX): of several
+ * requests sent at once, exactly one gets it. Returns true when claimed, and
+ * also when Redis isn't configured (local development).
  */
-export async function hasUsedFreeGeneration(req: Request): Promise<boolean> {
+async function claimFreeGeneration(req: Request): Promise<boolean> {
   const redis = client();
-  if (!redis) return false;
-  const used = await redis.get(anonFreeKey(req));
-  return used != null;
+  if (!redis) return true;
+  const claimed = await redis.set(anonFreeKey(req), Date.now(), { nx: true, ex: ANON_FREE_TTL_SECONDS });
+  return claimed != null;
 }
 
-/**
- * Consume this client's one free generation. Call only after a job has
- * actually been created, so a validation 400 / dedupe 409 doesn't burn it.
- * SET NX so concurrent first-requests don't double-count.
- */
-export async function markFreeGenerationUsed(req: Request): Promise<void> {
+/** Give back a claimed free run when no job ended up being created. */
+export async function releaseFreeGeneration(req: Request): Promise<void> {
   const redis = client();
   if (!redis) return;
-  await redis.set(anonFreeKey(req), Date.now(), {
-    nx: true,
-    ex: ANON_FREE_TTL_SECONDS,
-  });
+  await redis.del(anonFreeKey(req));
 }
 
-// The free run is consumed when the job is created (so two quick requests
-// can't both get one), and remembered against that job. If the job later
-// fails, the browser that started it sees the failure while polling and the
-// run is handed back: a failure on our side or a site that blocks us should
-// not cost the visitor their one free try.
+// The free run is claimed just before the job is created, and remembered
+// against that job. If the job later fails, the browser that started it sees
+// the failure while polling and the run is handed back: a failure on our side
+// or a site that blocks us should not cost the visitor their one free try.
 const ANON_FREE_JOB_PREFIX = 'rl:generate:anon-free-job';
 const ANON_FREE_JOB_TTL_SECONDS = 24 * 60 * 60;
 
-/** Consume the free run for this client and remember which job used it. */
-export async function markFreeGenerationUsedForJob(req: Request, jobId: string): Promise<void> {
+/** Remember which job used this client's (already claimed) free run. */
+export async function linkFreeGenerationToJob(req: Request, jobId: string): Promise<void> {
   const redis = client();
   if (!redis) return;
-  const key = anonFreeKey(req);
-  const claimed = await redis.set(key, Date.now(), { nx: true, ex: ANON_FREE_TTL_SECONDS });
-  // Only the request that actually claimed the free run can earn it back.
-  if (claimed) {
-    await redis.set(`${ANON_FREE_JOB_PREFIX}:${jobId}`, key, { ex: ANON_FREE_JOB_TTL_SECONDS });
-  }
+  await redis.set(`${ANON_FREE_JOB_PREFIX}:${jobId}`, anonFreeKey(req), { ex: ANON_FREE_JOB_TTL_SECONDS });
 }
 
 /**
@@ -214,31 +208,40 @@ export async function rateLimitGenerate(input: RateLimitInput): Promise<RateLimi
       };
     }
 
-    // Anonymous: check the one free run FIRST (a peek, nothing consumed), so
-    // a visitor who already used it always hears that, and their own retries
-    // never spend the network-wide ceiling below or trigger its message.
-    // The route consumes the free run (markFreeGenerationUsedForJob) only
-    // once a job is created.
-    if (await hasUsedFreeGeneration(input.req)) {
+    // Anonymous: claim the one free run FIRST, atomically, so a visitor who
+    // already used it always hears that (and their retries never spend the
+    // network-wide ceiling below), and parallel requests can't each get one.
+    if (!(await claimFreeGeneration(input.req))) {
       return { ok: false, retryAfter: 0, limit: 1, remaining: 0, tier: 'anonymous' };
     }
 
     // Then the hard per-IP ceiling (3/hour), shared by everyone behind the
     // same address. This is the real abuse gate: the client can't reset it.
     // slidingWindow.limit() consumes, so it runs only on the anonymous path.
+    // If it refuses, the free run claimed above is given back.
     const ipLimiter = anonIpLimiter();
     if (!ipLimiter) {
-      return env.NODE_ENV === 'production'
-        ? { ok: false, retryAfter: 0, limit: 0, remaining: 0, tier: 'unavailable', unavailable: true }
-        : { ok: true, retryAfter: 0, limit: Infinity, remaining: Infinity, tier: 'disabled' };
+      if (env.NODE_ENV === 'production') {
+        await releaseFreeGeneration(input.req);
+        return { ok: false, retryAfter: 0, limit: 0, remaining: 0, tier: 'unavailable', unavailable: true };
+      }
+      return { ok: true, retryAfter: 0, limit: Infinity, remaining: Infinity, tier: 'disabled' };
     }
-    const r = await ipLimiter.limit(`ip:${getClientIp(input.req)}`);
+    let r: Awaited<ReturnType<Ratelimit['limit']>>;
+    try {
+      r = await ipLimiter.limit(`ip:${getClientIp(input.req)}`);
+    } catch (error) {
+      await releaseFreeGeneration(input.req).catch(() => {});
+      throw error;
+    }
+    if (!r.success) await releaseFreeGeneration(input.req);
     return {
       ok: r.success,
       retryAfter: r.success ? 0 : Math.max(0, Math.ceil((r.reset - Date.now()) / 1000)),
       limit: r.success ? 1 : r.limit,
       remaining: r.success ? 1 : r.remaining,
       tier: 'anonymous',
+      ...(r.success ? { freeRunClaimed: true as const } : {}),
     };
   } catch (error) {
     console.error('[rate-limit] limiter failed:', safeDiagnosticErrorDetail(error));

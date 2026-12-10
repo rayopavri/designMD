@@ -28,8 +28,25 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const productionDependencies: GenerationJobStatusDependencies = {
   async findJob(id) {
+    // Only the columns the status needs: never the uploaded screenshot or the
+    // pipeline payload, which can be megabytes and are polled every few seconds.
     const [job] = await db
-      .select()
+      .select({
+        id: generationJobs.id,
+        url: generationJobs.url,
+        status: generationJobs.status,
+        currentStep: generationJobs.currentStep,
+        errorStep: generationJobs.errorStep,
+        errorMessage: generationJobs.errorMessage,
+        resultBundleId: generationJobs.resultBundleId,
+        createdAt: generationJobs.createdAt,
+        updatedAt: generationJobs.updatedAt,
+        companionStartedAt: generationJobs.companionStartedAt,
+        companionDoneAt: generationJobs.companionDoneAt,
+        sourceType: generationJobs.sourceType,
+        userId: generationJobs.userId,
+        anonToken: generationJobs.anonToken,
+      })
       .from(generationJobs)
       .where(eq(generationJobs.id, id))
       .limit(1);

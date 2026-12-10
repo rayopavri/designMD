@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BG, BORDER, INK, LIME, MONO, SUB, SURFACE_2 } from "@/lib/ui-data/tokens";
 import { useAuth } from "@/lib/ui-data/mockAuth";
 
@@ -11,6 +12,7 @@ type Status = "personal" | "pending_review" | "published" | "flagged" | "rejecte
 // from, then publishes with one click.
 export function EditorPublishBar({ slug, status }: { slug: string; status: Status }) {
   const { user } = useAuth();
+  const router = useRouter();
   const [isEditor, setIsEditor] = useState(false);
   const [state, setState] = useState<"idle" | "publishing" | "published" | "error">("idle");
 
@@ -44,8 +46,13 @@ export function EditorPublishBar({ slug, status }: { slug: string; status: Statu
         body: "{}",
       });
       if (!res.ok) throw new Error(String(res.status));
+      const body = (await res.json().catch(() => ({}))) as { slug?: string };
       setState("published");
-      window.setTimeout(() => window.location.reload(), 800);
+      // Publishing moves a draft to its clean public address.
+      window.setTimeout(() => {
+        if (body.slug && body.slug !== slug) router.push(`/library/${encodeURIComponent(body.slug)}`);
+        else window.location.reload();
+      }, 800);
     } catch {
       setState("error");
     }

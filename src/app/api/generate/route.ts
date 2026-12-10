@@ -39,7 +39,7 @@ import {
   type ExistingBundleReason,
 } from '@/lib/generator/existing-bundle';
 import { enqueueTask } from '@/lib/queue';
-import { rateLimitGenerate, markFreeGenerationUsedForJob } from '@/lib/rate-limit';
+import { linkFreeGenerationToJob, rateLimitGenerate, releaseFreeGeneration } from '@/lib/rate-limit';
 import {
   isMultipartFormData,
   MAX_GENERATE_MULTIPART_BYTES,
@@ -68,6 +68,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'payload_too_large' }, { status: 413 });
   }
 
+  // Set when this request claimed the anonymous free run (rateLimitGate):
+  // it is then linked to the new job, or given back if no job was created.
+  let freeRunClaimed = false;
   try {
     // Sign-in is optional now. Signed-in users still get attribution
     // (created_by = user.id); anonymous gets null.
@@ -87,6 +90,7 @@ export async function POST(req: NextRequest) {
     // quota and someone at their limit still gets a link to an existing result.
     const rateLimitGate: RateLimitGate = async () => {
       const rl = await rateLimitGenerate({ req, userId, isEditor, anonToken });
+      if (rl.freeRunClaimed) freeRunClaimed = true;
       if (rl.ok) return null;
       if (rl.unavailable) return NextResponse.json({ error: 'rate_limit_unavailable' }, { status: 503 });
       return NextResponse.json(
@@ -114,14 +118,21 @@ export async function POST(req: NextRequest) {
       ? await handleUpload(req, userId, anonToken, rateLimitGate)
       : await handleUrl(req, userId, anonToken, rateLimitGate);
 
-    // Anonymous: consume the single free generation only when a job was
-    // actually created (202), so validation 400s / dedupe 409s don't burn it.
-    // It is linked to the job so a failed run hands it back (see
-    // refundFreeGenerationForJob in the status route).
-    if (!userId && res.status === 202) {
-      const created = (await res.clone().json().catch(() => null)) as { jobId?: unknown } | null;
-      if (typeof created?.jobId === 'string') {
-        await markFreeGenerationUsedForJob(req, created.jobId);
+    // Anonymous: the free run claimed by the gate is linked to the job it
+    // started, so a failed run hands it back (refundFreeGenerationForJob in
+    // the status route). If no job was created, it is given back now.
+    if (freeRunClaimed) {
+      const created =
+        res.status === 202
+          ? ((await res.clone().json().catch(() => null)) as { jobId?: unknown } | null)
+          : null;
+      try {
+        if (typeof created?.jobId === 'string') await linkFreeGenerationToJob(req, created.jobId);
+        else await releaseFreeGeneration(req);
+      } catch (err) {
+        // The job (if any) is already running: still return it, with the
+        // cookie that lets this browser follow it.
+        console.error('[/api/generate] free-run bookkeeping failed:', safeGenerationErrorDetail(err));
       }
     }
 
@@ -129,6 +140,7 @@ export async function POST(req: NextRequest) {
     return res;
   } catch (err) {
     console.error('[/api/generate] unhandled error:', safeGenerationErrorDetail(err));
+    if (freeRunClaimed) await releaseFreeGeneration(req).catch(() => {});
     return NextResponse.json({ error: 'generation_failed' }, { status: 500 });
   }
 }
@@ -289,6 +301,7 @@ async function handleUrl(
     await enqueueTask('scrape-and-extract', { jobId: job.id });
   } catch (err) {
     console.error('[/api/generate] enqueueTask failed:', safeGenerationErrorDetail(err));
+    await failUnqueuedJob(job.id);
     return NextResponse.json({ error: 'queue_unavailable' }, { status: 503 });
   }
 
@@ -407,12 +420,31 @@ async function handleUpload(
     await enqueueTask('scrape-and-extract', { jobId: job.id });
   } catch (err) {
     console.error('[/api/generate] upload enqueueTask failed:', safeGenerationErrorDetail(err));
+    await failUnqueuedJob(job.id);
     return NextResponse.json({ error: 'queue_unavailable' }, { status: 503 });
   }
   return NextResponse.json(
     { jobId: job.id, status: 'queued', currentStep: 'queued' },
     { status: 202 },
   );
+}
+
+/**
+ * A job whose queue message never went out would sit "queued" forever and be
+ * handed back to every retry as if it were running. Mark it failed at once.
+ */
+async function failUnqueuedJob(jobId: string): Promise<void> {
+  await db
+    .update(generationJobs)
+    .set({
+      status: 'failed',
+      errorStep: 'enqueueing',
+      errorMessage: 'Could not queue the run',
+      imageData: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(generationJobs.id, jobId))
+    .catch((err) => console.error('[/api/generate] could not fail unqueued job:', safeGenerationErrorDetail(err)));
 }
 
 type ExistingBundle = ExistingBundleFacts & { id: string; slug: string };

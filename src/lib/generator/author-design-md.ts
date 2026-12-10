@@ -25,6 +25,7 @@ import { generateDesignMd, appendWcagRows } from '@/lib/ai/generate-design-md';
 import { dispatchReady } from '@/lib/generator/batch';
 import { enqueueTask } from '@/lib/queue';
 import { liveBundleWhere } from '@/lib/generator/bundle-guards';
+import { publishedSlug } from '@/lib/generator/slug';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generator/phase-payload';
 import { scoreFromLint } from '@/lib/generator/coverage';
@@ -175,9 +176,17 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
     coverage.overall >= AUTO_PUBLISH_COVERAGE_THRESHOLD;
 
   try {
+    // Auto-published design skills move from their unguessable draft address
+    // to a clean public one.
+    let publicSlug: string | null = null;
+    if (!preserveStatus && meetsAutoPublishBar) {
+      const [current] = await db.select({ slug: bundles.slug }).from(bundles).where(eq(bundles.id, bundleId)).limit(1);
+      if (current) publicSlug = await publishedSlug(current.slug);
+    }
     await db
       .update(bundles)
       .set({
+        ...(publicSlug ? { slug: publicSlug } : {}),
         coverageScore: coverage.overall,
         coverageColors: coverage.colors,
         coverageTypography: coverage.typography,
@@ -322,6 +331,8 @@ async function failJob(
       errorStep: step,
       errorMessage: message.slice(0, 1000),
       phasePayload: null,
+      // An uploaded screenshot is only needed while the run is going.
+      imageData: null,
       updatedAt: new Date(),
     })
     .where(eq(generationJobs.id, jobId));

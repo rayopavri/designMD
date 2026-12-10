@@ -131,3 +131,16 @@ ON CONFLICT (slug) DO NOTHING;
 INSERT INTO discovery_source_state (source) VALUES
     ('github'), ('reddit'), ('hackernews')
 ON CONFLICT (source) DO NOTHING;
+
+-- ─── 6. Unguessable draft addresses ────────────────────────
+-- Drafts (personal, in review, or rejected) live at "<name>-draft-<10
+-- random chars>" so their link can't be guessed from the brand name
+-- (src/lib/generator/slug.ts). This gives drafts made before that change the
+-- same kind of address. Idempotent: rows that already have a draft tail are
+-- skipped, so re-running db:migrate changes nothing.
+UPDATE bundles
+SET slug = left(regexp_replace(slug, '-+$', ''), 48)
+        || '-draft-'
+        || substr(md5(random()::text || id::text || clock_timestamp()::text), 1, 10)
+WHERE status IN ('personal', 'pending_review', 'rejected')
+  AND slug !~ '-draft-[a-z0-9]{10}$';

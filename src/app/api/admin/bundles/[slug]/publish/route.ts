@@ -8,6 +8,7 @@
  * Body: { reviewNotes?: string }
  */
 import { revalidatePath } from 'next/cache';
+import { publishedSlug } from '@/lib/generator/slug';
 import { NextResponse, type NextRequest } from 'next/server';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -102,10 +103,13 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   // shouldPromote). When publishing directly from personal, seed it to
   // now() so the trending sort (desc(submittedAt) with default NULLS
   // FIRST) doesn't pin null-submittedAt rows to the top of the list.
+  // A draft's unguessable address becomes its clean public one.
+  const finalSlug = await publishedSlug(slug);
   await db
     .update(bundles)
     .set({
       status: 'published',
+      slug: finalSlug,
       publishedAt: now,
       reviewedBy: editor.id,
       reviewedAt: now,
@@ -118,7 +122,9 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   invalidateSearchIndex();
   // The detail page is cached for a few minutes; drop it so the "draft"
   // banner disappears as soon as the editor confirms.
-  revalidatePath(`/library/${slug}`);
-  revalidatePath(`/library/${slug}/raw`);
-  return NextResponse.json({ ok: true, slug });
+  for (const path of new Set([slug, finalSlug])) {
+    revalidatePath(`/library/${path}`);
+    revalidatePath(`/library/${path}/raw`);
+  }
+  return NextResponse.json({ ok: true, slug: finalSlug });
 }

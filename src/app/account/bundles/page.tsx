@@ -43,7 +43,7 @@ const CONFIRM: Partial<Record<OwnerAction, string>> = {
   delete:
     "Delete this design skill? It leaves the library and your list, and anyone (you included) can generate this website again.",
   unpublish:
-    "Unpublish this design skill? It leaves the library and search and stays here as your private draft.",
+    "Unpublish this design skill? It leaves the library and search and stays here as your private draft, at a new private link. The old public link stops working.",
   regenerate:
     "Re-run the generator on this website? Your current version stays as it is until the new run succeeds, then it's replaced. This counts toward your hourly limit.",
   submit:
@@ -52,7 +52,7 @@ const CONFIRM: Partial<Record<OwnerAction, string>> = {
 
 const DONE: Record<OwnerAction, string> = {
   delete: "Deleted.",
-  unpublish: "Unpublished. It's now a private draft.",
+  unpublish: "Unpublished. It's now a private draft with a new private link.",
   regenerate: "Re-running. You can leave this page; the new version replaces the old one when it's done.",
   submit: "Submitted. Editors will review it before it's listed.",
   withdraw: "Withdrawn. It's a private draft again.",
@@ -112,7 +112,7 @@ function OwnerActions({
   onChanged,
 }: {
   b: UserBundle;
-  onChanged: (action: OwnerAction) => void;
+  onChanged: (action: OwnerAction, slug?: string) => void;
 }) {
   const [busy, setBusy] = useState<OwnerAction | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -168,14 +168,14 @@ function OwnerActions({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       });
-      const body = (await res.json().catch(() => ({}))) as { message?: string; jobId?: string };
+      const body = (await res.json().catch(() => ({}))) as { message?: string; jobId?: string; slug?: string };
       if (!res.ok) {
         setMessage({ text: body.message ?? "That didn't work. Try again in a minute.", error: true });
         return;
       }
       setMessage({ text: DONE[action], error: false });
       if (action === "regenerate" && body.jobId) setRunJobId(body.jobId);
-      else onChanged(action);
+      else onChanged(action, body.slug);
     } catch {
       setMessage({ text: "We couldn't reach UIUXskills. Check your connection and try again.", error: true });
     } finally {
@@ -230,7 +230,7 @@ function BundleRow({
   onChanged,
 }: {
   b: UserBundle;
-  onChanged: (action: OwnerAction) => void;
+  onChanged: (action: OwnerAction, slug?: string) => void;
 }) {
   return (
     <div className="border-b py-5" style={{ borderColor: BORDER_SOFT }}>
@@ -456,7 +456,7 @@ function YourBundles() {
               <BundleRow
                 key={b.id}
                 b={b}
-                onChanged={(action) => {
+                onChanged={(action, newSlug) => {
                   // Keep the confirmation visible briefly, then reflect the change.
                   window.setTimeout(() => {
                     setItems((prev) =>
@@ -466,7 +466,7 @@ function YourBundles() {
                           : action === "delete"
                             ? []
                             : action === "unpublish" || action === "withdraw"
-                              ? [{ ...x, status: "personal" }]
+                              ? [{ ...x, status: "personal", slug: newSlug ?? x.slug }]
                               : action === "submit"
                                 ? [{ ...x, status: "pending_review" }]
                                 : [{ ...x, activeRunJobId: null, updatedAt: new Date().toISOString() }],

@@ -13,6 +13,7 @@
  * endpoint. This route exists so the admin UI can use one verb (restore)
  * for "bring this back to life" across multiple starting statuses.
  */
+import { draftSlug, isDraftSlug, publishedSlug } from '@/lib/generator/slug';
 import { NextResponse, type NextRequest } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -68,10 +69,15 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   const now = new Date();
+  // Published design skills have a clean address; anything restored to a
+  // non-public status gets an unguessable draft address again.
+  const finalSlug =
+    target === 'published' ? await publishedSlug(slug) : isDraftSlug(slug) ? slug : draftSlug(slug);
   await db
     .update(bundles)
     .set({
       status: target,
+      slug: finalSlug,
       // First-time publish sets publishedAt; subsequent restores leave it.
       publishedAt: target === 'published' && !existing.publishedAt ? now : existing.publishedAt,
       reviewedBy: editor.id,
@@ -82,5 +88,5 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     .where(eq(bundles.id, existing.id));
 
   invalidateSearchIndex();
-  return NextResponse.json({ ok: true, slug, status: target });
+  return NextResponse.json({ ok: true, slug: finalSlug, status: target });
 }

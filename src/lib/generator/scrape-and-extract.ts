@@ -34,7 +34,7 @@ import {
 } from '@/lib/generator/extract-computed-styles';
 import { resolveOrphans } from '@/lib/generator/resolve-orphans';
 import { extractDomain } from '@/lib/generator/url';
-import { uniqueBundleSlug } from '@/lib/generator/slug';
+import { draftSlug } from '@/lib/generator/slug';
 import { dispatchReady } from '@/lib/generator/batch';
 import type { AuthorPhasePayload, RerunBundleFields } from '@/lib/generator/phase-payload';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
@@ -386,6 +386,8 @@ async function failJob(jobId: string, step: string, err: unknown, batchId?: stri
       errorStep: step,
       errorMessage: message.slice(0, 1000),
       phasePayload: null,
+      // An uploaded screenshot is only needed while the run is going.
+      imageData: null,
       updatedAt: new Date(),
     })
     .where(eq(generationJobs.id, jobId));
@@ -475,7 +477,8 @@ Source: ${job.url}
     };
   }
 
-  const slug = await uniqueBundleSlug(brand.name || domain || 'upload');
+  // Drafts get an unguessable address; it becomes clean when published.
+  const slug = draftSlug(brand.name || domain || 'upload');
 
   let row: { id: string } | undefined;
   try {
@@ -515,7 +518,7 @@ Source: ${job.url}
     // separate run of yours), and writing into it would replace their content
     // and status. (Uploads insert a NULL source URL and can't hit the partial
     // index, so this only applies to URL jobs.)
-    if (!isUpload && job.normalizedUrl && isUniqueViolation(err)) {
+    if (!isUpload && job.normalizedUrl && isUniqueViolation(err, 'uq_bundles_source_active')) {
       console.warn(
         `[scrape-and-extract] duplicate active bundle for ${safeDiagnosticUrl(job.normalizedUrl)}; ` +
           `failing job ${job.id} instead of writing into it`,
