@@ -41,7 +41,8 @@ export interface AuthorPhasePayload {
 export interface RerunBundleFields {
   designStyle: string[];
   compatibleTools: string[];
-  sourceUrl: string;
+  /** Null for upload-mode skills (no page). */
+  sourceUrl: string | null;
   sourceUrlNormalized: string | null;
   sourceDomain: string | null;
   authorName: string;
@@ -71,7 +72,7 @@ const AuthorPhasePayloadSchema = z.object({
     .object({
       designStyle: z.array(z.string()),
       compatibleTools: z.array(z.string()),
-      sourceUrl: z.string(),
+      sourceUrl: z.string().nullable(),
       sourceUrlNormalized: z.string().nullable(),
       sourceDomain: z.string().nullable(),
       authorName: z.string(),

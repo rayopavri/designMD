@@ -2,17 +2,20 @@
  * Starts an editor re-run of one design skill: the shared steps behind the
  * single re-run and bulk re-run admin routes, so the two can't drift apart.
  *
- *   1. Refuse bundles without a scrapeable source URL (upload-only bundles).
+ *   1. Refuse bundles with neither a scrapeable source URL nor a kept
+ *      original upload (upload-mode skills made before originals were kept).
  *   2. Refuse while a live run (first run or re-run, within the lease) exists.
  *   3. Mark dead runs for the bundle failed, so a late wake-up can't write
  *      over the replacement.
  *   4. Insert the re-run job and enqueue it. If the enqueue fails, mark the
  *      job failed at once, otherwise it would block every later re-run.
  */
+import { createHash } from 'node:crypto';
 import { db } from '@/lib/db/client';
 import { generationJobs } from '@/lib/db/schema';
 import { enqueueTask } from '@/lib/queue';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { loadUploadSource } from '@/lib/storage/upload-sources';
 import { activeRunForBundle } from './active-run';
 import { failUnqueuedJob, supersedeDeadRuns } from './job-steps';
 
@@ -20,11 +23,15 @@ export interface RerunBundle {
   id: string;
   sourceUrl: string | null;
   sourceUrlNormalized: string | null;
+  /** Upload-mode skills: the kept original image (private bucket path). */
+  sourceImagePath?: string | null;
+  /** Brand name for an upload re-run (the skill's title). */
+  title?: string;
 }
 
 export type StartRerunResult =
   | { ok: true; jobId: string }
-  | { ok: false; reason: 'no_source' }
+  | { ok: false; reason: 'no_source' | 'source_unavailable' }
   | { ok: false; reason: 'in_flight'; jobId: string }
   | { ok: false; reason: 'create_failed' | 'queue_failed' };
 
@@ -38,25 +45,51 @@ export async function startRerun(opts: {
   tag: string;
 }): Promise<StartRerunResult> {
   const { bundle } = opts;
-  if (!bundle.sourceUrl || bundle.sourceUrl.startsWith('upload://')) {
+  const hasUrl = Boolean(bundle.sourceUrl && !bundle.sourceUrl.startsWith('upload://'));
+  if (!hasUrl && !bundle.sourceImagePath) {
     return { ok: false, reason: 'no_source' };
   }
 
   const inFlight = await activeRunForBundle(bundle.id);
   if (inFlight) return { ok: false, reason: 'in_flight', jobId: inFlight.id };
+
+  // Upload-mode skill: run again from the kept original image.
+  let upload: { imageBase64: string; mimeType: string } | null = null;
+  if (!hasUrl && bundle.sourceImagePath) {
+    upload = await loadUploadSource(bundle.sourceImagePath);
+    if (!upload) return { ok: false, reason: 'source_unavailable' };
+  }
+
   await supersedeDeadRuns(bundle.id, 'Superseded by manual re-run: no progress within the run lease.');
 
+  const hash = upload ? createHash('sha256').update(Buffer.from(upload.imageBase64, 'base64')).digest('hex') : null;
   const [job] = await db
     .insert(generationJobs)
-    .values({
-      url: bundle.sourceUrl,
-      normalizedUrl: bundle.sourceUrlNormalized,
-      sourceType: 'url',
-      status: 'queued',
-      userId: opts.editorId,
-      targetBundleId: bundle.id,
-      autoPublish: false,
-    })
+    .values(
+      upload && hash
+        ? {
+            url: `upload://${hash}`,
+            normalizedUrl: null,
+            sourceType: 'upload',
+            imageData: upload.imageBase64,
+            imageMimeType: upload.mimeType,
+            imageHash: hash,
+            brandName: (bundle.title ?? '').trim().slice(0, 120) || 'Untitled',
+            status: 'queued',
+            userId: opts.editorId,
+            targetBundleId: bundle.id,
+            autoPublish: false,
+          }
+        : {
+            url: bundle.sourceUrl!,
+            normalizedUrl: bundle.sourceUrlNormalized,
+            sourceType: 'url',
+            status: 'queued',
+            userId: opts.editorId,
+            targetBundleId: bundle.id,
+            autoPublish: false,
+          },
+    )
     .returning({ id: generationJobs.id });
   if (!job) return { ok: false, reason: 'create_failed' };
 

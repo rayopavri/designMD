@@ -2,13 +2,13 @@
  * POST /api/admin/bundles/[slug]/rerun-pipeline
  *
  * Editor-only. Re-runs the FULL generation pipeline against the bundle's
- * existing source URL and overwrites system-managed fields in place.
+ * existing source URL (or, for upload-mode skills, the kept original image) and overwrites system-managed fields in place.
  * Preserves editor-managed fields (title, description, license,
  * attribution, featured/curated, primaryCategoryId), the slug, votes,
  * and the bundle's status.
  *
  * Rejects with 409 if:
- *   - the bundle has no scrapable source URL (upload-mode bundles)
+ *   - the bundle has neither a source URL nor a kept original upload
  *   - a re-run is already in flight for this bundle
  *
  * Creates a new generation_jobs row with targetBundleId set and
@@ -59,6 +59,8 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
       id: bundles.id,
       sourceUrl: bundles.sourceUrl,
       sourceUrlNormalized: bundles.sourceUrlNormalized,
+      sourceImagePath: bundles.sourceImagePath,
+      title: bundles.title,
     })
     .from(bundles)
     .where(eq(bundles.slug, slug))
@@ -73,8 +75,16 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     switch (started.reason) {
       case 'no_source':
         return NextResponse.json(
-          { error: 'Re-run requires a source URL. Upload-sourced bundles cannot be re-run.' },
+          {
+            error:
+              'Nothing to re-run from: no source URL, and this skill was made from an upload before uploaded images were kept.',
+          },
           { status: 409 },
+        );
+      case 'source_unavailable':
+        return NextResponse.json(
+          { error: 'The original uploaded image could not be loaded. Try again in a moment.' },
+          { status: 502 },
         );
       case 'in_flight':
         return NextResponse.json(

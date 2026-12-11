@@ -43,6 +43,7 @@ import { applyTokenChanges, prepareScreenshot, verifyTokens } from '@/lib/qualit
 import { perf } from '@/lib/generator/perf-log';
 import { safeDiagnosticUrl } from '@/lib/security/diagnostics';
 import { storeUploadedScreenshot } from '@/lib/storage/screenshots';
+import { storeUploadSource } from '@/lib/storage/upload-sources';
 import { failGenerationJob, jobIsLive, RunNotLiveError, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
 const TAG = 'scrape-and-extract';
 const setJobStep = (jobId: string, step: string, stamps?: Partial<typeof generationJobs.$inferInsert>) =>
@@ -375,17 +376,30 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   // Best-effort: persist the uploaded screenshot as the detail hero, the same
   // way URL runs get a captured one. Inline (one resize + upload): the image is
   // already here and too large to pass through the queue. Never fatal.
+  // The original image is kept too (private bucket), so the skill can be re-run.
   if (isUpload && job.imageData) {
     const t0 = Date.now();
-    const url = await storeUploadedScreenshot({ imageBase64: job.imageData, key: bundleId });
-    if (url) {
+    const [url, sourcePath] = await Promise.all([
+      storeUploadedScreenshot({ imageBase64: job.imageData, key: bundleId }),
+      job.imageMimeType
+        ? storeUploadSource({ bundleId, imageBase64: job.imageData, mimeType: job.imageMimeType })
+        : Promise.resolve(null),
+    ]);
+    if (url || sourcePath) {
       await db
         .update(bundles)
-        .set({ previewImageUrl: url })
+        .set({
+          ...(url ? { previewImageUrl: url } : {}),
+          ...(sourcePath ? { sourceImagePath: sourcePath } : {}),
+        })
         .where(eq(bundles.id, bundleId))
-        .catch((err) => console.error('[scrape-and-extract] saving upload preview failed:', safeGenerationErrorDetail(err)));
+        .catch((err) => console.error('[scrape-and-extract] saving upload images failed:', safeGenerationErrorDetail(err)));
     }
-    perf('extract.upload-preview', url ? 'ok' : 'err', Date.now() - t0, { jobId });
+    perf('extract.upload-images', url && sourcePath ? 'ok' : 'err', Date.now() - t0, {
+      jobId,
+      preview: Boolean(url),
+      source: Boolean(sourcePath),
+    });
   }
 
   // Best-effort: capture + persist an above-the-fold screenshot for the detail
@@ -465,9 +479,10 @@ Source: ${job.url}
       rerunBundleFields: {
         designStyle: brand.designStyles,
         compatibleTools,
-        sourceUrl: scrape.url,
-        sourceUrlNormalized: job.normalizedUrl,
-        sourceDomain: domain,
+        // Upload re-runs have no page: keep the attribution fields empty.
+        sourceUrl: isUpload ? null : scrape.url,
+        sourceUrlNormalized: isUpload ? null : job.normalizedUrl,
+        sourceDomain: isUpload ? null : domain,
         authorName: brand.name,
         paletteColors: palette,
         brandLogoUrl: scrape.brandLogoUrl,

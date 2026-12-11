@@ -39,7 +39,7 @@ export default function PrivacyPage() {
           <p className="mt-6 text-[15px] leading-[1.65]" style={{ color: SUB }}>
             This policy describes how UIUXskills collects and uses information when you use{" "}
             <span style={{ color: INK }}>uiuxskills.com</span>.
-            Last updated: May 2026.
+            Last updated: December 2026.
           </p>
         </div>
       </section>
@@ -104,8 +104,10 @@ export default function PrivacyPage() {
             Account data is retained until you delete your account, which you can do yourself from your
             Account page. Deleting it removes your account, private drafts, favorites and votes.
             Design skills you published stay in the library, without your name. Records of
-            individual generation runs are deleted automatically after 90 days, and uploaded
-            screenshots as soon as their run ends.
+            individual generation runs are deleted automatically after 90 days. A screenshot you
+            upload is kept with the design skill made from it so the skill can be regenerated: the
+            original stays private, a resized copy is shown as the skill&apos;s preview, and both are
+            deleted when the design skill is deleted.
           </p>
         </div>
       </section>
@@ -126,7 +128,7 @@ export default function PrivacyPage() {
             </a>
           </p>
           <p className="mt-2 text-[11px]" style={{ color: MUTED, fontFamily: MONO }}>
-            Last updated: May 2026
+            Last updated: December 2026
           </p>
         </div>
       </section>

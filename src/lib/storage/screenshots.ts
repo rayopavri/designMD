@@ -14,6 +14,7 @@
 import { env } from '@/lib/env';
 import { safeDiagnosticErrorDetail, safeDiagnosticUrl } from '@/lib/security/diagnostics';
 import { safeFetchImage } from '@/lib/security/safe-fetch';
+import { deleteUploadSources } from './upload-sources';
 
 const BUCKET = 'bundle-screenshots';
 const FETCH_TIMEOUT_MS = 8_000;
@@ -181,9 +182,11 @@ export async function probeScreenshotStorage(): Promise<{
 /**
  * Best-effort removal of stored screenshots for deleted design skills. Takes
  * the stored public URL (keys vary: bundle id, versioned admin uploads) plus
- * the default `<bundleId>.webp`. Never throws.
+ * the default `<bundleId>.webp`, and the kept original uploads in the private
+ * sources bucket. Never throws.
  */
 export async function deleteScreenshots(rows: { id: string; previewImageUrl: string | null }[]): Promise<void> {
+  await deleteUploadSources(rows.map((r) => r.id));
   const base = env.SUPABASE_URL?.replace(/\/$/, '');
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !serviceKey || rows.length === 0) return;

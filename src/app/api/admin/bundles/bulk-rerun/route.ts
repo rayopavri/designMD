@@ -81,6 +81,8 @@ export async function POST(req: NextRequest) {
       slug: bundles.slug,
       sourceUrl: bundles.sourceUrl,
       sourceUrlNormalized: bundles.sourceUrlNormalized,
+      sourceImagePath: bundles.sourceImagePath,
+      title: bundles.title,
     })
     .from(bundles)
     .where(inArray(bundles.slug, slugs));
