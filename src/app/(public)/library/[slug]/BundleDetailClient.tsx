@@ -271,20 +271,20 @@ function BundleView({ item }: { item: BundleItem }) {
 
 function Breadcrumb({ item }: { item: BundleItem }) {
   return (
-    <div className="mx-auto max-w-6xl px-6 lg:px-8 pt-6 pb-2">
+    <nav aria-label="Breadcrumb" className="mx-auto max-w-6xl px-6 lg:px-8 pt-6 pb-2">
       <div
         className="flex items-center gap-2 text-[12px]"
         style={{ color: MUTED }}
       >
-        <Link href="/library" style={{ color: SUB }}>
+        <Link href="/library" className="shrink-0 whitespace-nowrap" style={{ color: SUB }}>
           Design skills
         </Link>
-        <ChevronRight className="h-3 w-3" />
-        <span style={{ color: INK }}>
+        <ChevronRight aria-hidden className="h-3 w-3 shrink-0" />
+        <span aria-current="page" className="min-w-0 wrap-anywhere" style={{ color: INK }}>
           {item.name}
         </span>
       </div>
-    </div>
+    </nav>
   );
 }
 

@@ -177,8 +177,8 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
       ))}
 
       {/* ── Header: label + toggle ── */}
-      <div className="flex items-center justify-between mb-5">
-        <div className="text-[12px] font-medium" style={{ color: MUTED }}>
+      <div className="flex items-center justify-between gap-3 mb-5">
+        <div className="min-w-0 wrap-anywhere text-[12px] font-medium" style={{ color: MUTED }}>
           Rendered with {bundle.name} tokens
         </div>
         <div className="flex gap-1">
@@ -336,7 +336,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
                 borderRadius: cardRadius,
               }}
             >
-              <div className="text-[13px] font-medium mb-1" style={{ color: cardText }}>
+              <div className="wrap-anywhere text-[13px] font-medium mb-1" style={{ color: cardText }}>
                 {bundle.name} card
               </div>
               <div className="text-[12px]" style={{ color: cardMuted }}>

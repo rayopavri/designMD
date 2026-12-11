@@ -39,7 +39,7 @@ export function ItemCard({ item }: { item: Item }) {
 
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="min-w-0 flex-1">
-          <div className="text-[16px] font-medium mb-2" style={{ color: INK }}>
+          <div className="wrap-anywhere text-[16px] font-medium mb-2" style={{ color: INK }}>
             {item.name}
           </div>
           <div className="text-[12.5px]" style={{ color: SUB }}>

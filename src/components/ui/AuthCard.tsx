@@ -142,7 +142,7 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
     }
   }
 
-  const titleSize = variant === "full" ? "text-[32px]" : "text-[22px]";
+  const titleSize = variant === "full" ? "text-[22px] lg:text-[32px]" : "text-[22px]";
 
   return (
     <div className="w-full">

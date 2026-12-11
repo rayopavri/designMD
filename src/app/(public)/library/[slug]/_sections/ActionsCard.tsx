@@ -190,7 +190,8 @@ export function ActionsCard({
               Pick your tool
             </div>
             <div
-              className="flex w-full items-center rounded-full border p-1"
+              // Two by two on the narrowest phones, where four pills don't fit on one line.
+              className="grid grid-cols-2 gap-1 w-full rounded-2xl border p-1 min-[360px]:flex min-[360px]:items-center min-[360px]:gap-0 min-[360px]:rounded-full"
               style={{ borderColor: BORDER, background: SURFACE }}
             >
               {TOOLS.map((t) => {

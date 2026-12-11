@@ -24,6 +24,7 @@
 }
 
 html, body {
+  overflow-wrap: break-word;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--sans);
@@ -95,6 +96,10 @@ label:has(.sr-only:focus-visible) {
 
 h1, h2, h3 {
   text-wrap: balance;
+  /* Brand names can be one long word (German compounds, product codes):
+     let headings break inside it rather than push the page sideways. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 p, li {
