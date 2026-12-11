@@ -13,6 +13,7 @@
  */
 import { z } from 'zod';
 import type { ExtractedBrand } from '@/lib/ai/gemini';
+import type { TokenChange } from '@/lib/quality/verify-tokens';
 
 export interface AuthorPhasePayload {
   /** Draft bundle written by Phase 1 (new insert, or the re-run target). */
@@ -32,6 +33,9 @@ export interface AuthorPhasePayload {
    *  applied together with the new DESIGN.md once authoring succeeds, so a
    *  failed re-run leaves the previous version whole. */
   rerunBundleFields?: RerunBundleFields;
+  /** Gate 1: tokens Jev corrected against the screenshot (already applied to
+   *  `brand`), kept for the reviewer-facing quality report. */
+  tokenCheck?: { model: string; changes: TokenChange[] };
 }
 
 export interface RerunBundleFields {
@@ -77,6 +81,9 @@ const AuthorPhasePayloadSchema = z.object({
       brandColor: z.string().nullable(),
     })
     .optional(),
+  tokenCheck: z
+    .object({ model: z.string(), changes: z.array(z.object({ kind: z.string() }).passthrough()) })
+    .optional(),
 });
 
 /**
@@ -97,5 +104,6 @@ export function parseAuthorPhasePayload(value: unknown): AuthorPhasePayload {
     userFeedback: parsed.userFeedback,
     source: parsed.source,
     rerunBundleFields: parsed.rerunBundleFields,
+    tokenCheck: parsed.tokenCheck as AuthorPhasePayload['tokenCheck'],
   };
 }

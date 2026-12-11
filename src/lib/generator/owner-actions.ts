@@ -3,8 +3,15 @@
 
 export type OwnerAction = 'delete' | 'unpublish' | 'regenerate' | 'submit' | 'withdraw';
 
-/** Minimum coverage to submit a draft to the library (also the old auto-promote bar). */
-export const SUBMIT_MIN_COVERAGE = 40;
+/**
+ * Minimum quality score (0–100) to submit a draft to the library. The score is
+ * the Jev quality score (src/lib/quality/), or the coverage score when no
+ * TYPESAFE_API_KEY is set. Calibrated on 30 published bundles (scores 69–84)
+ * against degraded copies of them (22–30).
+ */
+export const SUBMIT_MIN_QUALITY = 50;
+/** Auto-publish jobs (bulk uploads, editor runs) publish at or above this score. */
+export const AUTO_PUBLISH_MIN_QUALITY = 70;
 
 export type QualityCheck = { ok: true } | { ok: false; reasons: string[] };
 
@@ -32,10 +39,10 @@ export function checkSubmitQuality(input: {
       `The DESIGN.md checker found ${errors} ${errors === 1 ? 'error' : 'errors'} (broken tokens or references). Re-run to try again.`,
     );
   }
-  const coverage = input.coverageScore;
-  if (coverage !== null && coverage < SUBMIT_MIN_COVERAGE) {
+  const quality = input.coverageScore;
+  if (quality !== null && quality < SUBMIT_MIN_QUALITY) {
     reasons.push(
-      `It covers ${coverage}% of a full design system; the library needs at least ${SUBMIT_MIN_COVERAGE}%. Try the site's homepage, or re-run.`,
+      `Its quality score is ${quality}/100; the library needs at least ${SUBMIT_MIN_QUALITY}. Try the site's homepage, or re-run.`,
     );
   }
   return reasons.length === 0 ? { ok: true } : { ok: false, reasons };

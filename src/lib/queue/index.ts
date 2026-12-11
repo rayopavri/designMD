@@ -23,6 +23,7 @@ import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 export type TaskName =
   | 'scrape-and-extract'
   | 'author-design-md'
+  | 'refine-design-md'
   | 'generate-companion'
   | 'capture-screenshot'
   | 'backfill-screenshot'

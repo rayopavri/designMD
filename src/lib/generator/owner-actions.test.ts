@@ -38,7 +38,7 @@ describe('submit and withdraw', () => {
 describe('checkSubmitQuality', () => {
   const notes = (errors: number) => `Linter: PASS\nFindings: errors=${errors} warnings=2 infos=1`;
 
-  it('passes a clean draft with enough coverage', () => {
+  it('passes a clean draft with a high enough quality score', () => {
     assert.deepEqual(checkSubmitQuality({ hasDesignMd: true, coverageScore: 55, reviewNotes: notes(0) }), { ok: true });
   });
 
@@ -48,8 +48,13 @@ describe('checkSubmitQuality', () => {
     if (!r.ok) {
       assert.equal(r.reasons.length, 2);
       assert.match(r.reasons[0], /2 errors/);
-      assert.match(r.reasons[1], /20%/);
+      assert.match(r.reasons[1], /20\/100/);
     }
+  });
+
+  it('holds back a draft just under the quality bar', () => {
+    const r = checkSubmitQuality({ hasDesignMd: true, coverageScore: 49, reviewNotes: notes(0) });
+    assert.equal(r.ok, false);
   });
 
   it('refuses drafts that were never checked or are still being written', () => {

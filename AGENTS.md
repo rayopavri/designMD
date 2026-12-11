@@ -58,11 +58,14 @@ Every `db:*` command except `db:generate` hits the pooler on port 6543 — block
 
 ## Generation pipeline
 
-Three QStash task workers run the generation pipeline:
+Three QStash task workers run the generation pipeline, plus a fourth background quality worker:
 
 1. `POST /api/internal/tasks/scrape-and-extract` — Firecrawl scrapes the URL + fixed 1440×900 screenshot; Gemini 3.1 Flash-Lite extracts brand tokens (palette, typography, components, design styles, category).
 2. `POST /api/internal/tasks/author-design-md` — Gemini 3.1 Flash-Lite writes the DESIGN.md; `@google/design.md` lints it.
 3. `POST /api/internal/tasks/generate-companion` — Claude Sonnet 4.6 writes the companion system prompt.
+4. `POST /api/internal/tasks/refine-design-md` — background quality loop, enqueued by author-design-md *after* the job has completed (the user never waits on it): TypeSafe Jev scores each section, Gemini rewrites only the failing ones, and a rewrite is kept only if the score rises and no lint errors are added. Writes only if the DESIGN.md is unchanged since it started.
+
+With `TYPESAFE_API_KEY` set, Jev also (a) checks extracted tokens against the screenshot in scrape-and-extract and corrects the main button colour, light/dark tag and button radius when both option orderings agree, and (b) computes the quality score in author-design-md, which replaces the coverage score in `bundles.coverage_score` and drives the submit (50) and auto-publish (70) bars in `owner-actions.ts`. All Jev question wording lives in `src/lib/quality/design-md-questions.ts`; calibration scripts are `scripts/calibrate-jev*.ts`; existing bundles are re-scored with `scripts/backfill-quality-scores.ts`. Every Jev failure falls back to the old behaviour.
 
 After scrape/extract persists the shared phase payload, it dispatches authoring
 and companion work in parallel. `src/lib/queue/` handles dispatch.
@@ -115,6 +118,7 @@ Upstash Redis gates `/api/generate`: anonymous clients receive one free generati
 | DB schema | `src/lib/db/schema.ts` |
 | Drizzle queries | `src/lib/db/queries/` |
 | AI author prompts | `src/lib/ai/generate-design-md.ts`, `src/lib/generator/` |
+| Jev quality checks + rewrite loop | `src/lib/quality/`, `src/lib/generator/refine-design-md.ts` |
 | Gemini extraction | `src/lib/ai/gemini.ts` |
 | QStash workers | `src/app/api/internal/tasks/` |
 | Design tokens | `src/lib/ui-data/tokens.ts` |

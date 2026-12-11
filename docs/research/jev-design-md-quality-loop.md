@@ -311,3 +311,90 @@ Checks before shipping:
    a background refinement after the first draft is shown is an option.
 4. Budget for live probing with the API key. Tuning needs about 60 files × a few wording
    variants, which is still only cents.
+
+---
+
+## 11. Implementation and calibration results (2026-12-11)
+
+Decisions: Gate 1 **may change tokens**; the Jev score **replaces** the coverage
+score; rewriting runs in a **background worker**; tuning budget $5.
+
+### What shipped
+
+| Piece | Where |
+| --- | --- |
+| Fetch-based Jev client (no ESM SDK) | `src/lib/quality/jev-client.ts` |
+| All question wording, weights, fix instructions | `src/lib/quality/design-md-questions.ts` |
+| Section-by-section scorer (0–100) | `src/lib/quality/evaluate-design-md.ts` |
+| Screenshot token check (Gate 1) | `src/lib/quality/verify-tokens.ts`, called in `scrape-and-extract.ts` |
+| Rewrite of failing sections | `src/lib/quality/repair-design-md.ts` |
+| Loop control (never regress) | `src/lib/quality/refine-loop.ts` |
+| Background worker | `src/lib/generator/refine-design-md.ts`, `/api/internal/tasks/refine-design-md` |
+| Score in author step + new bars (submit 50, auto-publish 70) | `author-design-md.ts`, `owner-actions.ts` |
+| Calibration and backfill | `scripts/calibrate-jev.ts`, `scripts/calibrate-jev-tokens.ts`, `scripts/refine-jev-demo.ts`, `scripts/backfill-quality-scores.ts` |
+
+The score is computed in the author step (10 parallel requests, 1–3 s), so the
+user sees the new score with the first draft. Only the Gemini rewrite rounds
+run in the background.
+
+### DESIGN.md score: 30 published bundles vs degraded copies
+
+Each published file was scored next to a copy with a generic overview,
+components stripped to one vague line, vague rules and a one-line layout.
+
+| | mean | min | max |
+| --- | --- | --- | --- |
+| Published | 77.5 | 69 | 84 |
+| Degraded | 26.9 | 22 | 30 |
+
+All 30 pairs were ordered correctly. Re-running 4 bundles gave the same overall
+scores, and section scores moved by at most 5 points. Spot checks of the lowest
+sections were correct: Sentry Shapes never maps radii to elements; Vercel
+Typography leaves out 5 of its 9 levels (exactly the 5 Jev flagged); IBM Layout
+names no spacing tokens.
+
+Question changes made during calibration:
+- **Dropped** `row_paired` ("are the Do and Don't about the same decision?"):
+  it scored the vague rows *higher* (0.91 vs 0.66).
+- **Reworded** `spacing_unit`: "base spacing unit" failed good files that name
+  spacing tokens; now "names the spacing tokens or pixel values".
+- Weakest remaining signals: `typography:explains_fonts` and
+  `overview:plain_language` (barely separate good from degraded). Low weight.
+- Real, common gaps the score now surfaces: Overview rarely names the audience
+  (0.29) or the main job (0.27); component states are usually missing (0.44).
+
+### Screenshot token check: 20 published bundles, checked by eye
+
+Every Choice is asked twice with the options reversed; a change needs both to
+agree (p ≥ 0.6 for colour and corners, ≥ 0.8 for light/dark).
+
+- **Primary colour corrected** where the stored one was wrong: Stripe (dark teal
+  → the indigo of its real CTA), Vercel (blue → near-black), Tesla, Cursor.
+- **Fixed during calibration:** a white CTA on a dark page (Spotify, Raycast,
+  Shopify) is the usual inverse button, not the brand colour, so a light
+  colour can only become `primary` on a clearly light page. When the new
+  primary makes `on-primary` unreadable, `on-primary` is fixed too.
+- **Theme question reworded** to ask about the background behind navigation
+  and text, ignoring photos, with a `mixed` option. Before that, a full-bleed
+  video (Nike) and green bands (Starbucks) read as "dark".
+- Button corners were corrected on about half the bundles, mostly to pills.
+
+### One rewrite round, end to end (IBM)
+
+Gemini (`google/gemini-3.5-flash` via OpenRouter, standing in for production
+Gemini) rewrote the three failing sections from the fix list:
+
+| | Overall | Overview | Layout | Components |
+| --- | --- | --- | --- | --- |
+| Before | 69 | 38 | 47 | 61 |
+| After | 82 | 74 | 91 | 93 |
+
+The other seven sections came back byte-for-byte identical. The rewrite
+invented some unobserved states, so the prompt now requires an "(inferred)"
+label on any state that the YAML or brand facts don't show.
+
+### Spend
+
+About $0.03 of TypeSafe credit for all calibration (≈ 0.7 M input tokens). In
+production: about $0.0003 per DESIGN.md score, about $0.0001 per screenshot
+check, and up to about $0.001 per background loop.

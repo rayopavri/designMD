@@ -39,7 +39,10 @@ import {
   renderLintSummary,
   type LintSummary,
 } from '@/lib/generator/lint-design-md';
-import { CHECKS_DID_NOT_RUN_NOTE, SUBMIT_MIN_COVERAGE } from '@/lib/generator/owner-actions';
+import { AUTO_PUBLISH_MIN_QUALITY, CHECKS_DID_NOT_RUN_NOTE, SUBMIT_MIN_QUALITY } from '@/lib/generator/owner-actions';
+import { evaluateDesignMd, sectionScores, type QualityReport } from '@/lib/quality/evaluate-design-md';
+import { TARGET_SCORE } from '@/lib/quality/refine-loop';
+import { jevClientFromEnv, renderQualitySummary } from '@/lib/quality/server';
 import { failGenerationJob, jobIsLive, RunNotLiveError, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
 const TAG = 'author-design-md';
 const setJobStep = (jobId: string, step: string, stamps?: Partial<typeof generationJobs.$inferInsert>) =>
@@ -97,6 +100,8 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
     return failJob(jobId, 'hydrate-payload', err, batchId);
   }
   const { bundleId, brand, scrapedMarkdown, userFeedback, source, rerunBundleFields } = hydrated;
+  // Set once scoring decides the version should be rewritten in the background.
+  let refineAfter: { publishIfPasses: boolean } | null = null;
 
   await setJobStep(jobId, 'writing-design-md');
   let designMdContent: string;
@@ -171,20 +176,40 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
   await setJobStep(jobId, 'scoring', { lintDoneAt: new Date() });
   const coverage = scoreFromLint(lintSummary, designMdContent);
 
+  // The quality score: Jev's section-by-section review when TYPESAFE_API_KEY
+  // is set (a second or two, run in parallel per section), else coverage.
+  // A Jev failure never fails the run; coverage stands in.
+  let quality: QualityReport | null = null;
+  const jev = jevClientFromEnv();
+  if (jev) {
+    try {
+      quality = await evaluateDesignMd(designMdContent, jev);
+    } catch (err) {
+      console.warn(`[author-design-md] job ${jobId} quality check failed; using coverage:`, safeGenerationErrorDetail(err));
+    }
+  }
+  const score = quality ? quality.score : coverage.overall;
+  const sections = quality ? sectionScores(quality) : null;
+
   // Quality bar for submitting to the library (same rule as
   // checkSubmitQuality in owner-actions.ts). It no longer moves anything by
   // itself: it only labels the finished job "ready_for_review" (can be
   // submitted) vs "held_as_draft". Re-runs (preserveStatus) keep the status.
-  const shouldPromote = lintSummary.counts.errors === 0 && coverage.overall >= SUBMIT_MIN_COVERAGE;
+  const shouldPromote = lintSummary.counts.errors === 0 && score >= SUBMIT_MIN_QUALITY;
 
   // Auto-publish jobs (bulk-upload and editor-initiated generations) publish
-  // directly when they clear this coverage bar. Below it they land in
-  // pending_review for editorial review.
-  const AUTO_PUBLISH_COVERAGE_THRESHOLD = 60;
+  // directly when they clear this bar. Below it they land in pending_review;
+  // the background rewrite (refine-design-md) publishes them if it lifts the
+  // score over the bar.
   const meetsAutoPublishBar =
     autoPublish &&
     lintSummary.counts.errors === 0 &&
-    coverage.overall >= AUTO_PUBLISH_COVERAGE_THRESHOLD;
+    score >= AUTO_PUBLISH_MIN_QUALITY;
+
+  // Below the target, the background worker rewrites the weak sections after
+  // the user already has this version.
+  refineAfter =
+    quality && quality.score < TARGET_SCORE ? { publishIfPasses: autoPublish && !preserveStatus && !meetsAutoPublishBar } : null;
 
   try {
     // Auto-published design skills move from their unguessable draft address
@@ -198,15 +223,17 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
       .update(bundles)
       .set({
         ...(publicSlug ? { slug: publicSlug } : {}),
-        coverageScore: coverage.overall,
-        coverageColors: coverage.colors,
-        coverageTypography: coverage.typography,
-        coverageLayout: coverage.layout,
-        coverageElevation: coverage.elevation,
-        coverageShapes: coverage.shapes,
-        coverageComponents: coverage.components,
-        coverageDosDonts: coverage.dosDonts,
-        reviewNotes: renderLintSummary(lintSummary),
+        coverageScore: score,
+        coverageColors: sections?.colors ?? coverage.colors,
+        coverageTypography: sections?.typography ?? coverage.typography,
+        coverageLayout: sections?.layout ?? coverage.layout,
+        coverageElevation: sections?.elevation ?? coverage.elevation,
+        coverageShapes: sections?.shapes ?? coverage.shapes,
+        coverageComponents: sections?.components ?? coverage.components,
+        coverageDosDonts: sections?.dosDonts ?? coverage.dosDonts,
+        reviewNotes: quality
+          ? `${renderLintSummary(lintSummary)}\n\n${renderQualitySummary({ report: quality, tokenChanges: hydrated.tokenCheck?.changes })}`
+          : renderLintSummary(lintSummary),
         accessibilityNotes: renderAccessibilityAdvisory(lintSummary),
         ...(preserveStatus
           ? {}
@@ -288,6 +315,13 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
 
     // Show the finished DESIGN.md (or re-run) on its page right away.
     await revalidateBundlePages(bundleId);
+
+    // Rewrite weak sections in the background; this version is already live.
+    if (refineAfter) {
+      await enqueueTask('refine-design-md', { jobId, bundleId, publishIfPasses: refineAfter.publishIfPasses }).catch((err) =>
+        console.error(`[author-design-md] refine enqueue (${jobId}) failed:`, safeGenerationErrorDetail(err)),
+      );
+    }
 
     // Re-runs write the companion only now, after the new DESIGN.md is in, so a
     // failed re-run never pairs the old DESIGN.md with a new companion.

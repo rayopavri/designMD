@@ -303,7 +303,7 @@ function SortSelect({ value, onChange }: { value: Sort; onChange: (s: Sort) => v
         style={{ borderColor: BORDER, background: SURFACE, color: INK }}
       >
         <option value="popular">Most popular</option>
-        <option value="coverage">Most complete</option>
+        <option value="coverage">Highest quality</option>
         <option value="recent">Recently updated</option>
         <option value="alpha">A → Z</option>
       </select>

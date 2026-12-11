@@ -139,7 +139,7 @@ export function BundleList({
             style={{ borderColor: BORDER, color: INK, fontFamily: MONO }}
           >
             <option value="recent">recent</option>
-            <option value="top">top (coverage)</option>
+            <option value="top">top (quality)</option>
             <option value="trending">submitted</option>
             <option value="alpha">A → Z</option>
           </select>

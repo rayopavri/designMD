@@ -45,7 +45,7 @@ export function SectionCoverage({ coverage }: { coverage: Coverage }) {
                   aria-valuenow={Math.max(0, Math.min(100, n))}
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-label={`${label} coverage: ${s.label}`}
+                  aria-label={`${label} quality: ${s.label}`}
                   className="block h-full"
                   style={{ width: `${Math.max(0, Math.min(100, n))}%`, background: s.color }}
                 />

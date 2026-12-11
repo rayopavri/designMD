@@ -38,6 +38,9 @@ import { extractDomain } from '@/lib/generator/url';
 import { draftSlug } from '@/lib/generator/slug';
 import type { AuthorPhasePayload, RerunBundleFields } from '@/lib/generator/phase-payload';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
+import { jevClientFromEnv } from '@/lib/quality/server';
+import { applyTokenChanges, prepareScreenshot, verifyTokens } from '@/lib/quality/verify-tokens';
+import { perf } from '@/lib/generator/perf-log';
 import { safeDiagnosticUrl } from '@/lib/security/diagnostics';
 import { failGenerationJob, jobIsLive, RunNotLiveError, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
 const TAG = 'scrape-and-extract';
@@ -144,6 +147,8 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
 
   let scrape: ScrapeResult;
   let brand: ExtractedBrand;
+  // The page's most-used CSS colours: extra candidates for the screenshot check.
+  let pageHexes: string[] = [];
 
   if (isUpload) {
     // ─── 1u. Process uploaded image ────────────────────
@@ -226,6 +231,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     let computed: ComputedStyleSnapshot;
     try {
       computed = extractComputedStyles(scrape.html ?? '');
+      pageHexes = computed.dominantHexes;
     } catch (err) {
       return failJob(jobId, 'parsing-computed', err, job.batchId);
     }
@@ -259,6 +265,28 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     brand = resolveOrphans(brand);
   } catch (err) {
     return failJob(jobId, 'resolving-orphans', err, job.batchId);
+  }
+
+  // ─── 3b2. Screenshot check (Jev) ─────────────────────
+  // Corrects tokens the screenshot clearly contradicts (main button colour,
+  // light/dark, button corners). Best-effort with a short budget: any failure
+  // keeps the extraction as it is.
+  let tokenCheck: AuthorPhasePayload['tokenCheck'];
+  const jev = !isUpload && scrape.screenshotUrl ? jevClientFromEnv(15_000) : null;
+  if (jev && scrape.screenshotUrl) {
+    await setJobStep(jobId, 'verifying-tokens');
+    const t0 = Date.now();
+    try {
+      const shot = await fetch(scrape.screenshotUrl, { signal: AbortSignal.timeout(10_000) });
+      if (!shot.ok) throw new Error(`screenshot HTTP ${shot.status}`);
+      const jpeg = await prepareScreenshot(new Uint8Array(await shot.arrayBuffer()));
+      const report = await verifyTokens({ client: jev, brand, screenshotJpeg: jpeg, pageHexes });
+      if (report.changes.length > 0) brand = applyTokenChanges(brand, report.changes);
+      tokenCheck = { model: report.model, changes: report.changes };
+      perf('extract.token-check', 'ok', Date.now() - t0, { jobId, changes: report.changes.length });
+    } catch (err) {
+      perf('extract.token-check', 'err', Date.now() - t0, { jobId, error: safeGenerationErrorDetail(err) });
+    }
   }
 
   // ─── 3c. Sparse-extraction guard ─────────────────────
@@ -311,6 +339,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
           language: normalizePageLanguage(scrape.language),
         },
     ...(rerunBundleFields ? { rerunBundleFields } : {}),
+    ...(tokenCheck ? { tokenCheck } : {}),
   };
   try {
     const saved = await db

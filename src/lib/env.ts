@@ -44,6 +44,11 @@ const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   OPENROUTER_MODEL: z.string().min(1).default('google/gemini-3.5-flash'),
   OPENROUTER_REASONING_EFFORT: z.enum(['low', 'medium', 'high']).default('medium'),
+  // TypeSafe Jev (System One model): scores DESIGN.md quality, checks tokens
+  // against the screenshot and drives the background rewrite loop. Optional:
+  // without a key the pipeline uses the coverage score and skips the loop.
+  TYPESAFE_API_KEY: z.string().min(1).optional(),
+  TYPESAFE_MODEL: z.string().min(1).default('jev-1.14.0'),
 
   // Email
   RESEND_API_KEY: z.string().min(1).optional(),

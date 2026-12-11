@@ -166,20 +166,20 @@ export function ActionsCard({
 
           {bundle.provenance ? <ProvenanceLine provenance={bundle.provenance} /> : null}
 
-          {/* Coverage stat — bordered top + bottom */}
+          {/* Quality score — bordered top + bottom */}
           <div
             className="mt-3 pt-3 pb-3 border-t border-b flex items-center justify-between text-[10.5px]"
             style={{ borderColor: BORDER, fontFamily: MONO, color: MUTED }}
           >
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: MUTED }} />
-              <span style={{ color: INK }}>{bundle.coverage}%</span>
-              {" "}complete
+              <span style={{ color: INK }}>{bundle.coverage}/100</span>
+              {" "}quality
               <span
-                title="Coverage measures how complete this DESIGN.md is (how many colors, fonts, components and rules it covers), not whether it is accurate. Check it against the source."
+                title="An AI reviewer checks every section of this DESIGN.md for concrete, usable guidance: components with their states and when to use them, rules tied to tokens, spacing and type roles. It scores how usable the spec is, not whether every value matches the live site. Check it against the source."
                 className="cursor-help underline decoration-dotted underline-offset-2"
               >
-                (completeness, not accuracy)
+                (usability, not accuracy)
               </span>
             </span>
             <span>{item.updatedAgo}</span>

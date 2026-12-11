@@ -76,6 +76,7 @@ variables needed for the features you run locally:
 | `FIREBASE_ADMIN_CREDENTIALS_B64` + Firebase `NEXT_PUBLIC_*` values | Firebase Console → Project Settings / service account |
 | `ANTHROPIC_API_KEY` | console.anthropic.com |
 | `GEMINI_API_KEY` | Google AI Studio |
+| `TYPESAFE_API_KEY` | Optional: TypeSafe console. Turns on the Jev quality score, the screenshot token check and the background rewrite loop (`TYPESAFE_MODEL` defaults to `jev-1.14.0`) |
 | `AI_PROVIDER` + `OPENROUTER_API_KEY` | Optional: set `AI_PROVIDER=openrouter` to route Gemini-owned extraction/authoring calls through OpenRouter; direct Gemini is the default |
 | `FIRECRAWL_API_KEY` | firecrawl.dev |
 | `UPSTASH_REDIS_REST_URL` + `_TOKEN` | Upstash console |

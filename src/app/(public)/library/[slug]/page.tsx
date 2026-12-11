@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const bundle = await getVisibleBundleBySlug(slug);
   if (!bundle) return { title: 'Design skill not found' };
 
-  const coverage = bundle.coverageScore != null ? `${bundle.coverageScore}% coverage` : null;
+  const coverage = bundle.coverageScore != null ? `quality ${bundle.coverageScore}/100` : null;
   const topTools = bundle.compatibleTools.slice(0, 3).join(', ');
   const category = bundle.primaryCategoryName ? ` · ${bundle.primaryCategoryName}` : '';
 
