@@ -80,7 +80,7 @@ interface SiteResult {
     authorThoughts?: number;
     authorOutput?: number;
   };
-  scrape?: { markdownChars: number; htmlChars: number; subpages: number; hasScreenshot: boolean; hasBranding: boolean };
+  scrape?: { markdownChars: number; htmlChars: number; subpages: number; hasScreenshot: boolean; hasBranding: boolean; designExtract?: boolean };
   measured?: { present: boolean; ms?: number; chars?: number; absent?: number; upgraded?: number; downgraded?: number };
   brand?: { colors: number; typography: number; components: number; spacing: number; rounded: number; motion: number };
   designMd?: { chars: number; sections: number; optional?: number };
@@ -168,6 +168,7 @@ async function runSite(url: string): Promise<SiteResult> {
       subpages: num(batch?.fields.pages) ?? 0,
       hasScreenshot: Boolean(scrape.screenshotUrl),
       hasBranding: Boolean(scrape.branding),
+      designExtract: Boolean(scrape.designExtract),
     };
 
     step = 'extract';
@@ -267,6 +268,19 @@ async function runSite(url: string): Promise<SiteResult> {
   return result;
 }
 
+/** Remaining Firecrawl credits for the team, or null when unavailable. */
+async function firecrawlCredits(): Promise<number | null> {
+  try {
+    const res = await fetch('https://api.firecrawl.dev/v2/team/credit-usage', {
+      headers: { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY ?? ''}` },
+    });
+    const body = (await res.json()) as { data?: { remainingCredits?: number } };
+    return typeof body.data?.remainingCredits === 'number' ? body.data.remainingCredits : null;
+  } catch {
+    return null;
+  }
+}
+
 async function runAll(urls: string[], concurrency: number): Promise<SiteResult[]> {
   const results: SiteResult[] = new Array(urls.length);
   let next = 0;
@@ -306,6 +320,7 @@ const METRICS: Array<[string, MetricFn]> = [
   ['author thinking tok', (r) => r.tokens.authorThoughts],
   ['author output tok', (r) => r.tokens.authorOutput],
   ['subpages scraped', (r) => r.scrape?.subpages],
+  ['firecrawl extract (1=yes)', (r) => (r.scrape?.designExtract === undefined ? undefined : Number(r.scrape.designExtract))],
   ['measured (1=yes)', (r) => (r.measured ? Number(r.measured.present) : undefined)],
   ['measure ms', (r) => r.measured?.ms],
   ['optional sections', (r) => r.designMd?.optional],
@@ -379,7 +394,12 @@ async function main() {
   runLabel = label;
 
   const started = new Date().toISOString();
+  const creditsBefore = await firecrawlCredits();
   const results = await runAll(urls, concurrency);
+  const creditsAfter = await firecrawlCredits();
+  // Team-wide balance: exact only when nothing else spends credits meanwhile.
+  const firecrawlCreditsUsed = creditsBefore !== null && creditsAfter !== null ? creditsBefore - creditsAfter : null;
+  if (firecrawlCreditsUsed !== null) originalLog(`Firecrawl credits used: ${firecrawlCreditsUsed} (${(firecrawlCreditsUsed / urls.length).toFixed(1)} per site)`);
   mkdirSync(OUT_DIR, { recursive: true });
   const file = path.join(OUT_DIR, `${label}.json`);
   writeFileSync(
@@ -392,7 +412,9 @@ async function main() {
           aiProvider: process.env.AI_PROVIDER ?? 'google',
           extractThinking: process.env.GEMINI_EXTRACT_THINKING ?? 'default',
           jev: Boolean(process.env.TYPESAFE_API_KEY),
+          firecrawlExtract: process.env.FIRECRAWL_EXTRACT_ENABLED === 'true',
         },
+        firecrawlCreditsUsed,
         results,
       },
       null,
