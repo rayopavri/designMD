@@ -1,8 +1,8 @@
 /**
  * POST /api/admin/bundles/[slug]/publish
  *
- * Editor-only. Promotes a pending_review bundle (or the editor's own
- * private draft) to published, once its DESIGN.md exists and no run is
+ * Editor-only. Promotes a pending_review bundle or any private draft
+ * (editors can publish anyone's) to published, once its DESIGN.md exists and no run is
  * still writing it. Records who reviewed it and when.
  *
  * Body: { reviewNotes?: string }
@@ -46,7 +46,6 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
       id: bundles.id,
       status: bundles.status,
       submittedAt: bundles.submittedAt,
-      createdBy: bundles.createdBy,
       hasDesignMd: sql<boolean>`${bundles.designMd} IS NOT NULL`,
     })
     .from(bundles)
@@ -61,14 +60,6 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   if (existing.status !== 'pending_review' && existing.status !== 'personal') {
     return NextResponse.json(
       { error: `Cannot publish from status ${existing.status}` },
-      { status: 409 },
-    );
-  }
-  // A private draft belongs to its creator: editors may publish their own,
-  // but someone else's only once it has been submitted for review.
-  if (existing.status === 'personal' && existing.createdBy !== editor.id) {
-    return NextResponse.json(
-      { error: "This is someone else's private draft. It can only be published once it is submitted for review." },
       { status: 409 },
     );
   }
