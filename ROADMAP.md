@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-11** (QA 2 batches 1-4)
+> Last updated: **2026-12-11** (QA 3 batch 1)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- **2026-12-11 — QA 3 batch 1 (security, cost, data)** (`2775028`): Next 16.4.6 + patched transitive deps (audit 0 critical, 2 known highs: zod 3, unused firestore grpc); image optimizer off and a 9.5KB header logo; OG route rate-limited, validated and CDN-cached; IPv6 rate limits by /64; anonymous runs capped at half the daily budget; rate limits on bundles list, related, session and claim; free-run refund only when the stored job failed; workers stop writing after cancel/finish; bulk-upload cancel is final; shared hard-delete (admin delete refuses live runs, removes screenshots); account deletion removes private drafts and screenshots; editor status changes guard against races; welcome page saves before leaving.
 - **2026-12-11 — QA 2 batch 4 (polish)** (`a0f1fb4`): "Stopped · see why" shows that run's reason; the pill stops double-checking a run /generate watches and backs off on errors; draft pages refresh owner buttons after sign-in or claiming; same image can be re-chosen; two error-hiding fallback queries removed; QStash messages tied to their worker; shared worker set-up helper; CSP reports logged at `/api/csp-report`; `middleware.ts` → `proxy.ts`; finished job rows deleted after 90 days; unused files removed.
 - **2026-12-11 — QA 2 batch 3 (ops)** (`6336612`): warm-db runs from a Vercel cron every 5 min (GitHub Action is the backup); production logs missing required keys at start-up; `/api/health?deep=1` (CRON_SECRET bearer) checks database, Redis, Firebase admin and keys and returns 503 when degraded; admin stuck-run thresholds, bulk re-run and upload dedupe all use the 7-minute run lease.
 - [x] **2026-12-11** - QA 2 batch 2: no sign-in bounce on account pages, stopping a run cancels in-flight checks and redirects, upload error copy, logged session failures, admin re-runs never stuck queued, pages/listings/search refresh after admin changes, late companions still appear (36f8c60)
