@@ -10,7 +10,7 @@
 import { activeRunForBundle } from '@/lib/generator/active-run';
 import { publishedSlug } from '@/lib/generator/slug';
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
@@ -35,7 +35,11 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   const { slug } = await ctx.params;
-  const body = BodySchema.parse(await req.json().catch(() => ({})));
+  const parsedBody = BodySchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsedBody.success) {
+    return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+  }
+  const body = parsedBody.data;
 
   const [existing] = await db
     .select({
@@ -96,7 +100,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   // FIRST) doesn't pin null-submittedAt rows to the top of the list.
   // A draft's unguessable address becomes its clean public one.
   const finalSlug = await publishedSlug(slug);
-  await db
+  const changed = await db
     .update(bundles)
     .set({
       status: 'published',
@@ -108,7 +112,15 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
       ...(body.reviewNotes !== undefined ? { reviewNotes: body.reviewNotes } : {}),
       updatedAt: now,
     })
-    .where(eq(bundles.id, existing.id));
+    // Only if nobody changed it since we read it (e.g. the owner deleted it).
+    .where(and(eq(bundles.id, existing.id), eq(bundles.status, existing.status)))
+    .returning({ id: bundles.id });
+  if (changed.length === 0) {
+    return NextResponse.json(
+      { error: 'conflict', message: 'This design skill just changed (the owner may have deleted it). Refresh and try again.' },
+      { status: 409 },
+    );
+  }
 
   // The detail page is cached for a few minutes; drop it (both addresses) so
   // the "draft" banner disappears as soon as the editor confirms, and refresh

@@ -16,6 +16,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { listPublishedBundles } from '@/lib/db/queries/bundles';
+import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
 
 const QuerySchema = z.object({
   category: z.string().min(1).max(64).optional(),
@@ -38,6 +39,9 @@ function csvToArray(v: string | undefined): string[] | undefined {
 }
 
 export async function GET(req: NextRequest) {
+  // Same text search as /api/search, so the same kind of limit.
+  const rl = await rateLimitByIp(req, { limit: 60, window: '1 m', prefix: 'rl:bundles-list' });
+  if (!rl.ok) return tooManyRequests(rl);
   const sp = req.nextUrl.searchParams;
   const parsed = QuerySchema.safeParse({
     category: sp.get('category') ?? undefined,

@@ -134,3 +134,38 @@ export async function probeScreenshotStorage(): Promise<{
     return { configured: true, ok: false, error: 'storage_request_failed', host };
   }
 }
+
+/**
+ * Best-effort removal of stored screenshots for deleted design skills. Takes
+ * the stored public URL (keys vary: bundle id, versioned admin uploads) plus
+ * the default `<bundleId>.webp`. Never throws.
+ */
+export async function deleteScreenshots(rows: { id: string; previewImageUrl: string | null }[]): Promise<void> {
+  const base = env.SUPABASE_URL?.replace(/\/$/, '');
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base || !serviceKey || rows.length === 0) return;
+  const marker = `/storage/v1/object/public/${BUCKET}/`;
+  const paths = new Set<string>();
+  for (const r of rows) {
+    paths.add(`${r.id}.webp`);
+    const at = r.previewImageUrl?.indexOf(marker) ?? -1;
+    if (r.previewImageUrl && at >= 0) {
+      paths.add(decodeURIComponent(r.previewImageUrl.slice(at + marker.length).split('?')[0]));
+    }
+  }
+  try {
+    const res = await fetch(`${base}/storage/v1/object/${BUCKET}`, {
+      method: 'DELETE',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ prefixes: [...paths] }),
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
+    if (!res.ok) console.error(`[screenshots] delete failed with status ${res.status}`);
+  } catch (err) {
+    console.error('[screenshots] delete failed:', safeDiagnosticErrorDetail(err));
+  }
+}

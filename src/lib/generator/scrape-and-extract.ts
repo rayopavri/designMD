@@ -39,7 +39,7 @@ import { draftSlug } from '@/lib/generator/slug';
 import type { AuthorPhasePayload, RerunBundleFields } from '@/lib/generator/phase-payload';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { safeDiagnosticUrl } from '@/lib/security/diagnostics';
-import { failGenerationJob, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
+import { failGenerationJob, jobIsLive, RunNotLiveError, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
 const TAG = 'scrape-and-extract';
 const setJobStep = (jobId: string, step: string, stamps?: Partial<typeof generationJobs.$inferInsert>) =>
   setJobStepShared(TAG, jobId, step, stamps);
@@ -313,10 +313,12 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     ...(rerunBundleFields ? { rerunBundleFields } : {}),
   };
   try {
-    await db
+    const saved = await db
       .update(generationJobs)
       .set({ phase: 'author', phasePayload, status: 'running', updatedAt: new Date() })
-      .where(eq(generationJobs.id, jobId));
+      .where(jobIsLive(jobId))
+      .returning({ id: generationJobs.id });
+    if (saved.length === 0) throw new RunNotLiveError(jobId);
   } catch (err) {
     return failJob(jobId, 'persisting', err, job.batchId);
   }

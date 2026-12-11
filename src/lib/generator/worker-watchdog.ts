@@ -94,6 +94,11 @@ export async function runWithWatchdog(opts: {
     perf(`worker.${tag}`, 'done', Date.now() - t0, { jobId });
     return { ok: true };
   } catch (err) {
+    // The run was ended elsewhere (cancel, watchdog, newer run): a clean stop.
+    if (!watchdogFired && err instanceof Error && err.name === 'RunNotLiveError') {
+      console.info(`[task:${tag}] job ${jobId} no longer running; stopped`);
+      return { ok: true };
+    }
     const message = safeGenerationErrorDetail(err);
     perf(`worker.${tag}`, watchdogFired ? 'watchdog' : 'err', Date.now() - t0, { jobId });
     console.error(`[task:${tag}] uncaught:`, message);

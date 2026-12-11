@@ -774,13 +774,18 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
         ok?: boolean;
         deleted?: number;
         notFound?: string[];
+        inProgress?: string[];
         error?: string;
       };
       if (!res.ok) {
         alert(body.error || `Delete failed (${res.status})`);
         return;
       }
-      const deletedSet = new Set(slugsArr.filter((s) => !(body.notFound ?? []).includes(s)));
+      const kept = new Set([...(body.notFound ?? []), ...(body.inProgress ?? [])]);
+      if (body.inProgress?.length) {
+        alert(`Not deleted, a run is still updating: ${body.inProgress.join(", ")}`);
+      }
+      const deletedSet = new Set(slugsArr.filter((s) => !kept.has(s)));
       setRows((prev) => prev.filter((r) => !deletedSet.has(r.slug)));
       if (selectedSlug && deletedSet.has(selectedSlug)) {
         setSelectedSlug(null);

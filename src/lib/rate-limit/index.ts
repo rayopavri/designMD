@@ -225,16 +225,41 @@ export async function runsStartedToday(): Promise<number> {
   return Number((await redis.get<number>(dailyKey())) ?? 0);
 }
 
-/** Count one run against today's cap. False (and nothing counted) when full. */
-async function claimDailyRun(): Promise<boolean> {
+/** Anonymous runs together may use at most this share of the daily cap, so
+ * visitors rotating addresses can't lock signed-in users out for the day. */
+const ANON_DAILY_SHARE = 0.5;
+
+export function anonDailyKey(now = new Date()): string {
+  return `${DAILY_PREFIX}:anon:${now.toISOString().slice(0, 10)}`;
+}
+
+async function incrToday(redis: NonNullable<ReturnType<typeof client>>, key: string): Promise<number> {
+  const n = await redis.incr(key);
+  if (n === 1) await redis.expire(key, DAILY_TTL_SECONDS);
+  return n;
+}
+
+/**
+ * Count one run against today's cap (and, for anonymous runs, their share of
+ * it). False (and nothing counted) when full. The anonymous share is not given
+ * back by releaseDailyRun: a run that fails to start is rare, and erring
+ * towards fewer anonymous runs is the safe side.
+ */
+async function claimDailyRun(anonymous: boolean): Promise<boolean> {
   const redis = client();
   if (!redis) return true;
   const key = dailyKey();
-  const n = await redis.incr(key);
-  if (n === 1) await redis.expire(key, DAILY_TTL_SECONDS);
-  if (n > dailyCap()) {
+  if ((await incrToday(redis, key)) > dailyCap()) {
     await redis.decr(key);
     return false;
+  }
+  if (anonymous) {
+    const anonKey = anonDailyKey();
+    if ((await incrToday(redis, anonKey)) > Math.max(1, Math.floor(dailyCap() * ANON_DAILY_SHARE))) {
+      await redis.decr(anonKey);
+      await redis.decr(key);
+      return false;
+    }
   }
   return true;
 }
@@ -279,7 +304,7 @@ export async function rateLimitGenerate(input: RateLimitInput): Promise<RateLimi
   const result = await visitorGate(input);
   if (!result.ok || result.tier === 'disabled') return result;
   try {
-    if (await claimDailyRun()) return { ...result, dailyRunCounted: true };
+    if (await claimDailyRun(result.tier === 'anonymous')) return { ...result, dailyRunCounted: true };
   } catch (error) {
     console.error('[rate-limit] daily cap check failed:', safeDiagnosticErrorDetail(error));
     if (env.NODE_ENV === 'production') {

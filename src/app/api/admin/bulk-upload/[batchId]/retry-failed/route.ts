@@ -10,7 +10,7 @@
  * dispatch.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, or, isNull, ne } from 'drizzle-orm';
 import { requireEditor } from '@/lib/auth/session';
 import { db } from '@/lib/db/client';
 import { generationJobs } from '@/lib/db/schema';
@@ -47,7 +47,14 @@ export async function POST(
       attempts: 1,
       updatedAt: new Date(),
     })
-    .where(and(eq(generationJobs.batchId, batchId), eq(generationJobs.status, 'failed')))
+    .where(
+      and(
+        eq(generationJobs.batchId, batchId),
+        eq(generationJobs.status, 'failed'),
+        // Cancelled on purpose: don't bring them back.
+        or(isNull(generationJobs.errorStep), ne(generationJobs.errorStep, 'cancelled')),
+      ),
+    )
     .returning({ id: generationJobs.id });
 
   if (reset.length === 0) {

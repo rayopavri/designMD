@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@google/design.md', '@mendable/firecrawl-js'],
   // Also include the pnpm-real path explicitly so Vercel ships the
   // assets next to the resolved module.
+  // The image optimizer is only used for the site logo. Turning it off removes
+  // the /_next/image endpoint (a past source of RCE/SSRF advisories, and of
+  // per-image cost) at no real cost to us.
+  images: { unoptimized: true },
   async rewrites() {
     return [
       {

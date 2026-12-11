@@ -39,8 +39,12 @@ export async function POST(
     .update(generationJobs)
     .set({
       status: 'failed',
+      // 'cancelled' lets "retry failed" skip these; the live worker sees the
+      // job is no longer running at its next step and stops (job-steps.ts).
+      errorStep: 'cancelled',
       errorMessage: 'Cancelled by admin',
       phasePayload: null,
+      imageData: null,
       updatedAt: new Date(),
     })
     .where(

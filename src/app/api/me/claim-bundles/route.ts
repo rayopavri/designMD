@@ -11,6 +11,7 @@ import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { requireAuth } from '@/lib/auth/session';
 import { readAnonToken, clearAnonToken } from '@/lib/auth/anon-token';
+import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
 
 export const runtime = 'nodejs';
 
@@ -44,7 +45,10 @@ async function getClaimableBundles(token: string): Promise<ClaimableBundle[]> {
     .limit(25);
 }
 
-export async function GET() {
+// The banner checks on every page change, so the limit is generous.
+export async function GET(req: Request) {
+  const rl = await rateLimitByIp(req, { limit: 60, window: '1 m', prefix: 'rl:claim-check' });
+  if (!rl.ok) return tooManyRequests(rl);
   let user;
   try {
     user = await requireAuth();
@@ -61,7 +65,9 @@ export async function GET() {
   return NextResponse.json({ data });
 }
 
-export async function POST() {
+export async function POST(req: Request) {
+  const rl = await rateLimitByIp(req, { limit: 10, window: '1 m', prefix: 'rl:claim' });
+  if (!rl.ok) return tooManyRequests(rl);
   let user;
   try {
     user = await requireAuth();

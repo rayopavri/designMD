@@ -69,7 +69,7 @@
     "jszip": "^3.10.1",
     "lucide-react": "^0.468.0",
     "nanoid": "^5.1.16",
-    "next": "16.3.1",
+    "next": "16.4.6",
     "node-html-parser": "^7.1.0",
     "postgres": "^3.4.5",
     "react": "19.2.8",
@@ -77,10 +77,10 @@
     "react-hook-form": "^7.54.2",
     "resend": "^4.0.1",
     "robots-parser": "^3.0.1",
-    "sharp": "0.35.3",
+    "sharp": "0.35.5",
     "sonner": "^2.0.7",
     "tailwind-merge": "^2.5.5",
-    "undici": "^6.28.0",
+    "undici": "^6.29.1",
     "vaul": "^1.1.2",
     "zod": "^3.24.1"
   },
@@ -94,7 +94,7 @@
     "dotenv": "^16.4.7",
     "drizzle-kit": "^0.30.1",
     "eslint": "^9.17.0",
-    "eslint-config-next": "16.3.1",
+    "eslint-config-next": "16.4.6",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.19.2",
@@ -103,14 +103,22 @@
   "pnpm": {
     "overrides": {
       "jwks-rsa>jose": "^5.10.0",
-      "shell-quote": "1.9.0",
-      "websocket-driver": "0.7.5",
-      "ws": "8.21.0",
+      "shell-quote": "1.12.0",
+      "websocket-driver": "0.8.3",
+      "ws": "8.23.2",
       "protobufjs": "7.6.5",
       "@grpc/grpc-js@~1.9.0": "1.9.16",
-      "@grpc/grpc-js@^1.12.6": "1.14.4",
+      "@grpc/grpc-js@^1.12.6": "1.14.5",
       "form-data@^2.5.5": "2.5.6",
-      "form-data@^4.0.5": "4.0.6"
+      "form-data@^4.0.5": "4.0.6",
+      "axios": "^1.20.0",
+      "follow-redirects": "^1.16.2",
+      "@fastify/busboy": "^3.2.1",
+      "js-yaml@>=4.0.0 <4.3.2": "^4.3.2",
+      "cross-spawn": "^7.1.1",
+      "brace-expansion@>=2.0.0 <2.1.6": "^2.1.6",
+      "source-map-js": "^1.2.2",
+      "re2js": "^2.8.7"
     }
   },
   "engines": {

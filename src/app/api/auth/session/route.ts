@@ -12,6 +12,7 @@ import { isAccountLinkRequiredError } from '@/lib/auth/account-linking';
 import { SESSION_COOKIE, SESSION_DURATION_MS } from '@/lib/auth/session';
 import { upsertUserFromFirebase } from '@/lib/db/queries/users';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
 
 const BodySchema = z.object({
   idToken: z.string().min(10),
@@ -24,6 +25,9 @@ function deriveProvider(firebaseProvider: string | undefined): 'google' | 'email
 }
 
 export async function POST(req: NextRequest) {
+  // Each call verifies a token with Firebase and writes the user row.
+  const rl = await rateLimitByIp(req, { limit: 20, window: '1 m', prefix: 'rl:auth-session' });
+  if (!rl.ok) return tooManyRequests(rl);
   let parsed: z.infer<typeof BodySchema>;
   try {
     parsed = BodySchema.parse(await req.json());

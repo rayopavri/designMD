@@ -7,6 +7,7 @@ import {
   BG,
   BORDER,
   BORDER_SOFT,
+  DANGER,
   INK,
   INK_ON_LIGHT,
   LIME,
@@ -41,6 +42,20 @@ function Welcome() {
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [handle, setHandle] = useState(user?.handle ?? "");
   const [tools, setTools] = useState<string[]>(user?.preferredTools ?? []);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // The account often finishes loading after the first render (e.g. right
+  // after a Google redirect). Fill the form from it once, so an existing
+  // profile is shown, and never saved back as blank.
+  const [filledFor, setFilledFor] = useState<string | null>(user?.id ?? null);
+  useEffect(() => {
+    if (!user || filledFor === user.id) return;
+    setFilledFor(user.id);
+    setDisplayName(user.displayName ?? "");
+    setHandle(user.handle ?? "");
+    setTools(user.preferredTools ?? []);
+  }, [user, filledFor]);
 
   useEffect(() => {
     if (loading) return;
@@ -60,13 +75,33 @@ function Welcome() {
     });
   }
 
-  function persistAndGo(save: boolean) {
+  async function persistAndGo(save: boolean) {
     if (save && user) {
-      updateProfile({
-        displayName: displayName.trim() || user.displayName,
-        handle: handle.trim() ? handle.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-") : null,
-        preferredTools: tools,
-      });
+      // Only send what the person changed: nothing here can wipe a field.
+      const patch: Parameters<typeof updateProfile>[0] = {};
+      const name = displayName.trim();
+      if (name && name !== user.displayName) patch.displayName = name;
+      const nextHandle = handle.trim() ? handle.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-") : null;
+      if (nextHandle !== (user.handle ?? null)) patch.handle = nextHandle;
+      const sameTools =
+        tools.length === user.preferredTools.length && tools.every((t) => user.preferredTools.includes(t));
+      if (!sameTools) patch.preferredTools = tools;
+      if (Object.keys(patch).length > 0) {
+        setSaving(true);
+        setSaveError(null);
+        try {
+          await updateProfile(patch);
+        } catch (err) {
+          setSaving(false);
+          const code = err instanceof Error ? err.message : "";
+          setSaveError(
+            code === "handle_taken"
+              ? "That handle is already taken. Try another one."
+              : "We couldn’t save that just now. Try again, or skip for now.",
+          );
+          return;
+        }
+      }
     }
     markWelcomeSeen();
     router.push(returnTo);
@@ -104,7 +139,7 @@ function Welcome() {
           className="mt-10 space-y-7"
           onSubmit={(e) => {
             e.preventDefault();
-            if (handleValid) persistAndGo(true);
+            if (handleValid && !saving) void persistAndGo(true);
           }}
         >
           {/* Display name */}
@@ -197,19 +232,24 @@ function Welcome() {
           >
             <button
               type="button"
-              onClick={() => persistAndGo(false)}
+              onClick={() => void persistAndGo(false)}
               className="text-[12.5px]"
               style={{ color: SUB, fontFamily: MONO }}
             >
               Skip for now
             </button>
+            {saveError && (
+              <span role="alert" className="w-full text-[12px]" style={{ color: DANGER }}>
+                {saveError}
+              </span>
+            )}
             <button
               type="submit"
-              disabled={!handleValid}
+              disabled={!handleValid || saving}
               className="h-10 rounded-full px-5 text-[12.5px] font-medium inline-flex items-center gap-2 disabled:opacity-50"
               style={{ background: INK, color: INK_ON_LIGHT }}
             >
-              Continue to generate <ArrowRight className="h-3.5 w-3.5" />
+              {saving ? "Saving…" : "Continue to generate"} <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </form>

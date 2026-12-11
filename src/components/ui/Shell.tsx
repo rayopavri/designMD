@@ -155,7 +155,7 @@ export function Header() {
         <div className="flex items-center gap-9">
           <Link href="/" className="flex items-center gap-2.5" aria-label="UIUXskills">
             <Image
-              src="/logo.png"
+              src="/logo-header.png"
               alt="UIUXskills"
               height={38}
               width={57}
@@ -241,7 +241,7 @@ export function Footer() {
       >
         <div className="flex items-center gap-4 flex-wrap">
           <Image
-            src="/logo.png"
+            src="/logo-header.png"
             alt="UIUXskills"
             height={25}
             width={38}

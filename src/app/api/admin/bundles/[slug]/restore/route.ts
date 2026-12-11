@@ -15,7 +15,7 @@
  */
 import { draftSlug, isDraftSlug, publishedSlug } from '@/lib/generator/slug';
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   // non-public status gets an unguessable draft address again.
   const finalSlug =
     target === 'published' ? await publishedSlug(slug) : isDraftSlug(slug) ? slug : draftSlug(slug);
-  await db
+  const changed = await db
     .update(bundles)
     .set({
       status: target,
@@ -85,7 +85,15 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
       reviewNotes: body.reviewNotes ?? null,
       updatedAt: now,
     })
-    .where(eq(bundles.id, existing.id));
+    // Only if nobody changed it since we read it (e.g. the owner deleted it).
+    .where(and(eq(bundles.id, existing.id), eq(bundles.status, existing.status)))
+    .returning({ id: bundles.id });
+  if (changed.length === 0) {
+    return NextResponse.json(
+      { error: 'conflict', message: 'This design skill just changed (the owner may have deleted it). Refresh and try again.' },
+      { status: 409 },
+    );
+  }
 
   refreshAfterBundleChange([slug, finalSlug]);
   return NextResponse.json({ ok: true, slug: finalSlug, status: target });

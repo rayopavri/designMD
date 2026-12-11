@@ -172,6 +172,17 @@ describe('site-wide daily cap', () => {
     assert.equal((await rateLimitGenerate({ req: req(), userId: 'u2', isEditor: false, anonToken: null })).ok, true);
   });
 
+  it('lets anonymous runs use at most half the cap, leaving room for accounts', async () => {
+    __setDailyCapForTests(4);
+    assert.equal((await rateLimitGenerate({ req: req('198.51.100.1'), userId: null, isEditor: false, anonToken: 'a' })).ok, true);
+    assert.equal((await rateLimitGenerate({ req: req('198.51.100.2'), userId: null, isEditor: false, anonToken: 'b' })).ok, true);
+    const third = await rateLimitGenerate({ req: req('198.51.100.3'), userId: null, isEditor: false, anonToken: 'c' });
+    assert.equal(third.closed, 'daily_cap');
+    assert.ok(!freeRunKeys().some((k) => k.includes('198.51.100.3')), 'refused visitor keeps their free run');
+    assert.equal((await rateLimitGenerate({ req: req(), userId: 'u1', isEditor: false, anonToken: null })).ok, true);
+    assert.equal((await rateLimitGenerate({ req: req(), userId: 'u2', isEditor: false, anonToken: null })).ok, true);
+  });
+
   it('does not limit editors', async () => {
     __setDailyCapForTests(1);
     await rateLimitGenerate({ req: req(), userId: 'u1', isEditor: false, anonToken: null });

@@ -1,7 +1,9 @@
 import { ImageResponse } from 'next/og';
 import type { NextRequest } from 'next/server';
+import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
 
-export const runtime = 'edge';
+// Node runtime (the default): Edge is deprecated on Vercel and edge routes had
+// their own cookie-exposure advisory.
 
 const BG = '#0A0A0B';
 const INK = '#F2F1EE';
@@ -16,18 +18,26 @@ function contrastColor(hex: string): string {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.5 ? BG : INK;
 }
 
-export function GET(request: NextRequest) {
+const HEX6 = /^[0-9a-fA-F]{6}$/;
+const clip = (v: string | null, max: number) => (v ?? '').slice(0, max);
+
+export async function GET(request: NextRequest) {
+  // Generous: link-preview crawlers share IPs. Each image costs a render.
+  const rl = await rateLimitByIp(request, { limit: 120, window: '1 m', prefix: 'rl:og' });
+  if (!rl.ok) return tooManyRequests(rl);
+
   const p = request.nextUrl.searchParams;
 
-  const title = p.get('t') ?? 'Design System';
-  const colorsRaw = p.get('c') ?? '';
-  const initial = (p.get('i') ?? title[0] ?? '?').toUpperCase().slice(0, 1);
-  const brandHex = p.get('b') ?? '8B7BFF';
-  const category = p.get('cat') ?? '';
+  const title = clip(p.get('t'), 80) || 'Design System';
+  const colorsRaw = clip(p.get('c'), 6 * 7);
+  const initial = (clip(p.get('i'), 1) || title[0] || '?').toUpperCase();
+  const brandParam = p.get('b') ?? '';
+  const brandHex = HEX6.test(brandParam) ? brandParam : '8B7BFF';
+  const category = clip(p.get('cat'), 40);
 
   const palette = colorsRaw
     .split(',')
-    .filter(Boolean)
+    .filter((c) => HEX6.test(c))
     .map(c => `#${c}`)
     .slice(0, 6);
 
@@ -168,6 +178,11 @@ export function GET(request: NextRequest) {
         </div>
       </div>
     ),
-    { width: 1200, height: 630 },
+    {
+      width: 1200,
+      height: 630,
+      // Same query → same image: let the CDN keep it for a day.
+      headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },
+    },
   );
 }

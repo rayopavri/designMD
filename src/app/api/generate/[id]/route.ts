@@ -21,6 +21,15 @@ import { UUID_RE } from '@/lib/security/uuid';
 
 export const runtime = 'nodejs';
 
+async function storedStatus(id: string): Promise<string | null> {
+  const [row] = await db
+    .select({ status: generationJobs.status })
+    .from(generationJobs)
+    .where(eq(generationJobs.id, id))
+    .limit(1);
+  return row?.status ?? null;
+}
+
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
@@ -86,7 +95,9 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
   // anonymous free run back to the browser whose run just failed.
   if (res.status === 200) {
     const body = (await res.clone().json().catch(() => null)) as { status?: unknown } | null;
-    if (body?.status === 'failed') {
+    // Only when the run really failed: a slow run is reported as failed after
+    // RUN_REPORTED_TIMEOUT_MS while the supervisor may still resume it.
+    if (body?.status === 'failed' && (await storedStatus(id)) === 'failed') {
       await refundFreeGenerationForJob(id).catch((err) =>
         console.error('[/api/generate/[id]] free-run refund failed:', err instanceof Error ? err.message : 'unknown'),
       );

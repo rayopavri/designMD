@@ -5,7 +5,8 @@
  * only be deleted once every reference is cleared. What happens to each:
  *
  *   - their private drafts (personal / pending_review / rejected / flagged)
- *     are archived and no longer linked to them;
+ *     are permanently deleted (hardDeleteBundlesIn); the caller removes their
+ *     stored screenshots and refreshes their pages once this commits;
  *   - their published design skills stay in the library, without their name
  *     (created_by cleared) — they are public contributions;
  *   - votes, generation jobs, verification applications and bans: deleted;
@@ -16,6 +17,7 @@
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
+import { hardDeleteBundlesIn, type DeletedBundle } from '@/lib/db/queries/hard-delete';
 import {
   abuseSignals,
   bannedUsers,
@@ -32,14 +34,32 @@ import {
 
 const PRIVATE_STATUSES = ['personal', 'pending_review', 'rejected', 'flagged'] as const;
 
-export async function deleteAccountData(userId: string): Promise<void> {
-  await db.transaction(async (tx) => {
+export interface DeletedAccountData {
+  /** Private drafts removed: for screenshot clean-up and page refresh. */
+  deletedDrafts: DeletedBundle[];
+  /** Published design skills kept without a name: their pages show the change. */
+  anonymisedSlugs: string[];
+}
+
+export async function deleteAccountData(userId: string): Promise<DeletedAccountData> {
+  return db.transaction(async (tx) => {
     const now = new Date();
-    // Their own design skills: private ones are archived, public ones stay.
-    await tx
-      .update(bundles)
-      .set({ status: 'archived', createdBy: null, claimedBy: null, updatedAt: now })
+    // Their own design skills: private ones are deleted, public ones stay.
+    const drafts = await tx
+      .select({ id: bundles.id })
+      .from(bundles)
       .where(and(eq(bundles.createdBy, userId), inArray(bundles.status, [...PRIVATE_STATUSES])));
+    const deletedDrafts = await hardDeleteBundlesIn(tx, drafts.map((d) => d.id));
+    // Archived ones too: they were theirs and are no longer shown anywhere.
+    const archived = await tx
+      .select({ id: bundles.id })
+      .from(bundles)
+      .where(and(eq(bundles.createdBy, userId), eq(bundles.status, 'archived')));
+    deletedDrafts.push(...(await hardDeleteBundlesIn(tx, archived.map((d) => d.id))));
+    const anonymised = await tx
+      .select({ slug: bundles.slug })
+      .from(bundles)
+      .where(eq(bundles.createdBy, userId));
     await tx
       .update(bundles)
       .set({ createdBy: null, updatedAt: now })
@@ -64,6 +84,7 @@ export async function deleteAccountData(userId: string): Promise<void> {
     await tx.update(guardrailRejections).set({ userId: null }).where(eq(guardrailRejections.userId, userId));
 
     await tx.delete(users).where(eq(users.id, userId));
+    return { deletedDrafts, anonymisedSlugs: anonymised.map((r) => r.slug) };
   });
 }
 

@@ -12,12 +12,38 @@ import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 
 type JobStamps = Partial<typeof generationJobs.$inferInsert>;
 
-/** Marks the job running at `step`, with optional per-stage timestamps. */
+/**
+ * Thrown when a worker tries to move a job that is no longer live: it was
+ * cancelled, failed by the watchdog or supervisor, or replaced by a newer run.
+ * The worker must stop: carrying on would spend AI calls on a dead run and
+ * could write over the newer run's result.
+ */
+export class RunNotLiveError extends Error {
+  constructor(jobId: string) {
+    super(`job ${jobId} is no longer running; stopping`);
+    this.name = 'RunNotLiveError';
+  }
+}
+
+export function isRunNotLiveError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'RunNotLiveError';
+}
+
+/** Only queued or running jobs may be moved on by a worker. */
+export const jobIsLive = (jobId: string) =>
+  and(eq(generationJobs.id, jobId), inArray(generationJobs.status, ['queued', 'running']));
+
+/**
+ * Marks the job running at `step`, with optional per-stage timestamps.
+ * Throws RunNotLiveError when the job has already ended.
+ */
 export async function setJobStep(_tag: string, jobId: string, step: string, stamps?: JobStamps): Promise<void> {
-  await db
+  const rows = await db
     .update(generationJobs)
     .set({ status: 'running', currentStep: step, updatedAt: new Date(), ...stamps })
-    .where(eq(generationJobs.id, jobId));
+    .where(jobIsLive(jobId))
+    .returning({ id: generationJobs.id });
+  if (rows.length === 0) throw new RunNotLiveError(jobId);
 }
 
 /**
@@ -33,6 +59,12 @@ export async function failGenerationJob(input: {
   emptyDraftBundleId?: string | null;
 }): Promise<void> {
   const { tag, jobId, step, err, batchId, emptyDraftBundleId } = input;
+  // The run already ended elsewhere (cancel, watchdog, superseded): leave the
+  // record it was given there alone.
+  if (isRunNotLiveError(err)) {
+    console.info(`[${tag}] job ${jobId} stopped at ${step}: no longer running`);
+    return;
+  }
   const message = safeGenerationErrorDetail(err);
   console.error(`[${tag}] job ${jobId} failed at ${step}:`, message);
   if (emptyDraftBundleId) await archiveEmptyDraft(tag, emptyDraftBundleId);
@@ -47,7 +79,7 @@ export async function failGenerationJob(input: {
       imageData: null,
       updatedAt: new Date(),
     })
-    .where(eq(generationJobs.id, jobId));
+    .where(jobIsLive(jobId));
   // Batch job failed → its slot is free. Refill now rather than waiting for
   // the next cron tick. Best-effort: the supervisor backstops this.
   if (batchId) {

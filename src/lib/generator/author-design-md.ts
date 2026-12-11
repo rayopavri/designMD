@@ -40,7 +40,7 @@ import {
   type LintSummary,
 } from '@/lib/generator/lint-design-md';
 import { CHECKS_DID_NOT_RUN_NOTE, SUBMIT_MIN_COVERAGE } from '@/lib/generator/owner-actions';
-import { failGenerationJob, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
+import { failGenerationJob, jobIsLive, RunNotLiveError, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
 const TAG = 'author-design-md';
 const setJobStep = (jobId: string, step: string, stamps?: Partial<typeof generationJobs.$inferInsert>) =>
   setJobStepShared(TAG, jobId, step, stamps);
@@ -280,7 +280,11 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
         phasePayload: { ...hydrated, scrapedMarkdown: '' },
         updatedAt: new Date(),
       })
-      .where(eq(generationJobs.id, jobId));
+      .where(jobIsLive(jobId))
+      .returning({ id: generationJobs.id })
+      .then((rows) => {
+        if (rows.length === 0) throw new RunNotLiveError(jobId);
+      });
 
     // Show the finished DESIGN.md (or re-run) on its page right away.
     await revalidateBundlePages(bundleId);

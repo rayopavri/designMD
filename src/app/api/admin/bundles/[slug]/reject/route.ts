@@ -6,7 +6,7 @@
  * Body: { reviewNotes: string }
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     );
   }
 
-  await db
+  const changed = await db
     .update(bundles)
     .set({
       status: 'rejected',
@@ -65,7 +65,15 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
       reviewNotes: body.reviewNotes,
       updatedAt: new Date(),
     })
-    .where(eq(bundles.id, existing.id));
+    // Only if nobody changed it since we read it (e.g. the owner deleted it).
+    .where(and(eq(bundles.id, existing.id), eq(bundles.status, existing.status)))
+    .returning({ id: bundles.id });
+  if (changed.length === 0) {
+    return NextResponse.json(
+      { error: 'conflict', message: 'This design skill just changed (the owner may have deleted it). Refresh and try again.' },
+      { status: 409 },
+    );
+  }
 
   refreshAfterBundleChange([slug]);
   return NextResponse.json({ ok: true, slug });

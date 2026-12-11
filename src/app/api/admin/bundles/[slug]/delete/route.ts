@@ -10,16 +10,11 @@
  * generations, takedowns, and similar one-way removals.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq, or, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
-import {
-  bundles,
-  bundleVotes,
-  collectionItems,
-  bundleRequests,
-  generationJobs,
-  discoveryCandidates,
-} from '@/lib/db/schema';
+import { bundles } from '@/lib/db/schema';
+import { bundlesWithLiveRun, hardDeleteBundles } from '@/lib/db/queries/hard-delete';
+import { deleteScreenshots } from '@/lib/storage/screenshots';
 import { requireEditor } from '@/lib/auth/session';
 import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 
@@ -49,42 +44,16 @@ export async function POST(_req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
-  const bundleId = bundle.id;
-
-  // Delete fan-out in dependency order, then the bundle row itself.
-  // Drizzle's postgres-js driver doesn't expose explicit transactions
-  // for HTTP — use a CTE-style pipeline via individual statements; if a
-  // step fails, the partial deletes are still safe (we only widen who
-  // CAN delete, never accidentally cascade outside this bundle).
-  await db.delete(bundleVotes).where(eq(bundleVotes.bundleId, bundleId));
-  await db.delete(collectionItems).where(eq(collectionItems.bundleId, bundleId));
-
-  await db
-    .update(bundleRequests)
-    .set({ completedBundleId: null })
-    .where(eq(bundleRequests.completedBundleId, bundleId));
-
-  await db
-    .update(generationJobs)
-    .set({
-      existingBundleId: sql`CASE WHEN existing_bundle_id = ${bundleId} THEN NULL ELSE existing_bundle_id END`,
-      targetBundleId: sql`CASE WHEN target_bundle_id = ${bundleId} THEN NULL ELSE target_bundle_id END`,
-      resultBundleId: sql`CASE WHEN result_bundle_id = ${bundleId} THEN NULL ELSE result_bundle_id END`,
-    })
-    .where(
-      or(
-        eq(generationJobs.existingBundleId, bundleId),
-        eq(generationJobs.targetBundleId, bundleId),
-        eq(generationJobs.resultBundleId, bundleId),
-      ),
+  // A run still writing to it would hit a missing row: stop it first.
+  if ((await bundlesWithLiveRun([bundle.id])).size > 0) {
+    return NextResponse.json(
+      { error: 'in_progress', message: 'A run is still updating this design skill. Try again when it ends.' },
+      { status: 409 },
     );
+  }
 
-  await db
-    .update(discoveryCandidates)
-    .set({ promotedToBundleId: null })
-    .where(eq(discoveryCandidates.promotedToBundleId, bundleId));
-
-  await db.delete(bundles).where(eq(bundles.id, bundleId));
+  const deleted = await hardDeleteBundles([bundle.id]);
+  await deleteScreenshots(deleted);
 
   refreshAfterBundleChange([slug]);
   return NextResponse.json({ ok: true });

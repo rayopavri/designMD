@@ -1,27 +1,21 @@
 /**
  * POST /api/admin/bundles/bulk-delete
  *
- * Editor-only. Permanently deletes up to 50 bundles by slug. Mirrors the
- * fan-out cleanup in the single-delete endpoint — votes, collection items,
- * FK nullification in bundleRequests / generationJobs / discoveryCandidates —
- * but in a single pass per table using inArray.
+ * Editor-only. Permanently deletes up to 50 bundles by slug, in one
+ * transaction (hardDeleteBundles), plus their stored screenshots. Bundles a
+ * run is still updating are skipped and listed in `inProgress`.
  *
  * Body: { slugs: string[] }   (1–50 items, each 1–120 chars)
  *
- * Response: { ok: true, deleted: number, notFound: string[] }
+ * Response: { ok: true, deleted: number, notFound: string[], inProgress: string[] }
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { inArray, or, sql } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
-import {
-  bundles,
-  bundleVotes,
-  collectionItems,
-  bundleRequests,
-  generationJobs,
-  discoveryCandidates,
-} from '@/lib/db/schema';
+import { bundles } from '@/lib/db/schema';
+import { bundlesWithLiveRun, hardDeleteBundles } from '@/lib/db/queries/hard-delete';
+import { deleteScreenshots } from '@/lib/storage/screenshots';
 import { requireEditor } from '@/lib/auth/session';
 import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 
@@ -72,40 +66,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, deleted: 0, notFound });
   }
 
-  const ids = found.map((r) => r.id);
+  // Skip any a run is still writing to; report them back.
+  const live = await bundlesWithLiveRun(found.map((r) => r.id));
+  const inProgress = found.filter((r) => live.has(r.id)).map((r) => r.slug);
+  const deleted = await hardDeleteBundles(found.filter((r) => !live.has(r.id)).map((r) => r.id));
+  await deleteScreenshots(deleted);
 
-  // Fan-out cleanup in dependency order.
-  await db.delete(bundleVotes).where(inArray(bundleVotes.bundleId, ids));
-  await db.delete(collectionItems).where(inArray(collectionItems.bundleId, ids));
+  refreshAfterBundleChange(deleted.map((r) => r.slug));
 
-  await db
-    .update(bundleRequests)
-    .set({ completedBundleId: null })
-    .where(inArray(bundleRequests.completedBundleId, ids));
-
-  await db
-    .update(generationJobs)
-    .set({
-      existingBundleId: sql`CASE WHEN existing_bundle_id = ANY(${ids}) THEN NULL ELSE existing_bundle_id END`,
-      targetBundleId: sql`CASE WHEN target_bundle_id = ANY(${ids}) THEN NULL ELSE target_bundle_id END`,
-      resultBundleId: sql`CASE WHEN result_bundle_id = ANY(${ids}) THEN NULL ELSE result_bundle_id END`,
-    })
-    .where(
-      or(
-        inArray(generationJobs.existingBundleId, ids),
-        inArray(generationJobs.targetBundleId, ids),
-        inArray(generationJobs.resultBundleId, ids),
-      ),
-    );
-
-  await db
-    .update(discoveryCandidates)
-    .set({ promotedToBundleId: null })
-    .where(inArray(discoveryCandidates.promotedToBundleId, ids));
-
-  await db.delete(bundles).where(inArray(bundles.id, ids));
-
-  refreshAfterBundleChange(found.map((r) => r.slug));
-
-  return NextResponse.json({ ok: true, deleted: found.length, notFound });
+  return NextResponse.json({ ok: true, deleted: deleted.length, notFound, inProgress });
 }

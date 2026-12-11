@@ -11,6 +11,8 @@ import { isUniqueViolation } from '@/lib/db/errors';
 import { users } from '@/lib/db/schema';
 import { getCurrentUser, requireAuth, SESSION_COOKIE } from '@/lib/auth/session';
 import { deleteAccountData } from '@/lib/auth/delete-account';
+import { deleteScreenshots } from '@/lib/storage/screenshots';
+import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 import { adminAuth } from '@/lib/auth/firebase-admin';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 
@@ -104,8 +106,9 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'confirmation_required' }, { status: 400 });
   }
 
+  let removed;
   try {
-    await deleteAccountData(user.id);
+    removed = await deleteAccountData(user.id);
   } catch (err) {
     console.error('[me] account delete failed:', safeDiagnosticErrorDetail(err));
     return NextResponse.json(
@@ -113,6 +116,10 @@ export async function DELETE(req: NextRequest) {
       { status: 500 },
     );
   }
+
+  // Outside the transaction: storage and page caches. Best-effort.
+  await deleteScreenshots(removed.deletedDrafts);
+  refreshAfterBundleChange([...removed.deletedDrafts.map((d) => d.slug), ...removed.anonymisedSlugs]);
 
   try {
     await adminAuth().deleteUser(user.firebaseUid);

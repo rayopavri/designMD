@@ -33,6 +33,7 @@ import { activeRunForBundle } from '@/lib/generator/active-run';
 import { failUnqueuedJob, supersedeDeadRuns } from '@/lib/generator/job-steps';
 import { UUID_RE } from '@/lib/security/uuid';
 import { OUR_SIDE_SHORT } from '@/lib/generator/start-errors';
+import { deleteScreenshots } from '@/lib/storage/screenshots';
 
 export const runtime = 'nodejs';
 
@@ -85,6 +86,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
       coverageScore: bundles.coverageScore,
       reviewNotes: bundles.reviewNotes,
       hasDesignMd: sql<boolean>`${bundles.designMd} IS NOT NULL`,
+      previewImageUrl: bundles.previewImageUrl,
     })
     .from(bundles)
     .where(and(eq(bundles.id, id), eq(bundles.createdBy, user.id)))
@@ -154,7 +156,8 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
       .update(bundles)
       .set(
         action === 'delete'
-          ? { status: 'archived', updatedAt: new Date() }
+          ? // The stored screenshot is removed below, so drop its address.
+            { status: 'archived', previewImageUrl: null, updatedAt: new Date() }
           : // publishedAt is kept: it marks a draft that was published once,
             // which is never released to other people (existing-bundle.ts).
             // It gets an unguessable draft address again: the old public one
@@ -170,6 +173,8 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
       );
     }
     const updatedSlug = updated[0].slug;
+    // A deleted draft's screenshot sits in public storage: remove it too.
+    if (action === 'delete') await deleteScreenshots([bundle]);
     refreshAfterBundleChange([bundle.slug, updatedSlug]);
     return NextResponse.json({ ok: true, action, slug: updatedSlug });
   }

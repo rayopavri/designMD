@@ -22,5 +22,9 @@ export async function GET() {
     .from(categories)
     .orderBy(asc(categories.level), asc(categories.name));
 
-  return NextResponse.json({ items: rows });
+  // Categories change only with a deploy or migration: let the CDN answer.
+  return NextResponse.json(
+    { items: rows },
+    { headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' } },
+  );
 }
