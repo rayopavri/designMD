@@ -210,12 +210,12 @@ export function BundleEditForm({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <StatusPill status={status} />
-            <span className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
+            <span className="text-[12px]" style={{ color: MUTED }}>
               slug: {detail.slug}
             </span>
           </div>
           <div className="mt-3 flex flex-col gap-3">
-            <FieldGroup label="title">
+            <FieldGroup label="Title">
               <input
                 type="text"
                 value={form.title}
@@ -225,7 +225,7 @@ export function BundleEditForm({
                 style={{ color: INK, background: SURFACE_2, borderColor: BORDER }}
               />
             </FieldGroup>
-            <FieldGroup label="description">
+            <FieldGroup label="Description">
               <textarea
                 value={form.description}
                 rows={3}
@@ -235,7 +235,7 @@ export function BundleEditForm({
                 style={{ color: INK, background: SURFACE_2, borderColor: BORDER }}
               />
             </FieldGroup>
-            <FieldGroup label="source url">
+            <FieldGroup label="Source URL">
               <input
                 type="url"
                 value={form.sourceUrl}
@@ -251,7 +251,7 @@ export function BundleEditForm({
                 }}
               />
             </FieldGroup>
-            <FieldGroup label="brand logo url">
+            <FieldGroup label="Brand logo URL">
               <div className="flex items-center gap-2.5">
                 <BrandLogo
                   src={form.brandLogoUrl || null}
@@ -274,7 +274,7 @@ export function BundleEditForm({
                 />
               </div>
             </FieldGroup>
-            <FieldGroup label="category">
+            <FieldGroup label="Category">
               <select
                 value={form.primaryCategoryId ?? ""}
                 onChange={(e) =>
@@ -295,7 +295,7 @@ export function BundleEditForm({
                   type="button"
                   onClick={() => setShowNewCat(true)}
                   className="self-start text-[12px] underline underline-offset-2"
-                  style={{ color: VIOLET, fontFamily: MONO }}
+                  style={{ color: VIOLET }}
                 >
                   + new category
                 </button>
@@ -324,7 +324,7 @@ export function BundleEditForm({
                       onClick={() => void createCategory()}
                       disabled={newCatState === "saving" || !newCatName.trim()}
                       className="h-7 rounded-md border px-3 text-[12px] disabled:opacity-40"
-                      style={{ borderColor: `${VIOLET}66`, color: VIOLET, fontFamily: MONO }}
+                      style={{ borderColor: `${VIOLET}66`, color: VIOLET }}
                     >
                       {newCatState === "saving" ? "saving…" : "create"}
                     </button>
@@ -342,7 +342,7 @@ export function BundleEditForm({
                     </button>
                   </div>
                   {newCatError && (
-                    <p className="text-[12px]" style={{ color: PEACH, fontFamily: MONO }}>
+                    <p className="text-[12px]" style={{ color: PEACH }}>
                       {newCatError}
                     </p>
                   )}
@@ -373,7 +373,6 @@ export function BundleEditForm({
                       : detail.coverageScore >= 40
                         ? PEACH
                         : MUTED,
-                  fontFamily: MONO,
                 }}
               >
                 {detail.coverageScore}
@@ -411,7 +410,7 @@ export function BundleEditForm({
                   <div key={label} className="flex items-center gap-2">
                     <span
                       className="text-[12px] shrink-0"
-                      style={{ color: MUTED, fontFamily: MONO, width: 68 }}
+                      style={{ color: MUTED, width: 68 }}
                     >
                       {label}
                     </span>
@@ -426,7 +425,7 @@ export function BundleEditForm({
                     </div>
                     <span
                       className="text-[12px] tabular-nums shrink-0"
-                      style={{ color: c, fontFamily: MONO, width: 20, textAlign: "right" }}
+                      style={{ color: c, width: 20, textAlign: "right" }}
                     >
                       {score ?? "—"}
                     </span>
@@ -486,7 +485,6 @@ export function BundleEditForm({
             style={{
               aspectRatio: "16 / 10",
               color: MUTED,
-              fontFamily: MONO,
               background: SURFACE_2,
             }}
           >
@@ -503,7 +501,7 @@ export function BundleEditForm({
               disabled={!!screenshotBusy}
               onClick={() => void handleRecapture()}
               className="inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[12px] border disabled:opacity-40"
-              style={{ color: INK, background: SURFACE_2, borderColor: BORDER, fontFamily: MONO }}
+              style={{ color: INK, background: SURFACE_2, borderColor: BORDER }}
             >
               {screenshotBusy === "recapture" ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -518,7 +516,7 @@ export function BundleEditForm({
             disabled={!!screenshotBusy}
             onClick={() => fileInputRef.current?.click()}
             className="inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[12px] border disabled:opacity-40"
-            style={{ color: INK, background: SURFACE_2, borderColor: BORDER, fontFamily: MONO }}
+            style={{ color: INK, background: SURFACE_2, borderColor: BORDER }}
           >
             {screenshotBusy === "upload" ? (
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -539,12 +537,12 @@ export function BundleEditForm({
             }}
           />
           {screenshotSaved && (
-            <span className="text-[12px] ml-1" style={{ color: LIME, fontFamily: MONO }}>
-              screenshot saved
+            <span className="text-[12px] ml-1" style={{ color: LIME }}>
+              Screenshot saved
             </span>
           )}
           {screenshotError && (
-            <span className="text-[12px] ml-1" style={{ color: PEACH, fontFamily: MONO }}>
+            <span className="text-[12px] ml-1" style={{ color: PEACH }}>
               {screenshotError}
             </span>
           )}
@@ -570,8 +568,8 @@ export function BundleEditForm({
               ))}
             </div>
           ) : (
-            <div className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
-              no palette
+            <div className="text-[12px]" style={{ color: MUTED }}>
+              No palette
             </div>
           )}
         </div>
@@ -649,7 +647,7 @@ export function BundleEditForm({
           </summary>
           <pre
             className="px-4 py-3 text-[12px] leading-[1.55] whitespace-pre-wrap"
-            style={{ color: SUB, fontFamily: MONO }}
+            style={{ color: SUB }}
           >
             {detail.reviewNotes}
           </pre>
@@ -672,7 +670,6 @@ export function BundleEditForm({
               borderColor: PEACH,
               background: `${PEACH}10`,
               color: INK,
-              fontFamily: MONO,
             }}
           >
             {actionError}

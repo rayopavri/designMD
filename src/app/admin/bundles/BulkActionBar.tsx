@@ -74,7 +74,7 @@ export function BulkActionBar({
         >
           <span
             className="text-[12px] flex items-center gap-1.5"
-            style={{ color: CYAN, fontFamily: MONO }}
+            style={{ color: CYAN }}
           >
             <span className="font-medium">{selectedCount}</span> selected
           </span>
@@ -93,7 +93,7 @@ export function BulkActionBar({
               onClick={() => void onBulkRerunSelected()}
               disabled={bulkRerunActive || busy}
               className="h-8 rounded-full border px-3 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{ borderColor: `${VIOLET}66`, color: VIOLET, fontFamily: MONO }}
+              style={{ borderColor: `${VIOLET}66`, color: VIOLET }}
             >
               <RotateCw className="h-3 w-3" />
               Re-run selected
@@ -103,7 +103,7 @@ export function BulkActionBar({
               onClick={onToggleBulkRejectPanel}
               disabled={bulkRejectState === "rejecting" || bulkDeleteState === "deleting" || bulkRerunActive}
               className="h-8 rounded-full border px-3 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{ borderColor: `${PEACH}66`, color: PEACH, fontFamily: MONO }}
+              style={{ borderColor: `${PEACH}66`, color: PEACH }}
             >
               {bulkRejectState === "rejecting" ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -117,7 +117,7 @@ export function BulkActionBar({
               onClick={() => void onBulkDeleteSelected()}
               disabled={bulkDeleteState === "deleting" || bulkRerunActive || bulkRejectState === "rejecting"}
               className="h-8 rounded-full border px-3 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{ borderColor: `${DANGER}66`, color: DANGER, fontFamily: MONO }}
+              style={{ borderColor: `${DANGER}66`, color: DANGER }}
             >
               {bulkDeleteState === "deleting" ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -156,7 +156,7 @@ export function BulkActionBar({
             maxLength={2000}
             placeholder="e.g. The palette doesn't match the source site — re-run with the correct brand colors."
             className="w-full resize-y rounded-md border px-2.5 py-2 text-[12px] outline-none"
-            style={{ color: INK, background: SURFACE_2, borderColor: BORDER, fontFamily: MONO }}
+            style={{ color: INK, background: SURFACE_2, borderColor: BORDER }}
           />
           <div className="flex items-center gap-2">
             <button
@@ -204,12 +204,12 @@ export function BulkActionBar({
               )}
               <span
                 className="text-[12px]"
-                style={{ color: bulkRerunSince !== null ? CYAN : LIME, fontFamily: MONO }}
+                style={{ color: bulkRerunSince !== null ? CYAN : LIME }}
               >
-                {bulkRerunSince !== null ? "bulk re-run in progress" : "bulk re-run complete"}
+                {bulkRerunSince !== null ? "Bulk re-run in progress" : "Bulk re-run complete"}
               </span>
               {bulkRerunCounts !== null ? (
-                <div className="flex items-center gap-2 text-[12px]" style={{ fontFamily: MONO }}>
+                <div className="flex items-center gap-2 text-[12px]">
                   {bulkRerunCounts.queued > 0 && (
                     <span style={{ color: SUB }}>queued: {bulkRerunCounts.queued}</span>
                   )}
@@ -222,8 +222,8 @@ export function BulkActionBar({
                   )}
                 </div>
               ) : (
-                <span className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
-                  checking status…
+                <span className="text-[12px]" style={{ color: MUTED }}>
+                  Checking status…
                 </span>
               )}
             </div>

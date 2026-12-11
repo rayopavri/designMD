@@ -242,9 +242,10 @@ export function Footer() {
         <div className="flex items-center gap-4 flex-wrap">
           <Image
             src="/logo-header.png"
-            alt="UIUXskills"
+            alt=""
             height={25}
             width={38}
+            loading="lazy"
             style={{ height: '25px', width: 'auto', filter: 'invert(1)', opacity: 0.75 }}
           />
           <span>© 2026 UIUXskills</span>

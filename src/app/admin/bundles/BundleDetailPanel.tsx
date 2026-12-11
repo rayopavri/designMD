@@ -153,8 +153,8 @@ function RerunProgress({
           {failed
             ? "pipeline failed"
             : status === "completed"
-              ? "pipeline complete"
-              : "re-running pipeline"}
+              ? "Pipeline complete"
+              : "Re-running pipeline"}
         </span>
         <span className="text-[12px]" style={{ color: SUB, fontFamily: MONO }}>
           {totalElapsed ?? step ?? "queued"}
@@ -283,7 +283,7 @@ export function BundleDetailPanel({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <StatusPill status={status} />
-            <span className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
+            <span className="text-[12px]" style={{ color: MUTED }}>
               slug: {detail.slug}
             </span>
           </div>
@@ -327,10 +327,9 @@ export function BundleDetailPanel({
               style={{
                 borderColor: BORDER,
                 color: detail.primaryCategoryName ? INK : MUTED,
-                fontFamily: MONO,
               }}
             >
-              {detail.primaryCategoryName ?? "uncategorised"}
+              {detail.primaryCategoryName ?? "Uncategorised"}
             </span>
           </div>
         </div>
@@ -356,7 +355,6 @@ export function BundleDetailPanel({
                       : detail.coverageScore >= 40
                         ? PEACH
                         : MUTED,
-                  fontFamily: MONO,
                 }}
               >
                 {detail.coverageScore}
@@ -394,7 +392,7 @@ export function BundleDetailPanel({
                   <div key={label} className="flex items-center gap-2">
                     <span
                       className="text-[12px] shrink-0"
-                      style={{ color: MUTED, fontFamily: MONO, width: 68 }}
+                      style={{ color: MUTED, width: 68 }}
                     >
                       {label}
                     </span>
@@ -409,7 +407,7 @@ export function BundleDetailPanel({
                     </div>
                     <span
                       className="text-[12px] tabular-nums shrink-0"
-                      style={{ color: c, fontFamily: MONO, width: 20, textAlign: "right" }}
+                      style={{ color: c, width: 20, textAlign: "right" }}
                     >
                       {score ?? "—"}
                     </span>
@@ -469,7 +467,6 @@ export function BundleDetailPanel({
             style={{
               aspectRatio: "16 / 10",
               color: MUTED,
-              fontFamily: MONO,
               background: SURFACE_2,
             }}
           >
@@ -497,8 +494,8 @@ export function BundleDetailPanel({
               ))}
             </div>
           ) : (
-            <div className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
-              no palette
+            <div className="text-[12px]" style={{ color: MUTED }}>
+              No palette
             </div>
           )}
         </div>
@@ -570,7 +567,7 @@ export function BundleDetailPanel({
           </summary>
           <pre
             className="px-4 py-3 text-[12px] leading-[1.55] whitespace-pre-wrap"
-            style={{ color: SUB, fontFamily: MONO }}
+            style={{ color: SUB }}
           >
             {detail.reviewNotes}
           </pre>
@@ -593,7 +590,6 @@ export function BundleDetailPanel({
               borderColor: PEACH,
               background: `${PEACH}10`,
               color: INK,
-              fontFamily: MONO,
             }}
           >
             {actionError}
@@ -620,7 +616,6 @@ export function BundleDetailPanel({
               borderColor: PEACH,
               background: `${PEACH}10`,
               color: INK,
-              fontFamily: MONO,
             }}
           >
             Job appears stuck — no update in over 7 min. You can re-run again to replace it.
@@ -633,7 +628,6 @@ export function BundleDetailPanel({
               borderColor: PEACH,
               background: `${PEACH}10`,
               color: INK,
-              fontFamily: MONO,
             }}
           >
             <div className="flex items-center justify-between mb-1">
@@ -648,7 +642,7 @@ export function BundleDetailPanel({
               </span>
             </div>
             <div className="mb-0.5">
-              <span style={{ color: SUB }}>step:</span>{" "}
+              <span style={{ color: SUB }}>Step:</span>{" "}
               <span style={{ color: INK }}>{latestJob.errorStep ?? "unknown"}</span>
             </div>
             {latestJob.errorMessage ? (
@@ -842,7 +836,7 @@ export function BundleDetailPanel({
               maxLength={2000}
               placeholder="e.g. The palette doesn't match the source site — re-run with the correct brand colors, or the design.md is too sparse to publish."
               className="w-full resize-y rounded-md border px-2.5 py-2 text-[12px] outline-none"
-              style={{ color: INK, background: SURFACE, borderColor: BORDER, fontFamily: MONO }}
+              style={{ color: INK, background: SURFACE, borderColor: BORDER }}
             />
             <div className="flex items-center gap-2">
               <button
@@ -915,7 +909,7 @@ export function BundleDetailPanel({
               maxLength={2000}
               placeholder="What was rendered incorrectly? e.g. 'The primary color is wrong — it should be the orange accent, not the off-white.' Leave blank for a standard re-run."
               className="w-full resize-y rounded-md border px-2.5 py-2 text-[12px] outline-none"
-              style={{ color: INK, background: SURFACE, borderColor: BORDER, fontFamily: MONO }}
+              style={{ color: INK, background: SURFACE, borderColor: BORDER }}
             />
             <div className="flex items-center gap-2">
               <button

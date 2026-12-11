@@ -6,7 +6,6 @@ import {
   BORDER,
   INK,
   INK_ON_LIGHT,
-  MONO,
   MUTED,
   PEACH,
   SUB,
@@ -163,11 +162,11 @@ export default function BackfillScreenshotsPage() {
             {storageHint(result.storage)}
           </div>
           {result.storage.host ? (
-            <div className="mt-2 text-[12px]" style={{ fontFamily: MONO, color: SUB }}>
+            <div className="mt-2 text-[12px]" style={{ color: SUB }}>
               app is connected to: <strong>{result.storage.host}</strong>
             </div>
           ) : null}
-          <div className="mt-2 text-[12px] leading-[1.5]" style={{ fontFamily: MONO, color: MUTED }}>
+          <div className="mt-2 text-[12px] leading-[1.5]" style={{ color: MUTED }}>
             After fixing it in Vercel, <strong>redeploy</strong> (env changes don&apos;t apply to the
             running build), then click the button again.
             {result.storage.status ? ` · storage test returned HTTP ${result.storage.status}` : ""}
@@ -200,7 +199,7 @@ export default function BackfillScreenshotsPage() {
             </div>
           )}
           {result.remaining > 0 ? (
-            <div className="mt-2 text-[12.5px]" style={{ fontFamily: MONO, color: MUTED }}>
+            <div className="mt-2 text-[12.5px]" style={{ color: MUTED }}>
               {result.remaining} more remain — click again once these finish.
             </div>
           ) : null}

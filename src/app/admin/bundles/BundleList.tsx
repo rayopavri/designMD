@@ -74,9 +74,9 @@ export function BundleList({
               type="text"
               value={searchInput}
               onChange={(e) => onSearchInputChange(e.target.value)}
-              placeholder="search title or description"
+              placeholder="Search title or description"
               className="flex-1 bg-transparent text-[12.5px] outline-none"
-              style={{ color: INK, fontFamily: MONO }}
+              style={{ color: INK }}
             />
             {searchInput && (
               <button
@@ -120,9 +120,9 @@ export function BundleList({
             value={categoryFilter}
             onChange={(e) => onCategoryFilterChange(e.target.value)}
             className="h-7 rounded-full border bg-transparent text-[12px] px-2"
-            style={{ borderColor: BORDER, color: INK, fontFamily: MONO }}
+            style={{ borderColor: BORDER, color: INK }}
           >
-            <option value="">all categories</option>
+            <option value="">All categories</option>
             {categories.map((c) => (
               <option key={c.id} value={c.slug}>
                 {c.name}
@@ -135,11 +135,11 @@ export function BundleList({
               onSortChange(e.target.value as "recent" | "top" | "trending" | "alpha")
             }
             className="h-7 rounded-full border bg-transparent text-[12px] px-2"
-            style={{ borderColor: BORDER, color: INK, fontFamily: MONO }}
+            style={{ borderColor: BORDER, color: INK }}
           >
-            <option value="recent">recent</option>
-            <option value="top">top (quality)</option>
-            <option value="trending">submitted</option>
+            <option value="recent">Recent</option>
+            <option value="top">Top (quality)</option>
+            <option value="trending">Submitted</option>
             <option value="alpha">A → Z</option>
           </select>
         </div>
@@ -150,7 +150,7 @@ export function BundleList({
           >
             <label
               className="flex items-center gap-2 cursor-pointer text-[12px]"
-              style={{ color: MUTED, fontFamily: MONO }}
+              style={{ color: MUTED }}
             >
               <input
                 ref={selectAllRef}
@@ -162,7 +162,7 @@ export function BundleList({
               />
               {selectedSlugs.size > 0
                 ? `${selectedSlugs.size} of ${rows.length} selected`
-                : "select all"}
+                : "Select all"}
             </label>
           </div>
         )}
@@ -173,9 +173,9 @@ export function BundleList({
         {rows.length === 0 ? (
           <div
             className="h-full flex items-center justify-center text-[12px] py-20"
-            style={{ color: MUTED, fontFamily: MONO }}
+            style={{ color: MUTED }}
           >
-            no bundles match these filters
+            No bundles match these filters
           </div>
         ) : (
           <ul className="flex flex-col gap-1">
@@ -247,7 +247,6 @@ export function BundleList({
                         <span
                           className="text-[12px] rounded px-1.5 py-0.5"
                           style={{
-                            fontFamily: MONO,
                             color:
                               row.coverageScore >= 70
                                 ? LIME

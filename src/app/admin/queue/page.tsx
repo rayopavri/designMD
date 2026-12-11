@@ -226,7 +226,7 @@ export default function ReviewerQueuePage() {
     return (
       <div className="mx-auto max-w-6xl px-6 lg:px-8 py-20 flex items-center gap-3" style={{ color: SUB }}>
         <Loader2 className="h-4 w-4 animate-spin" />
-        <span className="text-[13px]" style={{ fontFamily: MONO }}>
+        <span className="text-[13px]">
           loading reviewer queue…
         </span>
       </div>
@@ -250,7 +250,7 @@ export default function ReviewerQueuePage() {
     return (
       <div className="mx-auto max-w-2xl px-6 lg:px-8 py-20 text-center">
         <h1 className="text-[22px] font-medium">Couldn&apos;t load the queue</h1>
-        <p className="mt-2 text-[13px]" style={{ color: SUB, fontFamily: MONO }}>
+        <p className="mt-2 text-[13px]" style={{ color: SUB }}>
           {errorMsg ?? "Unknown error"}
         </p>
         <button
@@ -281,7 +281,7 @@ export default function ReviewerQueuePage() {
           type="button"
           onClick={() => void loadList()}
           className="h-9 rounded-full border px-3 text-[12px] inline-flex items-center gap-2"
-          style={{ borderColor: BORDER, color: SUB, fontFamily: MONO }}
+          style={{ borderColor: BORDER, color: SUB }}
         >
           <RefreshCw className="h-3.5 w-3.5" /> refresh
         </button>
@@ -296,9 +296,9 @@ export default function ReviewerQueuePage() {
           {rows.length === 0 ? (
             <div
               className="h-full flex items-center justify-center text-[12px] py-20"
-              style={{ color: MUTED, fontFamily: MONO }}
+              style={{ color: MUTED }}
             >
-              queue is empty · all caught up
+              Queue is empty · all caught up
             </div>
           ) : (
             <ul className="flex flex-col gap-1">
@@ -338,7 +338,6 @@ export default function ReviewerQueuePage() {
                           <span
                             className="text-[12px] rounded px-1.5 py-0.5"
                             style={{
-                              fontFamily: MONO,
                               color: coverage >= 70 ? LIME : coverage >= 40 ? PEACH : MUTED,
                               border: `1px solid ${(coverage >= 70 ? LIME : coverage >= 40 ? PEACH : MUTED)}55`,
                             }}
@@ -367,12 +366,12 @@ export default function ReviewerQueuePage() {
           {!selectedSlug ? (
             <div
               className="h-full flex items-center justify-center text-[12px]"
-              style={{ color: MUTED, fontFamily: MONO }}
+              style={{ color: MUTED }}
             >
-              select a bundle from the queue to review
+              Select a bundle from the queue to review
             </div>
           ) : detailLoading || !detail ? (
-            <div className="flex items-center gap-2 text-[12px]" style={{ color: SUB, fontFamily: MONO }}>
+            <div className="flex items-center gap-2 text-[12px]" style={{ color: SUB }}>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               loading {selectedSlug}…
             </div>
@@ -492,7 +491,6 @@ function DetailView({
                     background: SURFACE_2,
                     border: `1px solid ${BORDER}`,
                     color: SUB,
-                    fontFamily: MONO,
                   }}
                 >
                   {t}
@@ -502,7 +500,7 @@ function DetailView({
           ) : null}
           <div
             className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]"
-            style={{ fontFamily: MONO, color: MUTED }}
+            style={{ color: MUTED }}
           >
             <span>
               type{" "}
@@ -557,10 +555,10 @@ function DetailView({
               </div>
               <span
                 className="text-[12px] inline-flex items-center gap-1.5"
-                style={{ fontFamily: MONO, color: MUTED }}
+                style={{ color: MUTED }}
               >
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: PEACH }} />
-                pending review
+                Pending review
               </span>
             </div>
             {sectionCoverage ? <SectionCoverage coverage={sectionCoverage} /> : null}
@@ -577,7 +575,7 @@ function DetailView({
             ) : null}
             <div
               className="flex items-center justify-between pt-4 border-t text-[12px]"
-              style={{ borderColor: BORDER, fontFamily: MONO, color: MUTED }}
+              style={{ borderColor: BORDER, color: MUTED }}
             >
               <span>{detail.paletteColors?.length ?? 0} palette colors</span>
               <span style={{ color: overallColor }}>
@@ -628,7 +626,7 @@ function DetailView({
           </summary>
           <pre
             className="mt-3 text-[12px] whitespace-pre-wrap leading-[1.55]"
-            style={{ color: SUB, fontFamily: MONO }}
+            style={{ color: SUB }}
           >
             {detail.reviewNotes}
           </pre>
@@ -713,7 +711,6 @@ function DetailView({
               borderColor: PEACH,
               background: `${PEACH}10`,
               color: INK,
-              fontFamily: MONO,
             }}
           >
             {actionError}
@@ -735,7 +732,7 @@ function DetailView({
               onChange={(e) => setApproveNotes(e.target.value)}
               placeholder="optional note recorded with the publish"
               className="h-9 rounded-md border px-3 text-[12.5px] bg-transparent"
-              style={{ borderColor: BORDER, color: INK, fontFamily: MONO }}
+              style={{ borderColor: BORDER, color: INK }}
               disabled={actionState !== "idle"}
             />
             <button
@@ -776,7 +773,7 @@ function DetailView({
               onChange={(e) => setRejectNotes(e.target.value)}
               placeholder="why this bundle isn't ready for the public library"
               className="h-9 rounded-md border px-3 text-[12.5px] bg-transparent"
-              style={{ borderColor: BORDER, color: INK, fontFamily: MONO }}
+              style={{ borderColor: BORDER, color: INK }}
               disabled={actionState !== "idle"}
             />
             <button
@@ -809,7 +806,7 @@ function DetailView({
             before they're publish-ready. Sends coverage gap hints into the
             scraper so weak sections get extra attention this time around. */}
         <div className="flex items-center justify-between gap-3 mt-2 pt-4" style={{ borderTop: `1px solid ${BORDER_SOFT}` }}>
-          <div className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
+          <div className="text-[12px]" style={{ color: MUTED }}>
             not ready to publish but worth retrying? re-run the pipeline with coverage gap hints.
           </div>
           <button
@@ -821,7 +818,6 @@ function DetailView({
               background: SURFACE_2,
               color: INK,
               border: `1px solid ${VIOLET}55`,
-              fontFamily: MONO,
             }}
           >
             {actionState === "rerunning" ? (
@@ -860,14 +856,14 @@ function ArtifactChip({
     >
       <div className="flex items-center gap-2 mb-1.5">
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent }} />
-        <span className="text-[12.5px] font-medium" style={{ color: INK, fontFamily: MONO }}>
+        <span className="text-[12.5px] font-medium" style={{ color: INK }}>
           {filename}
         </span>
       </div>
       <div className="text-[12px] leading-[1.5]" style={{ color: SUB }}>
         {hint}
       </div>
-      <div className="text-[12px] mt-2" style={{ fontFamily: MONO, color: MUTED }}>
+      <div className="text-[12px] mt-2" style={{ color: MUTED }}>
         {meta}
       </div>
     </div>

@@ -54,6 +54,16 @@ const CREDITS = [
     role: "Full-text search engine.",
     license: "Apache 2.0",
   },
+  {
+    name: "Schibsted Grotesk",
+    role: "The typeface for all interface text. © The Schibsted Grotesk Project Authors.",
+    license: "OFL-1.1",
+  },
+  {
+    name: "JetBrains Mono",
+    role: "The typeface for code, values and file names. © The JetBrains Mono Project Authors.",
+    license: "OFL-1.1",
+  },
 ];
 
 export default function AttributionPage() {

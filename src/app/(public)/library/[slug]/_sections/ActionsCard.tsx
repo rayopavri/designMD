@@ -169,7 +169,7 @@ export function ActionsCard({
               <span>
                 <span className="tabular" style={{ color: INK }}>{bundle.coverage}/100</span> quality
               </span>
-              <span className="tabular">v{bundle.version} · {item.updatedAgo}</span>
+              <span>v{bundle.version} · {item.updatedAgo}</span>
             </div>
             <span
               title="An AI reviewer checks every section of this DESIGN.md for concrete, usable guidance: components with their states and when to use them, rules tied to tokens, spacing and type roles. It scores how usable the spec is, not whether every value matches the live site. Check it against the source."

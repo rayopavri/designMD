@@ -7,7 +7,6 @@ import {
   BORDER,
   INK,
   INK_ON_LIGHT,
-  MONO,
   MUTED,
   PEACH,
   SUB,
@@ -851,7 +850,7 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
     return (
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-20 flex items-center gap-3" style={{ color: SUB }}>
         <Loader2 className="h-4 w-4 animate-spin" />
-        <span className="text-[13px]" style={{ fontFamily: MONO }}>
+        <span className="text-[13px]">
           loading bundles…
         </span>
       </div>
@@ -874,7 +873,7 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
     return (
       <div className="mx-auto max-w-2xl px-6 lg:px-8 py-20 text-center">
         <h1 className="text-[22px] font-medium">Couldn&apos;t load bundles</h1>
-        <p className="mt-2 text-[13px]" style={{ color: SUB, fontFamily: MONO }}>
+        <p className="mt-2 text-[13px]" style={{ color: SUB }}>
           {errorMsg ?? "Unknown error"}
         </p>
         <button
@@ -960,12 +959,12 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
           {!selectedSlug ? (
             <div
               className="h-full flex items-center justify-center text-[12px]"
-              style={{ color: MUTED, fontFamily: MONO }}
+              style={{ color: MUTED }}
             >
-              select a bundle from the list to view or edit
+              Select a bundle from the list to view or edit
             </div>
           ) : detailLoading || !detail || !form ? (
-            <div className="flex items-center gap-2 text-[12px]" style={{ color: SUB, fontFamily: MONO }}>
+            <div className="flex items-center gap-2 text-[12px]" style={{ color: SUB }}>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               loading {selectedSlug}…
             </div>

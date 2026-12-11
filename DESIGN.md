@@ -266,6 +266,8 @@ In-progress states use the Loader2 spinner in violet (or Label Gray when quiet).
 - **Do** separate surfaces with tone and hairlines (#1F1F23, #17171A).
 - **Do** check every new gray against the darkest hover row (#16161A) for 4.5:1.
 - **Do** bound any looping motion to under 5s, pause it off screen, on hover, on focus and in hidden tabs, and hold still under reduced motion.
+- **Do** keep loading feedback under reduced motion without moving anything: spinners stop turning and breathe in opacity; opacity-only pulses keep running.
+- **Do** let a brand name break inside the box when it is one long word; never let it push the page sideways.
 
 ### Don't:
 - **Don't** put a tracked-caps or monospace kicker above a heading.

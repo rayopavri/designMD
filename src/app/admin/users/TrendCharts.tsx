@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { TrendPoint, Trends } from "@/lib/db/queries/admin-insights";
-import { BORDER, BORDER_SOFT, DANGER, INK, MONO, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
+import { BORDER, BORDER_SOFT, DANGER, INK, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
 
 type Measure = { key: Exclude<keyof TrendPoint, "day">; label: string; color: string; needsEvents?: boolean };
 
@@ -76,7 +76,7 @@ function MiniBars({ trends, measure }: { trends: Trends; measure: Measure }) {
           })}
         </svg>
       </div>
-      <div className="mt-1 flex justify-between text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
+      <div className="mt-1 flex justify-between text-[12px]" style={{ color: MUTED }}>
         <span>{trends.points.length ? fmtDay(trends.points[0].day) : ""}</span>
         {hovered ? (
           <span style={{ color: INK }} aria-live="polite">

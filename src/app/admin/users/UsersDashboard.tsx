@@ -207,7 +207,7 @@ export function UsersDashboard({
 
       <div className="mt-4 overflow-x-auto rounded-lg border" style={{ borderColor: BORDER }}>
         <table className="w-full text-[12.5px]">
-          <thead style={{ background: SURFACE, color: MUTED, fontFamily: MONO }}>
+          <thead style={{ background: SURFACE, color: MUTED }}>
             <tr className="text-left text-[12px] font-medium">
               <th className="px-3 py-2.5 font-normal">Name</th>
               <th className="px-3 py-2.5 font-normal">Email</th>
@@ -262,7 +262,7 @@ export function UsersDashboard({
                         ) : null}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5" style={{ fontFamily: MONO, color: SUB }}>
+                    <td className="px-3 py-2.5" style={{ color: SUB }}>
                       {u.email ?? "—"}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap" style={{ color: SUB }}>

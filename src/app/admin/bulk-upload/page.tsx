@@ -379,17 +379,17 @@ function BulkUploadPageInner() {
           type="button"
           onClick={backToList}
           className="text-[12px] inline-flex items-center gap-1.5 mb-4"
-          style={{ color: SUB, fontFamily: MONO }}
+          style={{ color: SUB }}
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          back to bulk upload
+          Back to bulk upload
         </button>
 
         <div className="mb-6">
           <h1 className="text-[28px] font-medium tracking-[-0.018em]">
             {batchStatus.completed + batchStatus.failed}/{batchStatus.total} processed
           </h1>
-          <p className="mt-1 text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
+          <p className="mt-1 text-[12px]" style={{ color: MUTED }}>
             batch {batchIdFromUrl.slice(0, 8)}…
           </p>
         </div>
@@ -431,7 +431,7 @@ function BulkUploadPageInner() {
               type="button"
               onClick={() => void loadActiveBatches()}
               className="text-[12px] inline-flex items-center gap-1.5"
-              style={{ color: SUB, fontFamily: MONO }}
+              style={{ color: SUB }}
             >
               <RefreshCw className="h-3 w-3" /> refresh
             </button>
@@ -455,11 +455,11 @@ function BulkUploadPageInner() {
                         ) : null}
                       </span>
                     </div>
-                    <span className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
-                      started {relativeTime(b.createdAt)}
+                    <span className="text-[12px]" style={{ color: MUTED }}>
+                      Started {relativeTime(b.createdAt)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 flex-wrap" style={{ fontFamily: MONO }}>
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span
                       className="text-[12px] px-2 py-1 rounded-full border inline-flex items-center gap-1"
                       style={{ color: LIME, borderColor: `${LIME}44` }}
@@ -502,8 +502,8 @@ function BulkUploadPageInner() {
                       className="h-6 rounded px-1.5 text-[12px] inline-flex items-center gap-1 border transition-colors"
                       style={
                         confirmDelete === b.batchId
-                          ? { color: PEACH, borderColor: `${PEACH}55`, background: `${PEACH}15`, fontFamily: MONO }
-                          : { color: MUTED, borderColor: 'transparent', background: 'transparent', fontFamily: MONO }
+                          ? { color: PEACH, borderColor: `${PEACH}55`, background: `${PEACH}15` }
+                          : { color: MUTED, borderColor: 'transparent', background: 'transparent' }
                       }
                     >
                       <Trash2 className="h-3 w-3" />
@@ -530,7 +530,7 @@ function BulkUploadPageInner() {
             {urls.length > 0 && (
               <span
                 className="text-[12px] px-2.5 py-1 rounded-full border"
-                style={{ fontFamily: MONO, color: LIME, borderColor: `${LIME}44` }}
+                style={{ color: LIME, borderColor: `${LIME}44` }}
               >
                 {urls.length} URL{urls.length !== 1 ? "s" : ""} detected
               </span>
@@ -538,7 +538,7 @@ function BulkUploadPageInner() {
             {(invalidCount > 0 || duplicateCount > 0) && (
               <span
                 className="text-[12px] px-2.5 py-1 rounded-full border"
-                style={{ fontFamily: MONO, color: PEACH, borderColor: `${PEACH}44` }}
+                style={{ color: PEACH, borderColor: `${PEACH}44` }}
               >
                 {[
                   invalidCount > 0 ? `${invalidCount} invalid` : null,
@@ -550,7 +550,7 @@ function BulkUploadPageInner() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="h-8 rounded-md border px-3 text-[12px] inline-flex items-center gap-1.5"
-              style={{ borderColor: BORDER, color: SUB, fontFamily: MONO, background: SURFACE_2 }}
+              style={{ borderColor: BORDER, color: SUB, background: SURFACE_2 }}
               disabled={submitting}
             >
               <Upload className="h-3.5 w-3.5" />
@@ -577,7 +577,7 @@ function BulkUploadPageInner() {
         />
 
         <div className="flex items-center justify-between gap-4">
-          <p className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
+          <p className="text-[12px]" style={{ color: MUTED }}>
             Jobs run one at a time with a 10 s gap.{" "}
             {urls.length > 0 ? `~${Math.ceil((urls.length * 180 + (urls.length - 1) * 10) / 60)} min total` : ""}
           </p>
@@ -602,7 +602,7 @@ function BulkUploadPageInner() {
         {errorMsg && (
           <div
             className="rounded-md border px-3 py-2 text-[12px]"
-            style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
+            style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK }}
           >
             {errorMsg}
           </div>
@@ -617,7 +617,7 @@ function BulkUploadPageInner() {
               <span
                 key={k}
                 className="text-[12px] px-3 py-1.5 rounded-full border"
-                style={{ fontFamily: MONO, color: PEACH, borderColor: `${PEACH}33` }}
+                style={{ color: PEACH, borderColor: `${PEACH}33` }}
               >
                 {v} {k === "nameExists" ? "name already in library" : k.replace(/([A-Z])/g, " $1").toLowerCase()}
               </span>
@@ -770,7 +770,7 @@ function BatchStatusView({
         <div className="flex items-center gap-3 flex-wrap">
           <span
             className="text-[12px] px-3 py-1.5 rounded-full border inline-flex items-center gap-1.5"
-            style={{ fontFamily: MONO, color: LIME, borderColor: `${LIME}44`, background: `${LIME}0D` }}
+            style={{ color: LIME, borderColor: `${LIME}44`, background: `${LIME}0D` }}
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
             {batchStatus.completed} done
@@ -778,7 +778,7 @@ function BatchStatusView({
           {batchStatus.running > 0 && (
             <span
               className="text-[12px] px-3 py-1.5 rounded-full border inline-flex items-center gap-1.5"
-              style={{ fontFamily: MONO, color: INK, borderColor: BORDER, background: SURFACE_2 }}
+              style={{ color: INK, borderColor: BORDER, background: SURFACE_2 }}
             >
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               1 processing
@@ -787,7 +787,7 @@ function BatchStatusView({
           {batchStatus.queued > 0 && (
             <span
               className="text-[12px] px-3 py-1.5 rounded-full border"
-              style={{ fontFamily: MONO, color: SUB, borderColor: BORDER }}
+              style={{ color: SUB, borderColor: BORDER }}
             >
               {batchStatus.queued} waiting
             </span>
@@ -795,7 +795,7 @@ function BatchStatusView({
           {batchStatus.failed > 0 && (
             <span
               className="text-[12px] px-3 py-1.5 rounded-full border inline-flex items-center gap-1.5"
-              style={{ fontFamily: MONO, color: PEACH, borderColor: `${PEACH}33` }}
+              style={{ color: PEACH, borderColor: `${PEACH}33` }}
             >
               <XCircle className="h-3.5 w-3.5" />
               {batchStatus.failed} failed
@@ -804,8 +804,8 @@ function BatchStatusView({
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {isDone ? (
-            <span className="text-[12px]" style={{ fontFamily: MONO, color: LIME }}>
-              batch complete
+            <span className="text-[12px]" style={{ color: LIME }}>
+              Batch complete
             </span>
           ) : null}
           {hasStuckRunning && (
@@ -815,7 +815,7 @@ function BatchStatusView({
               disabled={isUnsticking}
               title="Force-fail running jobs stale >5min and kick the next URL"
               className="h-8 rounded-md border px-2.5 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
-              style={{ borderColor: `${PEACH}55`, color: PEACH, fontFamily: MONO, background: `${PEACH}0D` }}
+              style={{ borderColor: `${PEACH}55`, color: PEACH, background: `${PEACH}0D` }}
             >
               {isUnsticking ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -832,7 +832,7 @@ function BatchStatusView({
               disabled={isRetryingFailed}
               title="Re-queue all failed jobs and resume processing"
               className="h-8 rounded-md border px-2.5 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
-              style={{ borderColor: BORDER, color: SUB, fontFamily: MONO, background: SURFACE_2 }}
+              style={{ borderColor: BORDER, color: SUB, background: SURFACE_2 }}
             >
               {isRetryingFailed ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -847,7 +847,7 @@ function BatchStatusView({
             onClick={onRefresh}
             disabled={isRefreshing}
             className="h-8 rounded-md border px-2.5 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
-            style={{ borderColor: BORDER, color: SUB, fontFamily: MONO, background: SURFACE_2 }}
+            style={{ borderColor: BORDER, color: SUB, background: SURFACE_2 }}
           >
             <RefreshCw className={`h-3 w-3 ${isRefreshing ? "animate-spin" : ""}`} />
             refresh
@@ -864,8 +864,8 @@ function BatchStatusView({
               className="h-8 rounded-md border px-2.5 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
               style={
                 confirmCancel
-                  ? { borderColor: `${PEACH}55`, color: PEACH, fontFamily: MONO, background: `${PEACH}0D` }
-                  : { borderColor: BORDER, color: MUTED, fontFamily: MONO, background: SURFACE_2 }
+                  ? { borderColor: `${PEACH}55`, color: PEACH, background: `${PEACH}0D` }
+                  : { borderColor: BORDER, color: MUTED, background: SURFACE_2 }
               }
             >
               {isCancelling ? (
@@ -882,7 +882,7 @@ function BatchStatusView({
       {actionMessage && (
         <div
           className="text-[12px] px-3 py-2 rounded-md border"
-          style={{ fontFamily: MONO, color: SUB, borderColor: BORDER, background: SURFACE_2 }}
+          style={{ color: SUB, borderColor: BORDER, background: SURFACE_2 }}
         >
           {actionMessage}
         </div>
@@ -890,7 +890,7 @@ function BatchStatusView({
 
       {/* Job rows */}
       <div className="rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
-        <table className="w-full text-[12px]" style={{ fontFamily: MONO }}>
+        <table className="w-full text-[12px]">
           <thead>
             <tr style={{ borderBottom: `1px solid ${BORDER}`, background: SURFACE_2 }}>
               <th className="text-left px-4 py-3 font-normal" style={{ color: MUTED }}>Site</th>
