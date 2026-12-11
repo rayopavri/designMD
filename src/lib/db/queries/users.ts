@@ -85,3 +85,25 @@ export async function upsertUserFromFirebase(input: FirebaseUserInput): Promise<
     });
   }
 }
+
+/** How often a signed-in visit refreshes `lastSeenAt` (activity stats). */
+export const LAST_SEEN_REFRESH_MS = 60 * 60 * 1000;
+
+/**
+ * Record that a signed-in user is using the site. Throttled to one write per
+ * `LAST_SEEN_REFRESH_MS` per user (checked here and again in SQL), so
+ * calling it on every session check stays cheap. Never throws.
+ */
+export async function touchLastSeen(user: Pick<User, 'id' | 'lastSeenAt'>, now = new Date()): Promise<void> {
+  if (now.getTime() - user.lastSeenAt.getTime() < LAST_SEEN_REFRESH_MS) return;
+  try {
+    await db
+      .update(users)
+      .set({ lastSeenAt: sql`now()` })
+      .where(
+        sql`${users.id} = ${user.id} AND ${users.lastSeenAt} < now() - make_interval(secs => ${LAST_SEEN_REFRESH_MS / 1000})`,
+      );
+  } catch (err) {
+    console.warn('[users] could not refresh last_seen_at:', err instanceof Error ? err.message : 'unknown error');
+  }
+}

@@ -7,6 +7,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth/session';
 import { getAdminDashboard } from '@/lib/db/queries/admin-dashboard';
+import { getActiveUsers, getGenerationHealth } from '@/lib/db/queries/admin-health';
 import { UsersDashboard } from './UsersDashboard';
 import { parseDateRange } from '@/lib/admin/date-range';
 
@@ -24,6 +25,10 @@ export default async function AdminUsersPage({
   if (!user?.isEditor) notFound();
   const params = await searchParams;
   const range = parseDateRange(params.from, params.to);
-  const data = await getAdminDashboard(range);
-  return <UsersDashboard data={data} from={range.from} to={range.to} />;
+  const [data, health, active] = await Promise.all([
+    getAdminDashboard(range),
+    getGenerationHealth(range),
+    getActiveUsers(),
+  ]);
+  return <UsersDashboard data={data} health={health} active={active} from={range.from} to={range.to} />;
 }

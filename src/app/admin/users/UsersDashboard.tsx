@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ChevronDown, ChevronRight, Download, Search } from "lucide-react";
 import { dashboardCsv } from "./dashboard-csv";
 import { DateRangeBar } from "./DateRangeBar";
+import { HealthPanels } from "./HealthPanels";
+import type { ActiveUsers, GenerationHealth } from "@/lib/db/queries/admin-health";
 import type { AdminDashboardData, AdminUserRow } from "@/lib/db/queries/admin-dashboard";
 import {
   BG,
@@ -69,10 +71,14 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 export function UsersDashboard({
   data,
+  health,
+  active,
   from,
   to,
 }: {
   data: AdminDashboardData;
+  health: GenerationHealth;
+  active: ActiveUsers;
   from: string | null;
   to: string | null;
 }) {
@@ -141,6 +147,8 @@ export function UsersDashboard({
         <Stat label="Worked votes" value={data.totals.workedVotes} />
         <Stat label="All votes" value={data.totals.votes} />
       </div>
+
+      <HealthPanels health={health} active={active} ranged={ranged} />
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <label

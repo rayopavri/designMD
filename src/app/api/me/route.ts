@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { isUniqueViolation } from '@/lib/db/errors';
 import { users } from '@/lib/db/schema';
+import { touchLastSeen } from '@/lib/db/queries/users';
 import { getCurrentUser, requireAuth, SESSION_COOKIE } from '@/lib/auth/session';
 import { deleteAccountData } from '@/lib/auth/delete-account';
 import { deleteScreenshots } from '@/lib/storage/screenshots';
@@ -18,6 +19,9 @@ import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 
 export async function GET() {
   const user = await getCurrentUser();
+  // The site calls this on every load, so it doubles as the "active user"
+  // signal for the admin dashboard (throttled to one write an hour).
+  if (user) await touchLastSeen(user);
   return NextResponse.json({ user });
 }
 
