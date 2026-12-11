@@ -42,6 +42,7 @@ import { jevClientFromEnv } from '@/lib/quality/server';
 import { applyTokenChanges, prepareScreenshot, verifyTokens } from '@/lib/quality/verify-tokens';
 import { perf } from '@/lib/generator/perf-log';
 import { safeDiagnosticUrl } from '@/lib/security/diagnostics';
+import { storeUploadedScreenshot } from '@/lib/storage/screenshots';
 import { failGenerationJob, jobIsLive, RunNotLiveError, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
 const TAG = 'scrape-and-extract';
 const setJobStep = (jobId: string, step: string, stamps?: Partial<typeof generationJobs.$inferInsert>) =>
@@ -371,10 +372,25 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     // retried later or run from author-design-md as a future fallback.
   }
 
+  // Best-effort: persist the uploaded screenshot as the detail hero, the same
+  // way URL runs get a captured one. Inline (one resize + upload): the image is
+  // already here and too large to pass through the queue. Never fatal.
+  if (isUpload && job.imageData) {
+    const t0 = Date.now();
+    const url = await storeUploadedScreenshot({ imageBase64: job.imageData, key: bundleId });
+    if (url) {
+      await db
+        .update(bundles)
+        .set({ previewImageUrl: url })
+        .where(eq(bundles.id, bundleId))
+        .catch((err) => console.error('[scrape-and-extract] saving upload preview failed:', safeGenerationErrorDetail(err)));
+    }
+    perf('extract.upload-preview', url ? 'ok' : 'err', Date.now() - t0, { jobId });
+  }
+
   // Best-effort: capture + persist an above-the-fold screenshot for the detail
-  // hero. Fully off the critical path — skipped for uploads (no source page)
-  // and for scrapes that returned no screenshot; a failure to enqueue never
-  // affects generation.
+  // hero. Fully off the critical path — skipped for scrapes that returned no
+  // screenshot; a failure to enqueue never affects generation.
   if (!isUpload && scrape.screenshotUrl) {
     try {
       await enqueueTask('capture-screenshot', { bundleId, screenshotUrl: scrape.screenshotUrl });

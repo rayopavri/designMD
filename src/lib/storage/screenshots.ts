@@ -41,44 +41,87 @@ export async function captureAndStoreScreenshot({
       console.warn(`[screenshots] source fetch failed for ${safeDiagnosticUrl(screenshotUrl)}`);
       return null;
     }
-    const input = Buffer.from(screenshot.bytes);
-
-    const sharpMod = (await import('sharp')).default;
-    const webp = await sharpMod(input)
-      // Normalize to the 1200×750 (16:10) hero card. Firecrawl captures at a
-      // matching 1440×900 (16:10) viewport, so `cover` is a clean proportional
-      // downscale — it never slices the left/right edges. `position: 'top'`
-      // keeps the above-the-fold hero if a source ever arrives taller than 16:10
-      // (cropping the bottom, never the sides).
-      .resize(1200, 750, { fit: 'cover', position: 'top' })
-      .webp({ quality: 80 })
-      .toBuffer();
-
-    const path = `${key}.webp`;
-    const uploadUrl = `${base}/storage/v1/object/${BUCKET}/${path}`;
-    const up = await fetch(uploadUrl, {
-      method: 'POST',
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        'Content-Type': 'image/webp',
-        'x-upsert': 'true',
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      },
-      // Copy into a fresh Uint8Array: @types/node types Buffer as
-      // Buffer<ArrayBufferLike>, which doesn't satisfy fetch's BodyInit directly.
-      body: new Uint8Array(webp),
-      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
-    });
-    if (!up.ok) {
-      console.error(`[screenshots] upload failed with status ${up.status}`);
-      return null;
-    }
-    return `${base}/storage/v1/object/public/${BUCKET}/${path}`;
+    return await storeScreenshotBytes(Buffer.from(screenshot.bytes), key, { base, serviceKey });
   } catch (err) {
     console.error('[screenshots] capture failed:', safeDiagnosticErrorDetail(err));
     return null;
   }
+}
+
+/**
+ * Stores a screenshot the user uploaded (upload-mode generations) as the
+ * design skill's preview, exactly like a captured one. A desktop image is
+ * cropped from the top like a page capture; a phone screen (narrow, tall) is
+ * fitted whole on a transparent 16:10 canvas instead of being cut off.
+ * Returns the public URL or null; never throws.
+ */
+export async function storeUploadedScreenshot({
+  imageBase64,
+  key,
+}: {
+  imageBase64: string;
+  key: string;
+}): Promise<string | null> {
+  const base = env.SUPABASE_URL?.replace(/\/$/, '');
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base || !serviceKey) return null;
+  try {
+    const input = Buffer.from(imageBase64, 'base64');
+    if (input.length === 0 || input.length > MAX_SCREENSHOT_BYTES) return null;
+    return await storeScreenshotBytes(input, key, { base, serviceKey });
+  } catch (err) {
+    console.error('[screenshots] storing upload failed:', safeDiagnosticErrorDetail(err));
+    return null;
+  }
+}
+
+async function storeScreenshotBytes(
+  input: Buffer,
+  key: string,
+  { base, serviceKey }: { base: string; serviceKey: string },
+): Promise<string | null> {
+  const sharpMod = (await import('sharp')).default;
+  const meta = await sharpMod(input).metadata();
+  // A phone screen (narrow and tall) is shown whole; a desktop page, even a
+  // tall full-page capture, keeps its above-the-fold top.
+  const phone = (meta.width ?? 0) < 1000 && (meta.height ?? 0) > (meta.width ?? 0);
+  const webp = await sharpMod(input)
+    // Normalize to the 1200×750 (16:10) hero card. Firecrawl captures at a
+    // matching 1440×900 (16:10) viewport, so `cover` is a clean proportional
+    // downscale — it never slices the left/right edges. `position: 'top'`
+    // keeps the above-the-fold hero if a source arrives taller than 16:10
+    // (cropping the bottom, never the sides). Phone screenshots are fitted whole.
+    .resize(
+      1200,
+      750,
+      phone
+        ? { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }
+        : { fit: 'cover', position: 'top' },
+    )
+    .webp({ quality: 80 })
+    .toBuffer();
+
+  const path = `${key}.webp`;
+  const uploadUrl = `${base}/storage/v1/object/${BUCKET}/${path}`;
+  const up = await fetch(uploadUrl, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'image/webp',
+      'x-upsert': 'true',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    },
+    // Copy into a fresh Uint8Array: @types/node types Buffer as
+    // Buffer<ArrayBufferLike>, which doesn't satisfy fetch's BodyInit directly.
+    body: new Uint8Array(webp),
+    signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+  });
+  if (!up.ok) {
+    console.error(`[screenshots] upload failed with status ${up.status}`);
+    return null;
+  }
+  return `${base}/storage/v1/object/public/${BUCKET}/${path}`;
 }
 
 /**
