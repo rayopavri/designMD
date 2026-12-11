@@ -2,13 +2,10 @@ name: warm-db
 # Backup trigger: Vercel cron (vercel.json) is the primary caller of
 # /api/cron/warm-db every 5 minutes, because GitHub schedules are best-effort
 # and sometimes skipped. Every step is idempotent, so running from both is
-# safe. Hits /api/cron/warm-db every 5 minutes. Historically this kept Neon from
-# autosuspending; the project now runs on Supabase Postgres, which only pauses
-# after 7 days of inactivity, so the warmer is largely cosmetic. The load-bearing
-# job in this cron is the stuck-single-generate watchdog: it fails any
-# generation_jobs row that has been queued/running for more than 5 minutes
-# without an update (e.g. after a Vercel SIGKILL). Batch jobs are handled by
-# the separate supervise-batches cron.
+# safe. The cron checks the database, fails single runs whose dispatch was
+# lost (still queued past the run lease), drops screenshots from ended runs
+# and sends failure/volume alerts. Stalled running jobs are resumed or failed
+# by the separate supervise-batches cron.
 #
 # Set CRON_SECRET on Vercel and add the same value as a GitHub Actions secret
 # named CRON_SECRET so this workflow can authenticate.

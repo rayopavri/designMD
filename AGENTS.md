@@ -46,6 +46,7 @@ runtime changes.
 | `pnpm build` | `next build`. Imports `src/lib/env.ts`, which Zod-validates env **at import time**, so `DATABASE_URL` must be set or the build throws. |
 | `pnpm db:generate` | Drizzle diff of `schema.ts` vs the last snapshot → new migration file. Offline (no DB). Run after any schema change. |
 | `pnpm db:migrate` | Apply migrations (three-phase — see Database). Needs DB access. |
+| `pnpm db:check` | Database integration checks (`scripts/db-checks/`). Throwaway DB only: it writes rows. CI runs `db:migrate` twice plus this on a fresh Postgres; use `MIGRATE_SSL=disable` for a local one. |
 | `pnpm db:push` | Applies schema without a migration file — avoid on shared/prod DBs; it causes snapshot drift. |
 | `pnpm db:studio` / `pnpm db:seed` | Drizzle Studio / seed data. Need DB access. |
 | `pnpm search:build` | Rebuild the Orama search index (`scripts/build-search-index.ts`). |
@@ -123,6 +124,9 @@ Upstash Redis gates `/api/generate`: anonymous clients receive one free generati
 | Shell / nav | `src/components/ui/Shell.tsx` |
 | Migration runner + SQL phases | `scripts/migrate.ts`, `src/lib/db/migrations/` |
 | Database security / RLS | `docs/DATABASE-SECURITY.md` |
+| Restoring the database | `docs/RESTORE.md` |
+| Server error alerts | `src/instrumentation.ts`, `src/lib/monitoring/error-alert.ts` |
+| CI | `.github/workflows/ci.yml` |
 
 ---
 

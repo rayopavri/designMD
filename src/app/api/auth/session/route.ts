@@ -18,6 +18,22 @@ const BodySchema = z.object({
   idToken: z.string().min(10),
 });
 
+// Firebase error codes that mean the token itself was refused. Anything else
+// (network errors, auth/internal-error, key fetch failures) is our problem,
+// not the person's, and must not look like a bad token.
+const TOKEN_REJECTION_CODES = new Set([
+  'auth/argument-error',
+  'auth/id-token-expired',
+  'auth/id-token-revoked',
+  'auth/invalid-id-token',
+  'auth/user-disabled',
+  'auth/user-not-found',
+]);
+
+function firebaseErrorCode(err: unknown): string | null {
+  return err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : null;
+}
+
 function deriveProvider(firebaseProvider: string | undefined): 'google' | 'email' {
   if (firebaseProvider === 'google.com') return 'google';
   // password, emailLink, custom etc. all map to "email"
@@ -47,8 +63,14 @@ export async function POST(req: NextRequest) {
   let decoded;
   try {
     decoded = await auth.verifyIdToken(parsed.idToken, true);
-  } catch {
-    return NextResponse.json({ error: 'Invalid ID token' }, { status: 401 });
+  } catch (err) {
+    const code = firebaseErrorCode(err);
+    if (code && TOKEN_REJECTION_CODES.has(code)) {
+      console.info('[auth/session] ID token refused:', code);
+      return NextResponse.json({ error: 'Invalid ID token' }, { status: 401 });
+    }
+    console.error('[auth/session] ID token verification failed:', safeDiagnosticErrorDetail(err));
+    return NextResponse.json({ error: 'auth_unavailable' }, { status: 503 });
   }
 
   // 2. Mint a session cookie from the verified ID token.
@@ -57,8 +79,9 @@ export async function POST(req: NextRequest) {
     sessionCookie = await auth.createSessionCookie(parsed.idToken, {
       expiresIn: SESSION_DURATION_MS,
     });
-  } catch {
-    return NextResponse.json({ error: 'Failed to create session' }, { status: 500 });
+  } catch (err) {
+    console.error('[auth/session] session cookie creation failed:', safeDiagnosticErrorDetail(err));
+    return NextResponse.json({ error: 'auth_unavailable' }, { status: 503 });
   }
 
   // 3. Upsert the DB row so we have a local user record.

@@ -15,7 +15,7 @@
  * placeholder companion. Flips companion_status to 'ready' on success or
  * 'failed' on error.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { generateCompanionPrompt } from '@/lib/ai/generate-companion-prompt';
@@ -110,7 +110,9 @@ export async function runGenerateCompanion(payload: GenerateCompanionPayload): P
       .update(bundles)
       .set({
         companionPrompt: companion,
-        companionPromptVersion: 1,
+        // Each new companion bumps the version (first run starts at 0 → 1);
+        // in SQL so it never goes backwards after an admin regenerate.
+        companionPromptVersion: sql`${bundles.companionPromptVersion} + 1`,
         companionPromptUpdatedAt: new Date(),
         companionStatus: 'ready',
         updatedAt: new Date(),
@@ -132,7 +134,8 @@ async function markFailed(bundleId: string, reason: string): Promise<void> {
   await db
     .update(bundles)
     .set({ companionStatus: 'failed', updatedAt: new Date() })
-    .where(eq(bundles.id, bundleId));
+    // A failed re-run keeps the companion that is already there and working.
+    .where(and(eq(bundles.id, bundleId), ne(bundles.companionStatus, 'ready')));
 }
 
 async function stampJob(

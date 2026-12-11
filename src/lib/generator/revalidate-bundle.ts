@@ -12,8 +12,18 @@ import { invalidateSearchIndex } from '@/lib/search';
 
 export async function revalidateBundlePages(bundleId: string): Promise<void> {
   try {
-    const [row] = await db.select({ slug: bundles.slug }).from(bundles).where(eq(bundles.id, bundleId)).limit(1);
+    const [row] = await db
+      .select({ slug: bundles.slug, status: bundles.status })
+      .from(bundles)
+      .where(eq(bundles.id, bundleId))
+      .limit(1);
     if (!row) return;
+    // A published design skill also shows in the library listing, the home
+    // page and search (e.g. after a bulk-upload auto-publish or a re-run).
+    if (row.status === 'published') {
+      refreshAfterBundleChange([row.slug]);
+      return;
+    }
     revalidatePath(`/library/${row.slug}`);
     revalidatePath(`/library/${row.slug}/raw`);
   } catch (err) {
