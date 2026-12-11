@@ -107,7 +107,6 @@ export default function BackfillScreenshotsPage() {
             color: INK_ON_LIGHT,
             opacity: isRunning ? 0.6 : 1,
             cursor: isRunning ? "not-allowed" : "pointer",
-            boxShadow: `0 0 0 1px ${VIOLET}55, 0 10px 36px -10px ${VIOLET}88`,
           }}
         >
           {running === "fill" ? (

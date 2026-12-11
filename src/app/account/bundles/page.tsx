@@ -4,7 +4,7 @@ import { useRequireSignIn } from "@/hooks/useRequireSignIn";
 import { useEffect, useState } from "react";
 import { BUNDLES_CLAIMED_EVENT } from "@/hooks/useBundleDetail";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Loader2 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import {
   BG,
@@ -210,7 +210,7 @@ function OwnerActions({
           className="inline-flex items-center gap-1.5 text-[12px]"
           style={{ color: SUB }}
         >
-          <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: LIME }} aria-hidden />
+          <Loader2 className="h-3 w-3 animate-spin" style={{ color: SUB }} aria-hidden />
           {firstRun
             ? "Still being written… it will be ready here in a minute or two."
             : "Re-running… your current version stays until the new one is ready."}

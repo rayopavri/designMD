@@ -167,7 +167,6 @@ export function BulkActionBar({
               style={{
                 background: INK,
                 color: INK_ON_LIGHT,
-                boxShadow: `0 0 0 1px ${PEACH}55, 0 10px 28px -12px ${PEACH}66`,
               }}
             >
               {bulkRejectState === "rejecting" ? (

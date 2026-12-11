@@ -746,7 +746,6 @@ function DetailView({
               style={{
                 background: INK,
                 color: INK_ON_LIGHT,
-                boxShadow: `0 0 0 1px ${LIME}55, 0 10px 28px -12px ${LIME}66`,
               }}
             >
               {actionState === "publishing" ? (

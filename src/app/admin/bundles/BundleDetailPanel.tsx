@@ -686,7 +686,6 @@ export function BundleDetailPanel({
                 style={{
                   background: INK,
                   color: INK_ON_LIGHT,
-                  boxShadow: `0 0 0 1px ${LIME}55, 0 10px 28px -12px ${LIME}66`,
                 }}
               >
                 {actionState === "publishing" ? (
@@ -865,7 +864,6 @@ export function BundleDetailPanel({
                 style={{
                   background: INK,
                   color: INK_ON_LIGHT,
-                  boxShadow: `0 0 0 1px ${PEACH}55, 0 10px 28px -12px ${PEACH}66`,
                 }}
               >
                 {actionState === "rejecting" ? (
@@ -939,7 +937,6 @@ export function BundleDetailPanel({
                 style={{
                   background: INK,
                   color: INK_ON_LIGHT,
-                  boxShadow: `0 0 0 1px ${CYAN}55, 0 10px 28px -12px ${CYAN}66`,
                 }}
               >
                 {actionState === "rerunning-pipeline" ? (

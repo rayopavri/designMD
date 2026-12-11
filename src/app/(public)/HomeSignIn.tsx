@@ -76,13 +76,12 @@ export function HomeSignIn() {
             </p>
           </div>
 
-          {/* Right: auth card with violet glow */}
+          {/* Right: auth card */}
           <div
             className="rounded-xl border p-7"
             style={{
               borderColor: BORDER,
               background: SURFACE,
-              boxShadow: `0 0 0 1px ${VIOLET}11, 0 32px 64px -32px ${VIOLET}33`,
             }}
           >
             <AuthCard variant="compact" title="Sign in to UIUXskills" />

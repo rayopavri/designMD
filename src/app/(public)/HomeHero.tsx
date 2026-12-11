@@ -98,7 +98,6 @@ export function HomeHero() {
               style={{
                 background: INK,
                 color: INK_ON_LIGHT,
-                boxShadow: `0 0 0 1px ${VIOLET}55, 0 8px 28px -8px ${VIOLET}77`,
               }}
             >
               Generate from your URL

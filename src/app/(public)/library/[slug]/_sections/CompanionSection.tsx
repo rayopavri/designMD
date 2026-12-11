@@ -17,7 +17,7 @@ import { type Bundle } from "@/lib/ui-data/bundles";
 import { PreviewPane } from "./PreviewPane";
 import { COMPANION_GIVE_UP_MS } from "@/lib/generator/run-timing";
 import { openAuthModal } from "@/lib/ui-data/mockAuth";
-import { Lock } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 
 export type CompanionTab = "preview" | "design.md" | "companion";
 
@@ -155,11 +155,7 @@ function CompanionPending() {
       className="rounded-lg border p-8 flex flex-col items-center justify-center gap-3 text-center"
       style={{ borderColor: BORDER, background: SURFACE }}
     >
-      <span
-        className="inline-block h-2 w-2 rounded-full animate-pulse"
-        style={{ background: VIOLET }}
-        aria-hidden
-      />
+      <Loader2 className="h-4 w-4 animate-spin" style={{ color: VIOLET }} aria-hidden />
       <div className="text-[13.5px]" style={{ color: INK }}>
         Writing the companion prompt…
       </div>

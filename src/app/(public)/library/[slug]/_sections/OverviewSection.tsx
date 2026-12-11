@@ -49,15 +49,6 @@ export function OverviewSection({ bundle }: { bundle: Bundle }) {
               {bundle.sectionCoverage ? (
                 <SectionCoverage coverage={bundle.sectionCoverage} />
               ) : null}
-              <div className="h-1.5 mt-4 flex">
-                {bundle.palette.map((c, i) => (
-                  <span
-                    key={i}
-                    className="flex-1 first:rounded-l-sm last:rounded-r-sm"
-                    style={{ background: c }}
-                  />
-                ))}
-              </div>
             </div>
 
             {bundle.accessibilityNotes ? (
@@ -76,11 +67,10 @@ function AccessibilityNote({ notes }: { notes: string }) {
   return (
     <div className="rounded-xl border p-5" style={{ borderColor: BORDER, background: SURFACE }}>
       <div
-        className="text-[12px] mb-2.5 inline-flex items-center gap-2 font-medium"
+        className="text-[12px] mb-2.5 font-medium"
         style={{ color: MUTED }}
       >
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
-        accessibility advisory
+        Accessibility advisory
       </div>
       {summary ? (
         <p className="text-[13px] leading-[1.6]" style={{ color: SUB }}>

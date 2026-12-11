@@ -1,4 +1,4 @@
-import { ChevronRight, Search, Star, X } from "lucide-react";
+import { ChevronRight, Loader2, Search, Star, X } from "lucide-react";
 import {
   BG,
   BORDER,
@@ -218,10 +218,10 @@ export function BundleList({
                     <div className="flex items-center gap-2">
                       {/* Active pipeline indicator */}
                       {hasActiveJob ? (
-                        <span
-                          className="h-1.5 w-1.5 rounded-full animate-pulse shrink-0"
-                          style={{ background: CYAN }}
-                          title="Pipeline re-run in progress"
+                        <Loader2
+                          className="h-3 w-3 animate-spin shrink-0"
+                          style={{ color: CYAN }}
+                          aria-label="Pipeline re-run in progress"
                         />
                       ) : null}
                       <span

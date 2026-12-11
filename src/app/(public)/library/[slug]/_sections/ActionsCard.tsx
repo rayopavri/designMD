@@ -148,7 +148,6 @@ export function ActionsCard({
                     
                   }}
                 >
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: VIOLET }} />
                   {t}
                 </span>
               ))}
@@ -220,7 +219,6 @@ export function ActionsCard({
               style={{
                 background: INK,
                 color: INK_ON_LIGHT,
-                boxShadow: `0 0 0 1px ${VIOLET}55, 0 10px 36px -10px ${VIOLET}88`,
               }}
             >
               {gated && !signedIn ? `Sign in to use in ${toolLabel(tool)}` : `Use in ${toolLabel(tool)}`}
