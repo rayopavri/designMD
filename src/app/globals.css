@@ -2,19 +2,23 @@
 
 :root {
   color-scheme: dark;
+  /* Mirrors src/lib/ui-data/tokens.ts, which is the source of truth (inline
+     styles need hex there to append alpha). tokens.test.ts keeps the two equal. */
   --bg: #0A0A0B;
   --surface: #101012;
   --surface-2: #15151A;
-  --hover-card: #101013; /* HOVER_CARD in tokens.ts */
-  --hover-row: #16161A; /* HOVER_ROW in tokens.ts */
+  --hover-card: #101013;
+  --hover-row: #16161A;
   --ink: #F2F1EE;
   --sub: #8E8E94;
-  --faint: #5F5F66;
+  --muted: #85858C;
   --border: #1F1F23;
   --border-soft: #17171A;
   --violet: #8B7BFF;
   --lime: #C5E96A;
   --peach: #E0B868;
+  --danger: #E5484D;
+  --cyan: #6CC9E4;
   --sans: var(--font-sans), system-ui, -apple-system, sans-serif;
   --mono: var(--font-mono), ui-monospace, "SF Mono", monospace;
 }

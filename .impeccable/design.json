@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T18:43:30Z",
+  "title": "Design System: UIUXskills",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Specimen Violet",
+        "canonical": "#8B7BFF",
+        "tonalRamp": [
+          "#1E1840",
+          "#2E2566",
+          "#40348F",
+          "#5747BD",
+          "#7362E8",
+          "#8B7BFF",
+          "#B4A9FF",
+          "#E3DEFF"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Drawer Black",
+        "canonical": "#0A0A0B"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Drawer Lining",
+        "canonical": "#101012"
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Raised Lining",
+        "canonical": "#15151A"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Warm Ink",
+        "canonical": "#F2F1EE"
+      },
+      "sub": {
+        "role": "neutral",
+        "displayName": "Label Gray",
+        "canonical": "#8E8E94"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Gray",
+        "canonical": "#85858C"
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#1F1F23"
+      },
+      "border-soft": {
+        "role": "neutral",
+        "displayName": "Soft Hairline",
+        "canonical": "#17171A"
+      },
+      "lime": {
+        "role": "secondary",
+        "displayName": "Done Lime",
+        "canonical": "#C5E96A"
+      },
+      "peach": {
+        "role": "secondary",
+        "displayName": "Caution Peach",
+        "canonical": "#E0B868"
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Error Red",
+        "canonical": "#E5484D"
+      },
+      "cyan": {
+        "role": "secondary",
+        "displayName": "Admin Cyan",
+        "canonical": "#6CC9E4"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The home headline only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page h1s."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section h2s on detail pages."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Paragraphs, 36-42rem measure."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Card taglines and helper text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Sentence-case field, group and metadata labels."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Hex values, token names, file names, commands, timings."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sticky-bar",
+        "value": "0 12px 36px -12px rgba(0,0,0,0.6)",
+        "purpose": "Separates sticky admin action bars from scrolling content. The only shadow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-arrive",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Entrances (home headline brand word, 550ms)."
+      },
+      {
+        "name": "ease-leave",
+        "value": "cubic-bezier(0.7, 0, 0.84, 0)",
+        "purpose": "Exits, shorter than the entrance (280ms)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in a view.",
+      "html": "<button class=\"ds-btn-primary\">Generate from your URL</button>",
+      "css": ".ds-btn-primary{height:48px;padding:0 28px;border:0;border-radius:9999px;background:#F2F1EE;color:#0A0A0B;font:500 13.5px/1 'Schibsted Grotesk',system-ui,sans-serif;cursor:pointer;transition:opacity .15s}.ds-btn-primary:hover{opacity:.9}.ds-btn-primary:focus-visible{outline:2px solid #8B7BFF;outline-offset:2px}.ds-btn-primary:active{opacity:.8}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "A quiet alternative next to a primary.",
+      "html": "<button class=\"ds-btn-secondary\">Browse design skills</button>",
+      "css": ".ds-btn-secondary{height:48px;padding:0 28px;border:1px solid #1F1F23;border-radius:9999px;background:transparent;color:#8E8E94;font:500 13.5px/1 'Schibsted Grotesk',system-ui,sans-serif;cursor:pointer;transition:opacity .15s}.ds-btn-secondary:hover{opacity:.7}.ds-btn-secondary:focus-visible{outline:2px solid #8B7BFF;outline-offset:2px}"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "nav",
+      "refersTo": "segmented-active",
+      "description": "File tabs, tool picker, preview Dark/Light.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-on\">design.md</button><button>companion prompt</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:4px;padding:4px;border:1px solid #1F1F23;border-radius:9999px;background:#15151A}.ds-seg button{height:32px;padding:0 16px;border:0;border-radius:9999px;background:transparent;color:#8E8E94;font:400 12.5px/1 'Schibsted Grotesk',system-ui,sans-serif;cursor:pointer}.ds-seg button:hover{color:#F2F1EE}.ds-seg button:focus-visible{outline:2px solid #8B7BFF;outline-offset:2px}.ds-seg .ds-seg-on{background:#F2F1EE;color:#0A0A0B}"
+    },
+    {
+      "name": "Skill Card",
+      "kind": "card",
+      "refersTo": "card-skill",
+      "description": "Signature: a library entry led by the brand's real palette strip.",
+      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-strip\"><i style=\"background:#5E6AD2\"></i><i style=\"background:#141518\"></i><i style=\"background:#8A8F98\"></i><i style=\"background:#F7F8F8\"></i></span><b>Linear</b><span class=\"ds-tag-line\">Linear's dark geometric system</span><span class=\"ds-meta\"><span class=\"ds-tag\">SaaS / Web apps</span><span>4 tools \u00b7 just now</span></span></a>",
+      "css": ".ds-card{display:block;width:280px;padding:20px;background:#0A0A0B;border:1px solid #1F1F23;color:#F2F1EE;text-decoration:none;font-family:'Schibsted Grotesk',system-ui,sans-serif;transition:background .15s}.ds-card:hover{background:#101013}.ds-card:focus-visible{outline:2px solid #8B7BFF;outline-offset:2px}.ds-strip{display:flex;height:6px;margin-bottom:20px}.ds-strip i{flex:1}.ds-strip i:first-child{border-radius:2px 0 0 2px}.ds-strip i:last-child{border-radius:0 2px 2px 0}.ds-card b{display:block;font-weight:500;font-size:16px;margin-bottom:8px}.ds-tag-line{display:block;font-size:12.5px;color:#8E8E94;margin-bottom:16px}.ds-meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#85858C}.ds-tag{padding:2px 8px;border:1px solid #1F1F23;border-radius:4px;background:#15151A;color:#8E8E94}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text and email fields.",
+      "html": "<input class=\"ds-input\" placeholder=\"you@studio.com\">",
+      "css": ".ds-input{width:280px;height:44px;padding:0 12px;border:1px solid #1F1F23;border-radius:6px;background:#101012;color:#F2F1EE;font:400 13.5px 'Schibsted Grotesk',system-ui,sans-serif}.ds-input::placeholder{color:#85858C}.ds-input:focus-visible{outline:2px solid #8B7BFF;outline-offset:2px}"
+    },
+    {
+      "name": "Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Category and style chips.",
+      "html": "<span class=\"ds-chip\">dark-mode</span>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;padding:2px 8px;border:1px solid #1F1F23;border-radius:9999px;background:#15151A;color:#8E8E94;font:500 12px/1.4 'Schibsted Grotesk',system-ui,sans-serif}"
+    },
+    {
+      "name": "Code Panel",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "DESIGN.md and companion prompt reader.",
+      "html": "<div class=\"ds-code\"><div class=\"ds-code-bar\">linear / design.md</div><pre>colors:\n  primary: \"#5E6AD2\"</pre></div>",
+      "css": ".ds-code{width:360px;border:1px solid #1F1F23;border-radius:12px;background:#101012;overflow:hidden}.ds-code-bar{padding:10px 14px;border-bottom:1px solid #1F1F23;color:#8E8E94;font:400 12px 'JetBrains Mono',ui-monospace,monospace}.ds-code pre{margin:0;padding:14px;color:#F2F1EE;font:400 12.5px/1.7 'JetBrains Mono',ui-monospace,monospace}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Specimen Drawer",
+    "overview": "UIUXskills is a collector's cabinet of other people's design systems. The chrome is a dark, quiet drawer: near-black surfaces, warm off-white ink, hairline borders and one sans face. Then each drawer is pulled open on a specimen (Linear's indigo, Stripe's blurple, Ramp's yellow) and that specimen is the only loud thing on the page. The interface earns its character by holding real brand colour and real type well, not by decorating itself.\n\nThe incumbent look was a stock \"AI dev tool\" template: tracked-caps mono kickers over every heading, two-tone white-then-gray headlines, coloured glow halos and pulsing status dots. Those are rejected, and the Don'ts below name them. Monospace is kept, but only where the content is code or data.",
+    "keyCharacteristics": [
+      "Dark canvas (#0A0A0B) chosen for the use scene: people compare saturated brand palettes against it and paste the files into dark editors.",
+      "One sans family (Schibsted Grotesk) for everything a person reads; JetBrains Mono only for hex values, token names, file names, commands and timings.",
+      "Brand palettes are content. The palette strip on every skill card and the per-brand colour in the home headline are the signature.",
+      "Flat surfaces separated by hairlines and tone, not shadows."
+    ],
+    "rules": [
+      {
+        "name": "The Specimen Rule",
+        "body": "Saturated colour on a page belongs to the brand being shown. Chrome stays neutral, apart from violet for action and the status hues.",
+        "section": "colors"
+      },
+      {
+        "name": "The Contrast Floor Rule",
+        "body": "Text tokens must clear 4.5:1 on canvas, surface, raised surface and hover row. Check a new gray against #16161A before adding it.",
+        "section": "colors"
+      },
+      {
+        "name": "The 12px Floor Rule",
+        "body": "Nothing a person needs to read is smaller than 12px.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Labels are sentence case at normal tracking. No uppercase letter-spaced labels.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Is Data Rule",
+        "body": "If the text is not code, a value or a file name, it is set in the sans.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Glow Rule",
+        "body": "No coloured box-shadows or halos, on any control, in any state.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** let the brand being shown supply the colour: palette strips, token swatches, the per-brand headline word.",
+      "**Do** keep text at 12px or larger and labels in sentence case.",
+      "**Do** use JetBrains Mono only for code, values, file names, commands and timings.",
+      "**Do** separate surfaces with tone and hairlines (#1F1F23, #17171A).",
+      "**Do** check every new gray against the darkest hover row (#16161A) for 4.5:1.",
+      "**Do** bound any looping motion to under 5s, pause it off screen, on hover, on focus and in hidden tabs, and hold still under reduced motion."
+    ],
+    "donts": [
+      "**Don't** put a tracked-caps or monospace kicker above a heading.",
+      "**Don't** split a heading into a white line and a gray line.",
+      "**Don't** add coloured glows, halos or zero-offset colour shadows.",
+      "**Don't** use pulsing dots or decorative status lights. A status shown must be real and wired to data.",
+      "**Don't** show invented numbers: vote counts, version strings, coverage percentages or uptime that the system did not produce.",
+      "**Don't** put white text on Specimen Violet (3.3:1).",
+      "**Don't** repeat a label every card shares (\"Design skill\"), or decorate with Unicode glyphs in place of icons."
+    ]
+  }
+}
