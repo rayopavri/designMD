@@ -296,7 +296,10 @@ describe('buildAuthorUserPrompt', () => {
   });
 
   it('tells the author to label quoted copy by role when measured copy exists', () => {
-    assert.match(buildAuthorUserPrompt(input, ''), /label up to 3 of them by role/);
+    const prompt = buildAuthorUserPrompt(input, '');
+    assert.match(prompt, /up to 3 of `copy\.quotes` exactly as written \(fewer if fewer are given\), labelled by role/);
+    // No minimum count: a floor would push the model to invent copy.
+    assert.doesNotMatch(prompt, /2–4 of `copy\.quotes`/);
   });
 });
 

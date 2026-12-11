@@ -340,9 +340,9 @@ export function extractCompanionText<T extends { type: string }>(content: readon
 
 // A first line like "Here is the companion prompt:" or "Sure, here's…". A real
 // companion opens with "## Role", so a leading "Here…" line is always preamble.
-const PREAMBLE_LINE = /^(?:sure|okay|ok|certainly)?[,!.]?\s*here(?:'s|’s| is| are)\b[^\n]*(?:\n|$)/i;
+const PREAMBLE_LINE = /^(?:sure|okay|ok|certainly)?[,!.]?\s*here(?:'s|’s| is| are)\b[^\n]*(?:\r?\n|$)/i;
 // A single fence (``` / ```markdown / ```md) wrapping the whole output.
-const WRAPPING_FENCE = /^```(?:markdown|md)?[ \t]*\n([\s\S]*?)\n?```[ \t]*$/i;
+const WRAPPING_FENCE = /^```(?:markdown|md)?[ \t]*\r?\n([\s\S]*?)\r?\n?```[ \t]*$/i;
 
 /**
  * Cleans the model's text without changing its content: drops a leading

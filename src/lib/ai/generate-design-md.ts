@@ -573,7 +573,7 @@ export function measuredFactsBlock(facts: AuthorFacts): string[] {
       : 'Write no optional sections (no Motion, Responsive, Accessibility or Brand Assets & Channels).',
     'How to use the measured facts:',
     '- ## Content Style: base casing, CTA verbs, sentence length and person on `copy`, and quote',
-    '  2–4 of `copy.quotes` exactly as written; label up to 3 of them by role (CTA, error, empty',
+    '  up to 3 of `copy.quotes` exactly as written (fewer if fewer are given), labelled by role (CTA, error, empty',
     '  state, confirmation) only where the line plainly is one. Do not invent example copy.',
     '- ## Layout: name the spacing base unit and content width when given.',
     '- ## Typography: name the typeScale ratio (e.g. "Major Third, 1.25"), the display tracking and',

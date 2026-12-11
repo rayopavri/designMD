@@ -27,6 +27,11 @@ describe('normalizeCompanionOutput', () => {
     assert.equal(normalizeCompanionOutput(body), body);
   });
 
+  it('strips a wrapping fence and preamble with CRLF line endings', () => {
+    const crlf = 'Here is the companion prompt:\r\n```markdown\r\n' + body.replace(/\n/g, '\r\n') + '\r\n```';
+    assert.equal(normalizeCompanionOutput(crlf), body.replace(/\n/g, '\r\n'));
+  });
+
   it('strips a single markdown fence wrapping the whole output', () => {
     assert.equal(normalizeCompanionOutput('```markdown\n' + body + '\n```'), body);
     assert.equal(normalizeCompanionOutput('```\n' + body + '\n```\n'), body);
