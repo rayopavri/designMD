@@ -43,13 +43,6 @@
       "when": 1784564286065,
       "tag": "0005_enable_rls",
       "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1796958822388,
-      "tag": "0006_charming_vulcan",
-      "breakpoints": true
     }
   ]
 }
