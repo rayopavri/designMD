@@ -55,3 +55,6 @@ next-env.d.ts
 
 # agent skills config — internal marketing strategy, keep out of this public repo
 .agents/
+
+# generation benchmark output (scripts/bench-generation.ts)
+/bench-results/

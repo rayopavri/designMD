@@ -64,7 +64,9 @@ const PHASE_2_MARKDOWN_CAP = 40_000;
 // component / pricing pages) — the same `map({ search })` lever the re-run path
 // uses from gap analysis. rankDesignUrls still re-ranks afterward, so this only
 // widens the candidate set, never narrows correctness.
-const DEFAULT_DESIGN_SEARCH = 'design system colors typography components layout buttons';
+// Exported so scripts/bench-generation.ts scrapes exactly as fresh runs do.
+export const FRESH_RUN_SEARCH_QUERY: string | undefined =
+  'design system colors typography components layout buttons';
 
 export interface ScrapeAndExtractPayload {
   jobId: string;
@@ -144,7 +146,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   // default design-oriented search query so subpage discovery is biased toward
   // design-rich pages rather than generic links.
   if (!isUpload && !searchQuery) {
-    searchQuery = DEFAULT_DESIGN_SEARCH;
+    searchQuery = FRESH_RUN_SEARCH_QUERY;
   }
 
   let scrape: ScrapeResult;
