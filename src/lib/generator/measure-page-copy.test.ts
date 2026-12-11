@@ -50,10 +50,13 @@ test(
       const raw = await page.evaluate(MEASURE_PAGE_SCRIPT);
       const m = (typeof raw === 'string' ? JSON.parse(raw) : raw) as PageMeasurement;
 
-      // Real CTAs, including a link styled as a button with a hashed class.
-      // Not: nav and dropdown triggers, plain text links, tabindex="-1"
+      // Real CTAs, including links styled as buttons with hashed classes (a
+      // solid one, and a ghost one with a faint fill and inset ring).
+      // Not: nav and dropdown triggers, plain or highlighted text links, a
+      // padded link with no fill/border/shadow or only a transparent
+      // utility-CSS ring (box-shadow: 0 0 #0000), tabindex="-1"
       // buttons, or anything inside the decorative mockup / inert panel.
-      assert.deepEqual(m.copy?.ctas, ['Get started', 'Start building', 'Contact sales', 'Accept all cookies']);
+      assert.deepEqual(m.copy?.ctas, ['Get started', 'Start building', 'Request a demo', 'Contact sales', 'Accept all cookies']);
       // aria-hidden on the app root (modal open) does not hide the page copy,
       // but the mockup's own heading and paragraph are left out.
       assert.deepEqual(m.copy?.headings, [{ level: 1, text: 'Plan and build products' }]);
@@ -72,7 +75,7 @@ test(
       })()`);
       const raw2 = await page.evaluate(MEASURE_PAGE_SCRIPT);
       const m2 = (typeof raw2 === 'string' ? JSON.parse(raw2) : raw2) as PageMeasurement;
-      assert.deepEqual(m2.copy?.ctas, ['Get started', 'Start building', 'Contact sales']);
+      assert.deepEqual(m2.copy?.ctas, ['Get started', 'Start building', 'Request a demo', 'Contact sales']);
       assert.deepEqual(m2.copy?.headings, [{ level: 1, text: 'Plan and build products' }]);
       assert.deepEqual(m2.copy?.paragraphs, ['Teams plan, build and ship software with focus and speed every single day.']);
       // The hidden menu's "Get started" link is not nav, so analyzeCopy won't
