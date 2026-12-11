@@ -18,7 +18,7 @@ function Login() {
 
   // If already signed in, bounce straight to the destination.
   useEffect(() => {
-    if (user) router.push(postAuthDestination(returnTo));
+    if (user) router.replace(postAuthDestination(returnTo));
   }, [user, router, returnTo]);
 
   const paletteSwatches = [VIOLET, LIME, PEACH, CYAN, "#E89B9F"];

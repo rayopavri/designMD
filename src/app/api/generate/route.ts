@@ -22,7 +22,7 @@
  */
 import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
@@ -49,6 +49,7 @@ import {
 } from '@/lib/rate-limit';
 import { settleQuota, type SettleDeps } from '@/lib/rate-limit/settle';
 import { activeRunForBundle } from '@/lib/generator/active-run';
+import { failUnqueuedJob } from '@/lib/generator/job-steps';
 import {
   isMultipartFormData,
   MAX_GENERATE_MULTIPART_BYTES,
@@ -332,7 +333,7 @@ async function handleUrl(
     await enqueueTask('scrape-and-extract', { jobId: job.id });
   } catch (err) {
     console.error('[/api/generate] enqueueTask failed:', safeGenerationErrorDetail(err));
-    await failUnqueuedJob(job.id);
+    await failUnqueuedJob('/api/generate', job.id);
     return NextResponse.json({ error: 'queue_unavailable' }, { status: 503 });
   }
 
@@ -352,35 +353,29 @@ async function handleUpload(
   try {
     form = await req.formData();
   } catch {
-    return NextResponse.json({ error: 'Invalid multipart body' }, { status: 400 });
+    return NextResponse.json({ error: 'invalid_upload' }, { status: 400 });
   }
 
   const file = form.get('image');
   const brandNameRaw = form.get('brandName');
 
   if (!(file instanceof File)) {
-    return NextResponse.json({ error: 'image field is required' }, { status: 400 });
+    return NextResponse.json({ error: 'image_required' }, { status: 400 });
   }
   if (typeof brandNameRaw !== 'string' || !brandNameRaw.trim()) {
-    return NextResponse.json({ error: 'brandName is required' }, { status: 400 });
+    return NextResponse.json({ error: 'brand_name_required' }, { status: 400 });
   }
   const brandName = brandNameRaw.trim().slice(0, BRAND_NAME_MAX);
 
   if (!ALLOWED_UPLOAD_IMAGE_MIME_TYPES.has(file.type)) {
-    return NextResponse.json(
-      { error: `Unsupported image type ${file.type}. Use PNG, JPEG, or WebP.` },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: 'unsupported_image_type' }, { status: 400 });
   }
   const upload = await readValidatedImageUpload(file);
   if (!upload.ok && upload.error === 'image_too_large') {
-    return NextResponse.json(
-      { error: `Image must be 1 byte to 4 MB. Got ${file.size}.` },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: 'image_too_large' }, { status: 400 });
   }
   if (!upload.ok) {
-    return NextResponse.json({ error: 'Invalid image data' }, { status: 400 });
+    return NextResponse.json({ error: 'invalid_image' }, { status: 400 });
   }
   const buf = upload.input;
   const hash = createHash('sha256').update(buf).digest('hex');
@@ -451,7 +446,7 @@ async function handleUpload(
     await enqueueTask('scrape-and-extract', { jobId: job.id });
   } catch (err) {
     console.error('[/api/generate] upload enqueueTask failed:', safeGenerationErrorDetail(err));
-    await failUnqueuedJob(job.id);
+    await failUnqueuedJob('/api/generate', job.id);
     return NextResponse.json({ error: 'queue_unavailable' }, { status: 503 });
   }
   return NextResponse.json(
@@ -460,23 +455,6 @@ async function handleUpload(
   );
 }
 
-/**
- * A job whose queue message never went out would sit "queued" forever and be
- * handed back to every retry as if it were running. Mark it failed at once.
- */
-async function failUnqueuedJob(jobId: string): Promise<void> {
-  await db
-    .update(generationJobs)
-    .set({
-      status: 'failed',
-      errorStep: 'enqueueing',
-      errorMessage: 'Could not queue the run',
-      imageData: null,
-      updatedAt: new Date(),
-    })
-    .where(eq(generationJobs.id, jobId))
-    .catch((err) => console.error('[/api/generate] could not fail unqueued job:', safeGenerationErrorDetail(err)));
-}
 
 type ExistingBundle = ExistingBundleFacts & { id: string; slug: string };
 

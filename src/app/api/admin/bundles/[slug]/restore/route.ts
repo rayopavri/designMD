@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
-import { invalidateSearchIndex } from '@/lib/search';
+import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 
 export const runtime = 'nodejs';
 
@@ -87,6 +87,6 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     })
     .where(eq(bundles.id, existing.id));
 
-  invalidateSearchIndex();
+  refreshAfterBundleChange([slug, finalSlug]);
   return NextResponse.json({ ok: true, slug: finalSlug, status: target });
 }

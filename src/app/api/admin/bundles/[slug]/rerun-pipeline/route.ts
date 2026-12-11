@@ -15,15 +15,16 @@
  * enqueues it via QStash. The worker (scrape-and-extract.ts) branches
  * on targetBundleId to UPDATE the existing row instead of INSERTing.
  */
+import { activeRunForBundle } from '@/lib/generator/active-run';
+import { failUnqueuedJob, supersedeDeadRuns } from '@/lib/generator/job-steps';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
 import { enqueueTask } from '@/lib/queue';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
-import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 
 export const runtime = 'nodejs';
 
@@ -79,49 +80,16 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     );
   }
 
-  const [inFlight] = await db
-    .select({
-      id: generationJobs.id,
-      status: generationJobs.status,
-      updatedAt: generationJobs.updatedAt,
-    })
-    .from(generationJobs)
-    .where(
-      and(
-        eq(generationJobs.targetBundleId, bundle.id),
-        inArray(generationJobs.status, ['queued', 'running']),
-      ),
-    )
-    .limit(1);
-
+  // A live run (first run or re-run, within the lease) blocks a second one.
+  // A dead one is marked failed so it can't write over the replacement.
+  const inFlight = await activeRunForBundle(bundle.id);
   if (inFlight) {
-    // A running job with no DB update for 4+ min is considered stuck (the QStash
-    // worker was terminated before it wrote a terminal
-    // status, and the supervisor's 7-min reaper hasn't caught it yet). Allow the
-    // replacement by marking it failed first; queued jobs are always live.
-    const STUCK_THRESHOLD_MS = RUN_LEASE_MS;
-    const isStuck =
-      inFlight.status === 'running' &&
-      Date.now() - new Date(inFlight.updatedAt).getTime() > STUCK_THRESHOLD_MS;
-
-    if (!isStuck) {
-      return NextResponse.json(
-        { error: 'A re-run is already in flight for this bundle.', jobId: inFlight.id },
-        { status: 409 },
-      );
-    }
-
-    // Mark the stuck job failed so it no longer blocks the new run.
-    await db
-      .update(generationJobs)
-      .set({
-        status: 'failed',
-        errorStep: 'watchdog-superseded',
-        errorMessage: 'Superseded by manual re-run — no DB update for 4+ min.',
-        updatedAt: new Date(),
-      })
-      .where(eq(generationJobs.id, inFlight.id));
+    return NextResponse.json(
+      { error: 'A run is already in flight for this bundle.', jobId: inFlight.id },
+      { status: 409 },
+    );
   }
+  await supersedeDeadRuns(bundle.id, 'Superseded by manual re-run: no progress within the run lease.');
 
   const [job] = await db
     .insert(generationJobs)
@@ -144,6 +112,8 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     await enqueueTask('scrape-and-extract', { jobId: job.id, feedback });
   } catch (err) {
     console.error('[admin rerun] enqueue failed:', safeDiagnosticErrorDetail(err));
+    // Otherwise the never-started run would block every later re-run.
+    await failUnqueuedJob('admin rerun', job.id);
     return NextResponse.json({ error: 'Failed to enqueue pipeline task' }, { status: 502 });
   }
 

@@ -133,9 +133,16 @@ export function useBundleDetail(
       !b.previewImageUrl && !!b.url && isWithinLastMinutes(b.updatedAt, 10);
 
     if (!companionPending && !screenshotPending) return;
-    // ~4 min at 3s cadence: longer than the companion worker's 3-minute budget.
-    const MAX_POLL_ATTEMPTS = 80;
-    if (pollAttemptsRef.current >= MAX_POLL_ATTEMPTS) return;
+    // A companion can legitimately arrive late: a lost one is re-sent by the
+    // supervisor after the run lease (~7 min). So while it may still come,
+    // keep checking until the give-up time: every 3s at first, then every
+    // 15s. The last check after that time re-renders the page, which then
+    // shows the "isn't coming" message. Screenshot-only waits keep the
+    // attempt cap (~4 min at 3s) as their backstop.
+    const MAX_SCREENSHOT_POLLS = 80;
+    if (!companionPending && pollAttemptsRef.current >= MAX_SCREENSHOT_POLLS) return;
+    const sinceUpdate = b.updatedAt ? Date.now() - new Date(b.updatedAt).getTime() : 0;
+    const delay = companionPending && sinceUpdate > 4 * 60_000 ? 15_000 : 3000;
 
     let cancelled = false;
     const timeout = window.setTimeout(async () => {
@@ -154,7 +161,7 @@ export function useBundleDetail(
       } catch {
         if (!cancelled) setRetryTick((t) => t + 1);
       }
-    }, 3000);
+    }, delay);
     return () => {
       cancelled = true;
       clearTimeout(timeout);

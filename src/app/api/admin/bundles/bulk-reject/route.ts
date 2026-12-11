@@ -14,7 +14,7 @@ import { inArray } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
-import { invalidateSearchIndex } from '@/lib/search';
+import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 
 export const runtime = 'nodejs';
 
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
         updatedAt: new Date(),
       })
       .where(inArray(bundles.id, ids));
-    invalidateSearchIndex();
+    refreshAfterBundleChange(toReject.map((r) => r.slug));
   }
 
   return NextResponse.json({ ok: true, rejected: toReject.length, skipped, notFound });

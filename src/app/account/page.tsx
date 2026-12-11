@@ -1,18 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRequireSignIn } from "@/hooks/useRequireSignIn";
+import { useState } from "react";
 import { BG, BORDER, BORDER_SOFT, DANGER, INK, MONO, MUTED, SUB } from "@/lib/ui-data/tokens";
-import { deleteAccount, useAuth } from "@/lib/ui-data/mockAuth";
+import { deleteAccount } from "@/lib/ui-data/mockAuth";
 
 function Account() {
-  const { user } = useAuth();
-  const router = useRouter();
-  const location = usePathname();
+  const { user } = useRequireSignIn("/account");
 
-  useEffect(() => {
-    if (!user) router.push(`/login?returnTo=${encodeURIComponent(location || "/account")}`);
-  }, [user, router, location]);
 
   if (!user) return null;
 
@@ -76,7 +71,6 @@ function Account() {
 }
 
 function DeleteAccount() {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,7 +81,7 @@ function DeleteAccount() {
     setError(null);
     const result = await deleteAccount();
     if (result.ok) {
-      router.replace("/?account=deleted");
+      window.location.replace("/");
       return;
     }
     setBusy(false);

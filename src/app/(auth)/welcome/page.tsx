@@ -36,20 +36,21 @@ function Welcome() {
     () => safeInternalPath(new URLSearchParams(search).get("returnTo"), "/generate"),
     [search],
   );
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
 
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [handle, setHandle] = useState(user?.handle ?? "");
   const [tools, setTools] = useState<string[]>(user?.preferredTools ?? []);
 
   useEffect(() => {
+    if (loading) return;
     if (!user) {
-      router.push(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+      router.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
     // Onboarding is strictly first-run. Returning users skip straight through.
-    if (hasSeenWelcome(user.id)) router.push(returnTo);
-  }, [user, router, returnTo]);
+    if (hasSeenWelcome(user.id)) router.replace(returnTo);
+  }, [user, loading, router, returnTo]);
 
   function toggleTool(id: string) {
     setTools((prev) => {

@@ -1,8 +1,10 @@
 /**
  * Job bookkeeping shared by the pipeline workers (scrape-and-extract,
- * author-design-md). One copy, so the workers can't drift apart again.
+ * author-design-md) and the routes that start runs. One copy, so they can't
+ * drift apart again.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, or } from 'drizzle-orm';
+import { RUN_LEASE_MS } from './run-timing';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { dispatchReady } from '@/lib/generator/batch';
@@ -81,4 +83,44 @@ async function archiveEmptyDraft(tag: string, bundleId: string): Promise<void> {
   } catch (err) {
     console.error(`[${tag}] archiving empty draft ${bundleId} failed:`, safeGenerationErrorDetail(err));
   }
+}
+
+/**
+ * A run whose queue message never went out would sit "queued" and block
+ * re-runs, Submit and Publish until the cleanup cron expired it. Mark it
+ * failed at once. Never throws: the caller is already answering with an error.
+ */
+export async function failUnqueuedJob(tag: string, jobId: string): Promise<void> {
+  try {
+    await db
+      .update(generationJobs)
+      .set({
+        status: 'failed',
+        errorStep: 'enqueueing',
+        errorMessage: 'Could not queue the run',
+        imageData: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(generationJobs.id, jobId));
+  } catch (err) {
+    console.error(`[${tag}] could not mark unqueued job failed:`, safeGenerationErrorDetail(err));
+  }
+}
+
+/**
+ * Runs for this bundle that are queued/running but silent past the lease are
+ * dead. Mark them failed before starting a replacement, so a late wake-up can
+ * never write over the new run.
+ */
+export async function supersedeDeadRuns(bundleId: string, reason: string): Promise<void> {
+  await db
+    .update(generationJobs)
+    .set({ status: 'failed', errorStep: 'watchdog-superseded', errorMessage: reason, updatedAt: new Date() })
+    .where(
+      and(
+        or(eq(generationJobs.targetBundleId, bundleId), eq(generationJobs.resultBundleId, bundleId)),
+        inArray(generationJobs.status, ['queued', 'running']),
+        lte(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
+      ),
+    );
 }

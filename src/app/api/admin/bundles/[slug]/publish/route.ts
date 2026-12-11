@@ -8,15 +8,14 @@
  * Body: { reviewNotes?: string }
  */
 import { activeRunForBundle } from '@/lib/generator/active-run';
-import { revalidatePath } from 'next/cache';
 import { publishedSlug } from '@/lib/generator/slug';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
-import { bundles, generationJobs } from '@/lib/db/schema';
+import { bundles } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
-import { invalidateSearchIndex } from '@/lib/search';
+import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 
 export const runtime = 'nodejs';
 
@@ -111,12 +110,9 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     })
     .where(eq(bundles.id, existing.id));
 
-  invalidateSearchIndex();
-  // The detail page is cached for a few minutes; drop it so the "draft"
-  // banner disappears as soon as the editor confirms.
-  for (const path of new Set([slug, finalSlug])) {
-    revalidatePath(`/library/${path}`);
-    revalidatePath(`/library/${path}/raw`);
-  }
+  // The detail page is cached for a few minutes; drop it (both addresses) so
+  // the "draft" banner disappears as soon as the editor confirms, and refresh
+  // the listings and search so it shows up there too.
+  refreshAfterBundleChange([slug, finalSlug]);
   return NextResponse.json({ ok: true, slug: finalSlug });
 }

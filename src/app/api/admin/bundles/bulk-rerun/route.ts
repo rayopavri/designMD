@@ -45,7 +45,7 @@ const BodySchema = z
     message: 'Provide either `slugs` (non-empty) or `all: true`.',
   });
 
-type SkipReason = 'noSourceUrl' | 'uploadSource' | 'alreadyInFlight' | 'notFound';
+type SkipReason = 'noSourceUrl' | 'uploadSource' | 'alreadyInFlight' | 'notFound' | 'queueFailed';
 type Outcome =
   | { slug: string; status: 'enqueued'; jobId: string; bundleId: string; delaySeconds: number }
   | { slug: string; status: 'skipped'; reason: SkipReason };
@@ -202,7 +202,7 @@ export async function POST(req: NextRequest) {
           updatedAt: new Date(),
         })
         .where(eq(generationJobs.id, job.id));
-      return { slug: bundle.slug, status: 'skipped' as const, reason: 'notFound' as SkipReason };
+      return { slug: bundle.slug, status: 'skipped' as const, reason: 'queueFailed' as SkipReason };
     }
 
     return {

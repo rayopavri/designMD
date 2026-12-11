@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { invalidateSearchIndex } from '@/lib/search';
 
 export async function revalidateBundlePages(bundleId: string): Promise<void> {
   try {
@@ -18,4 +19,25 @@ export async function revalidateBundlePages(bundleId: string): Promise<void> {
   } catch (err) {
     console.warn('[revalidate-bundle] could not refresh cached pages:', safeDiagnosticErrorDetail(err));
   }
+}
+
+/**
+ * After an editor or owner changes a design skill's status or content: drop
+ * its cached pages (every slug it had, e.g. before and after publish), the
+ * library listing and the home page, and the search index. Without this an
+ * archived or deleted design skill stayed visible at its address for up to
+ * 5 minutes, and its raw DESIGN.md for up to an hour.
+ */
+export function refreshAfterBundleChange(slugs: Array<string | null | undefined>): void {
+  try {
+    for (const slug of new Set(slugs.filter((s): s is string => Boolean(s)))) {
+      revalidatePath(`/library/${slug}`);
+      revalidatePath(`/library/${slug}/raw`);
+    }
+    revalidatePath('/library');
+    revalidatePath('/');
+  } catch (err) {
+    console.warn('[revalidate-bundle] could not refresh cached pages:', safeDiagnosticErrorDetail(err));
+  }
+  invalidateSearchIndex();
 }

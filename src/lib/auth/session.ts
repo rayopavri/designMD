@@ -10,6 +10,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { users, type User } from '@/lib/db/schema';
 import { adminAuth } from './firebase-admin';
+import { isOrdinarySessionError } from './session-errors';
+import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 
 export const SESSION_COOKIE = '__session';
 // 5 days — within Firebase's 1–14 day allowed range.
@@ -30,8 +32,13 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       .where(eq(users.firebaseUid, decoded.uid))
       .limit(1);
     return row ?? null;
-  } catch {
-    // Invalid / expired cookie — treat as logged out.
+  } catch (err) {
+    // An expired, revoked or malformed cookie just means "signed out". Any
+    // other failure is ours (admin credentials, a module that failed to load,
+    // the database): still treated as signed out, but logged so it is seen.
+    if (!isOrdinarySessionError(err)) {
+      console.error('[auth] session check failed on our side:', safeDiagnosticErrorDetail(err));
+    }
     return null;
   }
 }

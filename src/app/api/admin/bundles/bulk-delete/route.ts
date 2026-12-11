@@ -23,7 +23,7 @@ import {
   discoveryCandidates,
 } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
-import { invalidateSearchIndex } from '@/lib/search';
+import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 
 export const runtime = 'nodejs';
 
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
 
   await db.delete(bundles).where(inArray(bundles.id, ids));
 
-  invalidateSearchIndex();
+  refreshAfterBundleChange(found.map((r) => r.slug));
 
   return NextResponse.json({ ok: true, deleted: found.length, notFound });
 }

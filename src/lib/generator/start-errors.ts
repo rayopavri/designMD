@@ -7,6 +7,14 @@ const OUR_SIDE =
 const START_ERROR_MESSAGES: Record<string, string> = {
   invalid_request: "That doesn't look like a website we can open. Check the address, e.g. stripe.com.",
   payload_too_large: "This screenshot is too large to upload. Try a smaller image (under 4 MB).",
+  // Screenshot uploads.
+  invalid_upload: "That upload didn't come through. Pick the screenshot again and retry.",
+  image_required: "Pick a screenshot to upload.",
+  brand_name_required: "Give the brand a name so we can title the design skill.",
+  unsupported_image_type: "That image type isn't supported. Use a PNG, JPEG or WebP screenshot.",
+  image_too_large: "This screenshot is too large to upload. Try a smaller image (under 4 MB).",
+  invalid_image:
+    "We couldn't read that image. It may be damaged, or a format like HEIC. Save it as PNG or JPEG and try again.",
   rate_limit_unavailable: OUR_SIDE,
   database_unavailable: OUR_SIDE,
   queue_unavailable: OUR_SIDE,

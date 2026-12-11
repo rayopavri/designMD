@@ -383,7 +383,12 @@ export async function signOut() {
 }
 
 // --- Account deletion ---
-/** Deletes the account on the server, then signs this browser out. */
+/**
+ * Deletes the account on the server and signs Firebase out in this browser.
+ * The caller then does a full page load, which starts from a signed-out state
+ * (the session cookie is already cleared) without the "must be signed in"
+ * redirect to /login firing first.
+ */
 export async function deleteAccount(): Promise<{ ok: true } | { ok: false; message: string }> {
   let res: Response;
   try {
@@ -404,7 +409,6 @@ export async function deleteAccount(): Promise<{ ok: true } | { ok: false; messa
   } catch {
     // The server session is already gone.
   }
-  setState({ user: null, isFirstSignIn: false });
   return { ok: true };
 }
 

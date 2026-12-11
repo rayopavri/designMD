@@ -1,8 +1,8 @@
 "use client";
 
+import { useRequireSignIn } from "@/hooks/useRequireSignIn";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { SectionLabel } from "@/components/ui/Shell";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -16,7 +16,6 @@ import {
   SUB,
   SURFACE,
 } from "@/lib/ui-data/tokens";
-import { useAuth } from "@/lib/ui-data/mockAuth";
 
 interface FavoriteBundle {
   id: string;
@@ -160,17 +159,10 @@ function EmptyState() {
 }
 
 function YourFavorites() {
-  const { user } = useAuth();
-  const router = useRouter();
-  const location = usePathname();
+  const { user } = useRequireSignIn("/account/favorites");
   const [items, setItems] = useState<FavoriteBundle[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!user) {
-      router.push(`/login?returnTo=${encodeURIComponent(location || "/account/favorites")}`);
-    }
-  }, [user, router, location]);
 
   useEffect(() => {
     if (!user) return;

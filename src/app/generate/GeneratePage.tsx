@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Globe, Image as ImageIcon, Loader2, RefreshCw, Upload, X as XIcon } from "lucide-react";
+import { Check, Globe, Image as ImageIcon, Loader2, RefreshCw } from "lucide-react";
 import { SectionLabel } from "@/components/ui/Shell";
 import { saveActiveGenJob, clearActiveGenJob, readStoredJob } from "@/hooks/useActiveGenJob";
 import {
@@ -43,6 +43,9 @@ import { useStepTimer } from "./useStepTimer";
 import { NETWORK_ERROR_MESSAGE, existingBundleMessage, rateLimitSignInPrompt, startErrorMessage } from "@/lib/generator/start-errors";
 
 type Status = "idle" | "running" | "done" | "failed";
+
+// The image types the server accepts (ALLOWED_UPLOAD_IMAGE_MIME_TYPES).
+const UPLOADABLE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 /** Anyone can run the generator and see metadata for the resulting draft;
  * the draft body itself is blurred until they sign in. Keeping a single
@@ -170,6 +173,16 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     setUploadPreview(null);
     try {
       const result = await compressImageForUpload(raw);
+      // Small PNG/JPEG/WebP files pass through as they are and big ones are
+      // re-encoded; anything else (GIF, HEIC, BMP…) the server would refuse.
+      if (!UPLOADABLE_TYPES.has(result.file.type)) {
+        setValidation(
+          result.didCompress
+            ? "That image type isn't supported. Use a PNG, JPEG or WebP screenshot."
+            : "We couldn't read that image. Save it as PNG or JPEG and try again.",
+        );
+        return;
+      }
       setUploadFile(result.file);
       setUploadPreview(URL.createObjectURL(result.file));
       if (result.file.size > MAX_UPLOAD_BYTES) {
@@ -331,6 +344,17 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     }
   }
 
+  // The short "Done" pause before opening the result. Cancelled by reset and
+  // on leaving the page, so it can't pull someone away from what they did next.
+  const redirectTimerRef = useRef<number | null>(null);
+  function cancelRedirect() {
+    if (redirectTimerRef.current !== null) {
+      clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = null;
+    }
+  }
+  useEffect(() => cancelRedirect, []);
+
   const poller = useJobPoller({
     onUpdate: applyJobUpdate,
     onCompleted: (job) => {
@@ -342,7 +366,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       // banner. Brief delay lets the user see the "Done" state.
       if (job.resultBundleSlug) {
         const slug = job.resultBundleSlug;
-        window.setTimeout(() => {
+        redirectTimerRef.current = window.setTimeout(() => {
+          redirectTimerRef.current = null;
           navigate(`/library/${slug}`);
         }, 600);
       }
@@ -395,6 +420,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
 
   function reset({ keepJob = false }: { keepJob?: boolean } = {}) {
     stopPolling();
+    cancelRedirect();
     if (!keepJob) clearActiveGenJob();
     setBackgroundMsg(null);
     setStatus("idle");
@@ -604,10 +630,10 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                 <button
                   type="button"
                   onClick={() => {
+                    // Start the upload from a clean slate: no leftover steps
+                    // or timings from the failed URL run.
+                    reset();
                     setBundleMode("upload");
-                    setStatus("idle");
-                    setErrorMsg(null);
-                    setErrorCode(null);
                   }}
                   className="shrink-0 underline underline-offset-4"
                   style={{ color: INK }}

@@ -10,6 +10,7 @@
  * Status changes go through the dedicated archive/restore/publish/reject
  * endpoints so each transition is explicit and auditable.
  */
+import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 import { NextResponse, type NextRequest } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -293,6 +294,8 @@ export async function PATCH(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ error: 'Update failed' }, { status: 500 });
   }
 
+  // Edits show up at once on the page, in listings and in search.
+  refreshAfterBundleChange([slug]);
   const row = await loadBundle(slug);
   return NextResponse.json({ data: row });
 }

@@ -16,9 +16,8 @@
  *     draft in place (same address). Only for drafts made from a URL, and
  *     counted against the owner's hourly generation limit.
  */
-import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
@@ -26,12 +25,12 @@ import { requireAuth } from '@/lib/auth/session';
 import { enqueueTask } from '@/lib/queue';
 import { rateLimitGenerate, refundSignedInRun, releaseDailyRun } from '@/lib/rate-limit';
 import { startErrorMessage } from '@/lib/generator/start-errors';
-import { invalidateSearchIndex } from '@/lib/search';
+import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { checkOwnerAction, checkSubmitQuality } from '@/lib/generator/owner-actions';
 import { draftSlug } from '@/lib/generator/slug';
 import { activeRunForBundle } from '@/lib/generator/active-run';
-import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
+import { failUnqueuedJob, supersedeDeadRuns } from '@/lib/generator/job-steps';
 import { UUID_RE } from '@/lib/security/uuid';
 
 export const runtime = 'nodejs';
@@ -145,7 +144,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
         { status: 409 },
       );
     }
-    revalidatePath(`/library/${bundle.slug}`);
+    refreshAfterBundleChange([bundle.slug]);
     return NextResponse.json({ ok: true, action });
   }
 
@@ -170,30 +169,13 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
       );
     }
     const updatedSlug = updated[0].slug;
-    invalidateSearchIndex();
-    revalidatePath(`/library/${bundle.slug}`);
-    revalidatePath(`/library/${bundle.slug}/raw`);
-    revalidatePath('/library');
+    refreshAfterBundleChange([bundle.slug, updatedSlug]);
     return NextResponse.json({ ok: true, action, slug: updatedSlug });
   }
 
   // regenerate. A run silent past the lease is dead (activeRunForBundle
   // ignored it above): mark it failed so it can never write over the new one.
-  await db
-    .update(generationJobs)
-    .set({
-      status: 'failed',
-      errorStep: 'watchdog-superseded',
-      errorMessage: 'Superseded by owner re-run: no progress within the run lease.',
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        or(eq(generationJobs.targetBundleId, bundle.id), eq(generationJobs.resultBundleId, bundle.id)),
-        inArray(generationJobs.status, ['queued', 'running']),
-        lte(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
-      ),
-    );
+  await supersedeDeadRuns(bundle.id, 'Superseded by owner re-run: no progress within the run lease.');
 
   // Only spend the owner's hourly quota once a run is really going to start.
   const rl = await rateLimitGenerate({ req, userId: user.id, isEditor: user.isEditor, anonToken: null });
@@ -263,11 +245,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
   } catch (err) {
     console.error('[me/bundles actions] enqueue failed:', safeDiagnosticErrorDetail(err));
     // Otherwise this never-started run would block Submit and Re-run.
-    await db
-      .update(generationJobs)
-      .set({ status: 'failed', errorStep: 'enqueueing', errorMessage: 'Could not queue the run', updatedAt: new Date() })
-      .where(eq(generationJobs.id, job.id))
-      .catch(() => {});
+    await failUnqueuedJob('me/bundles actions', job.id);
     await giveBackRun();
     return NextResponse.json(
       { error: 'queue_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
