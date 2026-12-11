@@ -17,12 +17,13 @@ import {
   VIOLET,
 } from "@/lib/ui-data/tokens";
 
-type SortKey = "joined" | "bundles" | "downloads" | "likes";
+type SortKey = "joined" | "bundles" | "downloads" | "likes" | "workedVotes";
 
 const SORTS: Array<{ key: SortKey; label: string }> = [
   { key: "bundles", label: "Most skills" },
   { key: "downloads", label: "Most downloads" },
   { key: "likes", label: "Most likes" },
+  { key: "workedVotes", label: "Most worked votes" },
   { key: "joined", label: "Newest" },
 ];
 
@@ -38,6 +39,17 @@ function sortUsers(rows: AdminUserRow[], key: SortKey): AdminUserRow[] {
     return b.totals[key] - a.totals[key];
   });
   return copy;
+}
+
+/** "8 / 10" worked votes, with the share that worked; "—" when nobody voted. */
+function WorkedVotes({ worked, total }: { worked: number; total: number }) {
+  if (total === 0) return <span style={{ color: MUTED }}>—</span>;
+  return (
+    <span title={`${worked} of ${total} voters said it worked`}>
+      {fmtNum(worked)}
+      <span style={{ color: MUTED }}> / {fmtNum(total)}</span>
+    </span>
+  );
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -87,12 +99,13 @@ export function UsersDashboard({ data }: { data: AdminDashboardData }) {
         Every account, the DESIGN.md skills it generated, and how they are used.
       </p>
 
-      <div className="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <Stat label="Users" value={data.totals.users} />
         <Stat label="DESIGN.md" value={data.totals.bundles} />
         <Stat label="Downloads" value={data.totals.downloads} />
         <Stat label="Copies" value={data.totals.copies} />
         <Stat label="Likes" value={data.totals.likes} />
+        <Stat label="Worked votes" value={data.totals.workedVotes} />
       </div>
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -136,12 +149,15 @@ export function UsersDashboard({ data }: { data: AdminDashboardData }) {
               <th className="px-3 py-2.5 font-normal text-right">Downloads</th>
               <th className="px-3 py-2.5 font-normal text-right">Copies</th>
               <th className="px-3 py-2.5 font-normal text-right">Likes</th>
+              <th className="px-3 py-2.5 font-normal text-right" title="Votes that said it worked / all votes">
+                Worked
+              </th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-3 py-8 text-center" style={{ color: SUB }}>
+                <td colSpan={8} className="px-3 py-8 text-center" style={{ color: SUB }}>
                   No users match.
                 </td>
               </tr>
@@ -189,6 +205,9 @@ export function UsersDashboard({ data }: { data: AdminDashboardData }) {
                     <td className="px-3 py-2.5 text-right tabular-nums">{fmtNum(u.totals.downloads)}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{fmtNum(u.totals.copies)}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{fmtNum(u.totals.likes)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
+                      <WorkedVotes worked={u.totals.workedVotes} total={u.totals.votes} />
+                    </td>
                   </tr>
                   {isOpen
                     ? u.bundles.map((b) => (
@@ -220,6 +239,9 @@ export function UsersDashboard({ data }: { data: AdminDashboardData }) {
                           <td className="px-3 py-2 text-right tabular-nums">{fmtNum(b.downloadCount)}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{fmtNum(b.copyCount)}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{fmtNum(b.likeCount)}</td>
+                          <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
+                            <WorkedVotes worked={b.workedVoteCount} total={b.voteCount} />
+                          </td>
                         </tr>
                       ))
                     : null}

@@ -17,8 +17,22 @@ export interface AdminBundleRow {
   downloadCount: number;
   copyCount: number;
   likeCount: number;
+  /** "Did this work?" votes: total, and how many said it worked. */
+  voteCount: number;
+  workedVoteCount: number;
   createdAt: string;
 }
+
+export interface Totals {
+  bundles: number;
+  downloads: number;
+  copies: number;
+  likes: number;
+  votes: number;
+  workedVotes: number;
+}
+
+const EMPTY_TOTALS: Totals = { bundles: 0, downloads: 0, copies: 0, likes: 0, votes: 0, workedVotes: 0 };
 
 export interface AdminUserRow {
   id: string | null;
@@ -28,29 +42,25 @@ export interface AdminUserRow {
   createdAt: string | null;
   lastSeenAt: string | null;
   bundles: AdminBundleRow[];
-  totals: { bundles: number; downloads: number; copies: number; likes: number };
+  totals: Totals;
 }
 
 export interface AdminDashboardData {
   users: AdminUserRow[];
-  totals: {
-    users: number;
-    bundles: number;
-    downloads: number;
-    copies: number;
-    likes: number;
-  };
+  totals: Totals & { users: number };
 }
 
-function sumTotals(rows: AdminBundleRow[]) {
+function sumTotals(rows: AdminBundleRow[]): Totals {
   return rows.reduce(
     (t, b) => ({
       bundles: t.bundles + 1,
       downloads: t.downloads + b.downloadCount,
       copies: t.copies + b.copyCount,
       likes: t.likes + b.likeCount,
+      votes: t.votes + b.voteCount,
+      workedVotes: t.workedVotes + b.workedVoteCount,
     }),
-    { bundles: 0, downloads: 0, copies: 0, likes: 0 },
+    EMPTY_TOTALS,
   );
 }
 
@@ -77,6 +87,8 @@ export async function getAdminDashboard(): Promise<AdminDashboardData> {
         sourceDomain: bundles.sourceDomain,
         downloadCount: bundles.downloadCount,
         copyCount: bundles.copyCount,
+        voteCount: bundles.voteCount,
+        workedVoteCount: bundles.positiveVoteCount,
         createdBy: bundles.createdBy,
         createdAt: bundles.createdAt,
         likeCount: count(userFavorites.id),
@@ -99,6 +111,8 @@ export async function getAdminDashboard(): Promise<AdminDashboardData> {
       downloadCount: b.downloadCount,
       copyCount: b.copyCount,
       likeCount: Number(b.likeCount),
+      voteCount: b.voteCount,
+      workedVoteCount: b.workedVoteCount,
       createdAt: b.createdAt.toISOString(),
     });
     byOwner.set(b.createdBy, list);
@@ -137,15 +151,7 @@ export async function getAdminDashboard(): Promise<AdminDashboardData> {
     });
   }
 
-  const all = result.reduce(
-    (t, u) => ({
-      bundles: t.bundles + u.totals.bundles,
-      downloads: t.downloads + u.totals.downloads,
-      copies: t.copies + u.totals.copies,
-      likes: t.likes + u.totals.likes,
-    }),
-    { bundles: 0, downloads: 0, copies: 0, likes: 0 },
-  );
+  const all = sumTotals(result.flatMap((u) => u.bundles));
 
   return { users: result, totals: { users: userRows.length, ...all } };
 }
