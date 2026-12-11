@@ -6,8 +6,16 @@ import { findDosAndDontsTable } from '@/lib/ai/dos-and-donts';
 import { parseDesignMd, replaceSection, SECTION_HEADINGS, type SectionKey } from './design-md-parts';
 import { fixesFor, type QualityReport } from './evaluate-design-md';
 
-/** A section below this (0–1) with at least one fix gets rewritten. */
+/**
+ * A section with a failed check is always rewritten. A section below this
+ * (0–1) is also rewritten for its unsure checks and, if its guidance is
+ * vague, for specificity.
+ */
 export const SECTION_TARGET = 0.8;
+/** Specificity level (0–3) below which a weak section is told to be concrete. */
+const SPECIFIC_ENOUGH = 2;
+export const SPECIFICITY_FIX =
+  "Make the guidance concrete: tie each rule to this brand's named tokens and say when to use and when not to use them.";
 const MAX_SECTIONS_PER_ROUND = 4;
 
 export const REPAIR_SYSTEM_PROMPT = `You revise sections of a DESIGN.md file. The reader is an AI coding agent that
@@ -43,8 +51,17 @@ export interface RepairPlan {
 export function planRepair(md: string, report: QualityReport): RepairPlan {
   const parts = parseDesignMd(md);
   const candidates = report.sections
-    .filter((s) => !s.missing && s.quality < SECTION_TARGET)
-    .map((s) => ({ s, fixes: fixesFor(report, s.key) }))
+    .filter((s) => !s.missing)
+    .map((s) => {
+      const fixes = fixesFor(report, s.key);
+      if (s.quality < SECTION_TARGET) {
+        // Unsure answers alone don't trigger a rewrite, but once a section is
+        // weak they are the best list of what to improve.
+        for (const c of s.checks) if (c.verdict === 'unsure' && !fixes.includes(c.fix)) fixes.push(c.fix);
+        if (s.specificity < SPECIFIC_ENOUGH) fixes.push(SPECIFICITY_FIX);
+      }
+      return { s, fixes };
+    })
     .filter((x) => x.fixes.length > 0)
     .sort((a, b) => a.s.quality - b.s.quality)
     .slice(0, MAX_SECTIONS_PER_ROUND);

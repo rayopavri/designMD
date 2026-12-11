@@ -12,7 +12,7 @@ import {
   type QualityReport,
 } from './evaluate-design-md';
 import { createJevClient, type JevClient, type JevRequest, type JevResponse } from './jev-client';
-import { applyRepair, parseRepairOutput, planRepair } from './repair-design-md';
+import { applyRepair, parseRepairOutput, planRepair, SPECIFICITY_FIX } from './repair-design-md';
 import { refineDesignMd } from './refine-loop';
 import { applyTokenChanges, colorCandidates, decideChanges, prepareScreenshot, radiusPx } from './verify-tokens';
 
@@ -188,6 +188,25 @@ describe('repair', () => {
     assert.doesNotMatch(next, /Keep it clean/);
     assert.match(next, /## Overview\n\nDesigners at small agencies/);
     assert.match(next, /^---\nname: Acme/);
+  });
+
+  it('plans a failed check in a strong section and a weak section with no failed checks', () => {
+    const check = (id: string, verdict: 'pass' | 'fail' | 'unsure') => ({ id, noul: 0.5, verdict, weight: 1, fix: `fix ${id}` });
+    const report = {
+      score: 88,
+      model: 'm',
+      inputTokens: 0,
+      codeFindings: [],
+      sections: [
+        { key: 'components' as const, quality: 0.82, specificity: 3, checks: [check('card_states', 'fail')] },
+        { key: 'overview' as const, quality: 0.75, specificity: 1, checks: [check('names_audience', 'unsure')] },
+        { key: 'colors' as const, quality: 0.98, specificity: 3, checks: [check('explains_strategy', 'unsure')] },
+      ],
+    };
+    const plan = planRepair(DOC, report);
+    assert.deepEqual(plan.sections.map((s) => s.key), ['overview', 'components']);
+    assert.deepEqual(plan.sections[0]!.fixes, ['fix names_audience', SPECIFICITY_FIX]);
+    assert.deepEqual(plan.sections[1]!.fixes, ['fix card_states']);
   });
 
   it('ignores output for sections that were not planned', () => {

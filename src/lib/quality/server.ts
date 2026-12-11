@@ -70,6 +70,8 @@ export function renderQualitySummary(input: {
       );
     }
     if (input.stoppedBecause) lines.push(`  stopped: ${input.stoppedBecause}`);
+  } else if (input.stoppedBecause && input.stoppedBecause !== 'target reached') {
+    lines.push(`Not rewritten: ${input.stoppedBecause}`);
   }
   if (input.tokenChanges && input.tokenChanges.length > 0) {
     lines.push('Tokens corrected from the screenshot:');
