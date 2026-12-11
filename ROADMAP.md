@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-11** (QA 3 batches 1-4)
+> Last updated: **2026-12-11** (QA 3 batches 1-4; anti-slop UI pass)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- **2026-12-11 — Anti-slop UI pass** (`3abff1d`…`4e7d5b0`): Impeccable audit (11/20) fixed in eight steps. Fake signals and kicker labels removed (seed no longer writes vote counts); self-hosted Schibsted Grotesk + JetBrains Mono with a 12px floor and mono only for data; preview-toggle contrast and muted gray lifted; coloured glows and decorative dots removed; plainer copy and an honest "Coverage by section" label; a bounded hero brand swap that respects reduced motion (WCAG 2.2.2); `DESIGN.md` for the site's own UI with a token-parity test; polish of the hero slot width, featured-grid container, ActionsCard height and mobile palette.
 - **2026-12-11 — QA 3 batch 4 (polish)** (`0936d6d`): /api/generate in-flight checks filter the lease in SQL and never load the uploaded image; shared `startRerun()` for single and bulk re-runs (bulk `all` mode removed); one `TERMINAL_STEPS` list; shared hourly-limit message and give-back helper, `AUTO_PUBLISH_MIN_COVERAGE` and `STORED_RUN_MAX_AGE_MS` constants; unstick only fails still-stuck runs and clears images; draft insert + job link in one transaction; unused GA hosts removed from the CSP; broken `search:build` script, dead code and hardcoded colours tidied.
 - **2026-12-11 — QA 3 batch 3 (ops)** (`63d8e32`): warm-db only fails never-dispatched queued runs (the supervisor owns running ones, so the two crons stop racing); unhandled server errors email ALERT_EMAIL at most every 15 min without depending on the database (`instrumentation.ts`), plus `error.tsx`/`global-error.tsx`; sign-in logs Firebase failures and returns 503 for non-token errors; published skills refresh library, home and search after auto-publish, re-runs, companion regenerate and screenshots; companion version increments in SQL and a failed re-run keeps a working companion; migrate.ts runs phases in transactions under advisory locks; route-guard tests cover all admin/internal/cron handlers; CI database job migrates twice on a throwaway Postgres and runs `pnpm db:check`; `docs/RESTORE.md`.
 - **2026-12-11 — QA 3 batch 2 (CI + user-facing)** (`10fe21b`): GitHub CI runs typecheck, lint, tests and a critical-level production audit on every push; claiming drafts refreshes the draft page and account list, and the banner resets for new drafts; sign-in (Google and magic link) returns to the current page; /account placeholder replaced; /generate shows "can't reach UIUXskills, still trying" and gives up after 8 min; background refresh failures keep the loaded page; sign-out syncs across tabs; clearing a run only clears that run; reopening /generate hands ended runs to the pill; upload runs can stop watching; failed library search falls back to the client filter.
