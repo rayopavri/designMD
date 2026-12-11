@@ -23,7 +23,7 @@ export default function NotFound() {
         That page isn&apos;t in the library
       </h1>
       <p className="mt-5 text-[14px]" style={{ color: SUB }}>
-        The page or item you were looking for is not registered in this index.
+        It may have been renamed or taken down. Search for it, or browse every design skill.
       </p>
 
       <form
@@ -66,12 +66,6 @@ export default function NotFound() {
         </Link>
       </div>
 
-      <div
-        className="mt-10 text-[12px] inline-block px-3 py-1 rounded-md"
-        style={{ color: MUTED, border: `1px solid ${BORDER}` }}
-      >
-        404 · page not found
-      </div>
     </div>
   );
 }

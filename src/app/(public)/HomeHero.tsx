@@ -87,7 +87,7 @@ export function HomeHero() {
             className="mx-auto max-w-[520px] lg:max-w-none lg:whitespace-nowrap text-[17px] leading-[1.65] mb-10"
             style={{ color: SUB }}
           >
-            The world&apos;s best design systems, formatted for AI. Pick a brand and paste it in.
+            Real brands&apos; design systems as DESIGN.md files. Pick one and paste it into your AI tool.
           </p>
 
           {/* CTAs — generate is primary USP */}

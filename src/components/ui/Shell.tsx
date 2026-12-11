@@ -192,7 +192,7 @@ export function Header() {
                 href="/generate"
                 className="text-[12.5px] hidden sm:inline"
                 style={{ color: SUB }}
-                title="Submit a URL — we'll generate a draft and route it to the curation desk"
+                title="Generate a private draft from a URL. You choose whether to submit it to the library."
               >
                 Submit a URL
               </Link>

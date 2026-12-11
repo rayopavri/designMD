@@ -139,7 +139,8 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
                 Design systems, written for AI tools
               </h1>
               <p className="mt-5 max-w-[36rem] text-[14.5px] leading-[1.6]" style={{ color: SUB }}>
-                design.md files for real brands and design systems — drop one in and your AI tool ships on-brand UI. Use the grid below to search across design skills.
+                Each design skill is a DESIGN.md spec of a real brand&apos;s colors, type, spacing and
+                components, plus a companion prompt that tells the model how to use it.
               </p>
             </div>
             <div className="col-span-12 lg:col-span-5">
@@ -153,9 +154,8 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
                 >
                   New here?
                 </div>
-                Every entry pairs a design.md spec with a companion prompt. Copy both into
-                Claude, Cursor, Lovable, or Figma Make and your AI ships on-brand. Need a brand
-                that isn&apos;t here yet?{" "}
+                Copy the DESIGN.md and its companion prompt into Claude, Cursor, Lovable or
+                Figma Make before you ask for UI. Need a brand that isn&apos;t here?{" "}
                 <Link href="/generate" style={{ color: VIOLET }}>
                   Generate one from a URL
                 </Link>

@@ -29,22 +29,13 @@ export function OverviewSection({ bundle }: { bundle: Bundle }) {
               What the spec covers
             </h2>
             <p className="mt-5 text-[13.5px] leading-[1.6]" style={{ color: SUB }}>
-              Per-surface coverage of this spec — the higher each bar, the fewer gaps your AI has to guess.
+              How much each section of this DESIGN.md defines. A short bar is where your AI has to guess.
             </p>
           </div>
           <div className="col-span-12 lg:col-span-9 space-y-6">
             <div className="rounded-xl border p-6" style={{ borderColor: BORDER, background: SURFACE }}>
-              <div className="flex items-baseline justify-between mb-4">
-                <div
-                  className="text-[12px] font-medium"
-                  style={{ color: MUTED }}
-                >
-                  Completeness by area
-                </div>
-                <div className="text-[24px] leading-none font-medium" style={{ color: INK }}>
-                  {bundle.coverage}
-                  <span className="text-[14px]" style={{ color: SUB }}>%</span>
-                </div>
+              <div className="text-[12px] font-medium mb-4" style={{ color: MUTED }}>
+                Coverage by section
               </div>
               {bundle.sectionCoverage ? (
                 <SectionCoverage coverage={bundle.sectionCoverage} />

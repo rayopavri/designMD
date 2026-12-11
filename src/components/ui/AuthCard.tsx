@@ -316,9 +316,9 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
             className="mt-6 text-[12px] leading-[1.55] text-center"
             style={{ color: MUTED }}
           >
-            by continuing you agree to our{" "}
+            By continuing you agree to our{" "}
             <Link href="/legal/terms" className="underline">terms</Link> and{" "}
-            <Link href="/legal/privacy" className="underline">privacy policy</Link>
+            <Link href="/legal/privacy" className="underline">privacy policy</Link>.
           </p>
         )}
       </div>
