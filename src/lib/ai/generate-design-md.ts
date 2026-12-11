@@ -196,9 +196,11 @@ Do not write contrast ratios, focus or touch-target rules yourself.>
 - CTA style — how button labels read (verb form, casing, length).
 - Heading tone — how headlines are phrased (benefit-led, declarative, etc.).
 - Copy density — paragraph rhythm, bullet usage, whitespace.
-- Observed examples — only when measured \`copy.quotes\` are given: quote up to 3 short lines
-  exactly as written, each labelled by role, e.g. CTA: "<exact text>". CTA lines come from
-  \`copy.quotes.ctas\`; label a line as an error, empty state or confirmation only if the quoted
+- Observed examples — only when measured \`copy.quotes\` are given: quote up to 4 short lines
+  exactly as written (fewer if fewer are given; never pad), each labelled by role, e.g.
+  Heading: "<exact text>" or CTA: "<exact text>". Include a heading from \`copy.quotes.h1\` or
+  \`copy.quotes.headings\` when given. CTA lines come only from \`copy.quotes.ctas\`, never from
+  \`copy.quotes.nav\`; label a line as an error, empty state or confirmation only if the quoted
   text plainly is one. Skip any role with no observed line, and skip this bullet entirely
   without measured copy. Never write example copy that was not observed.>
 
@@ -573,8 +575,9 @@ export function measuredFactsBlock(facts: AuthorFacts): string[] {
       : 'Write no optional sections (no Motion, Responsive, Accessibility or Brand Assets & Channels).',
     'How to use the measured facts:',
     '- ## Content Style: base casing, CTA verbs, sentence length and person on `copy`, and quote',
-    '  up to 3 of `copy.quotes` exactly as written (fewer if fewer are given), labelled by role (CTA, error, empty',
-    '  state, confirmation) only where the line plainly is one. Do not invent example copy.',
+    '  up to 4 of `copy.quotes` exactly as written (fewer if fewer are given; never pad), including a',
+    '  heading when given. Label each by role (Heading, CTA, error, empty state, confirmation); CTA only',
+    '  for lines from `copy.quotes.ctas`, never nav items. Do not invent example copy.',
     '- ## Layout: name the spacing base unit and content width when given.',
     '- ## Typography: name the typeScale ratio (e.g. "Major Third, 1.25"), the display tracking and',
     '  each family\'s source from `fonts`.',

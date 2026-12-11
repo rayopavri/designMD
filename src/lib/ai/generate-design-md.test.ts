@@ -258,7 +258,9 @@ describe('author system prompt', () => {
   it('quotes role-labelled copy only when it was observed', () => {
     const content = section(SYSTEM_PROMPT, '## Content Style');
     assert.match(content, /only when measured `copy\.quotes` are given/);
-    assert.match(content, /up to 3 short lines/);
+    assert.match(content, /up to 4 short lines/);
+    assert.match(content, /Include a heading from/);
+    assert.match(content, /never from\s+`copy\.quotes\.nav`/);
     assert.match(content, /error, empty state or confirmation/);
     assert.match(content, /Never write example copy that was not observed/);
   });
@@ -297,7 +299,8 @@ describe('buildAuthorUserPrompt', () => {
 
   it('tells the author to label quoted copy by role when measured copy exists', () => {
     const prompt = buildAuthorUserPrompt(input, '');
-    assert.match(prompt, /up to 3 of `copy\.quotes` exactly as written \(fewer if fewer are given\), labelled by role/);
+    assert.match(prompt, /up to 4 of `copy\.quotes` exactly as written \(fewer if fewer are given; never pad\), including a/);
+    assert.match(prompt, /for lines from `copy\.quotes\.ctas`, never nav items/);
     // No minimum count: a floor would push the model to invent copy.
     assert.doesNotMatch(prompt, /2–4 of `copy\.quotes`/);
   });

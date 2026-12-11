@@ -594,22 +594,27 @@ function majority(cases: Array<CaseStyle | null>): CaseStyle | 'mixed' {
 const EMOJI = /\p{Extended_Pictographic}/gu;
 
 export function analyzeCopy(copy: PageMeasurement['copy']): CopyFacts | null {
-  if (!copy || (copy.headings.length === 0 && copy.ctas.length === 0)) return null;
+  if (!copy) return null;
+  // A "CTA" whose text is also a nav link is navigation (older measurements
+  // and sites whose menus aren't in <nav> still collect these as buttons).
+  const navText = new Set(copy.nav.map((n) => n.trim().toLowerCase()));
+  const ctas = copy.ctas.filter((c) => !navText.has(c.trim().toLowerCase()));
+  if (copy.headings.length === 0 && ctas.length === 0) return null;
   const headings = copy.headings.map((h) => h.text);
   const sentences = copy.paragraphs.flatMap((p) => p.split(/(?<=[.!?])\s+/)).filter((s) => s.split(/\s+/).length >= 4);
   const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
   const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
-  const allText = [...headings, ...copy.paragraphs, ...copy.ctas].join(' ');
+  const allText = [...headings, ...copy.paragraphs, ...ctas].join(' ');
   const you = (allText.match(/\byou(?:r|rs|'re|’re)?\b/gi) ?? []).length;
   const we = (allText.match(/\b(?:we|our|us|we're|we’re)\b/gi) ?? []).length;
   const verbs = new Map<string, number>();
-  for (const c of copy.ctas) {
+  for (const c of ctas) {
     const first = c.split(/\s+/)[0]?.toLowerCase().replace(/[^\p{L}-]/gu, '');
     if (first) verbs.set(first, (verbs.get(first) ?? 0) + 1);
   }
   return {
     headingCase: majority(headings.map(caseOf)),
-    ctaCase: majority(copy.ctas.map(caseOf)),
+    ctaCase: majority(ctas.map(caseOf)),
     ctaVerbs: [...verbs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([v]) => v),
     avgHeadingWords: avg(headings.map(words)),
     avgSentenceWords: avg(sentences.map(words)),
@@ -620,7 +625,7 @@ export function analyzeCopy(copy: PageMeasurement['copy']): CopyFacts | null {
     quotes: {
       h1: copy.headings.filter((h) => h.level === 1).slice(0, 2).map((h) => h.text),
       headings: copy.headings.filter((h) => h.level > 1).slice(0, 5).map((h) => h.text),
-      ctas: copy.ctas.slice(0, 6),
+      ctas: ctas.slice(0, 6),
       sentences: sentences.slice(0, 3),
       nav: copy.nav.slice(0, 8),
     },

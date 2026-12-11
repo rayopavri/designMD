@@ -566,11 +566,12 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
   });
 
   safe('copy', function () {
-    function texts(sel, n, max) {
+    function texts(sel, n, max, skip) {
       var seen = {};
       var list = [];
       Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) {
         if (list.length >= n) return;
+        if (skip && skip(el)) return;
         var r = el.getBoundingClientRect();
         if (r.width < 1 || r.height < 1) return;
         var t = clean(el.innerText || el.textContent, max);
@@ -588,7 +589,12 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
     });
     out.copy = {
       headings: headings,
-      ctas: texts('button, a[class*="btn" i], a[class*="button" i], [role="button"], input[type="submit"]', 30, 60),
+      // Not CTAs: nav items, menu entries and dropdown/disclosure triggers
+      // (e.g. a "Product" mega-menu button or a language picker).
+      ctas: texts('button, a[class*="btn" i], a[class*="button" i], [role="button"], input[type="submit"]', 30, 60, function (el) {
+        return !!el.closest('nav, [role="navigation"], [role="menu"], [role="menubar"], [role="tablist"], [role="listbox"]') ||
+          el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded');
+      }),
       nav: texts('nav a', 20, 40),
       paragraphs: texts('main p, p', 12, 280).filter(function (p) { return p.length >= 40; })
     };

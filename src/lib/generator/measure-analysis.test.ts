@@ -177,6 +177,17 @@ test('analyzeCopy reports voice facts with quotes', () => {
   assert.equal(analyzeCopy({ headings: [], ctas: [], nav: [], paragraphs: [] }), null);
 });
 
+test('analyzeCopy drops CTAs that are really nav links', () => {
+  const c = analyzeCopy({
+    headings: [{ level: 1, text: 'Plan and build products' }],
+    ctas: ['Product', 'Resources', 'Get started', 'Contact sales'],
+    nav: ['Product', 'resources', 'Pricing'],
+    paragraphs: [],
+  });
+  assert.deepEqual(c?.quotes.ctas, ['Get started', 'Contact sales']);
+  assert.deepEqual(c?.ctaVerbs, ['get', 'contact']);
+});
+
 test('rgbToHex and tidyDeclarations normalise state rules', () => {
   assert.equal(rgbToHex('rgb(255, 122, 51)'), '#FF7A33');
   assert.equal(rgbToHex('rgba(0, 0, 0, 0.5)'), 'rgba(0, 0, 0, 0.5)');
