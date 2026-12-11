@@ -96,6 +96,8 @@ const nextConfig: NextConfig = {
     ];
   },
   outputFileTracingIncludes: {
+    // The OG card reads its static font files from disk at runtime.
+    '/api/og': ['./src/app/api/og/fonts/*.woff'],
     // Lint moved here in the Phase 1/Phase 2 split — the spec yaml files
     // must be traced for this function or runtime fails with ENOENT.
     '/api/internal/tasks/author-design-md': [

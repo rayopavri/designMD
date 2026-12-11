@@ -1,15 +1,27 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import type { NextRequest } from 'next/server';
 import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
+import { BG, INK, MUTED, SUB, SURFACE_2 } from '@/lib/ui-data/tokens';
 
 // Node runtime (the default): Edge is deprecated on Vercel and edge routes had
 // their own cookie-exposure advisory.
 
-const BG = '#0A0A0B';
-const INK = '#F2F1EE';
-const SUB = '#8E8E94';
-const MUTED = '#5F5F66';
-const DARK_FILL = '#1A1A20';
+// Placeholder swatch when a bundle has fewer than four colours.
+const DARK_FILL = SURFACE_2;
+
+// Satori takes ttf/otf/woff only (not the site's variable woff2), so the card
+// uses static Schibsted Grotesk instances (OFL, from @fontsource 5.3.1).
+// next.config.ts traces this folder into the function.
+const FONT_DIR = join(process.cwd(), 'src/app/api/og/fonts');
+const fonts = Promise.all([
+  readFile(join(FONT_DIR, 'schibsted-grotesk-latin-400-normal.woff')),
+  readFile(join(FONT_DIR, 'schibsted-grotesk-latin-500-normal.woff')),
+]).then(([regular, medium]) => [
+  { name: 'Schibsted Grotesk', data: regular, weight: 400 as const, style: 'normal' as const },
+  { name: 'Schibsted Grotesk', data: medium, weight: 500 as const, style: 'normal' as const },
+]);
 
 function contrastColor(hex: string): string {
   const r = parseInt(hex.slice(1, 3), 16);
@@ -28,7 +40,7 @@ export async function GET(request: NextRequest) {
 
   const p = request.nextUrl.searchParams;
 
-  const title = clip(p.get('t'), 80) || 'Design System';
+  const title = clip(p.get('t'), 80) || 'Design system';
   const colorsRaw = clip(p.get('c'), 6 * 7);
   const initial = (clip(p.get('i'), 1) || title[0] || '?').toUpperCase();
   const brandParam = p.get('b') ?? '';
@@ -42,6 +54,9 @@ export async function GET(request: NextRequest) {
     .slice(0, 6);
 
   while (palette.length < 4) palette.push(DARK_FILL);
+
+  // Long names step down so they stay within about three lines.
+  const titleSize = title.length > 40 ? 40 : title.length > 22 ? 50 : 64;
 
   const brandColor = `#${brandHex}`;
   const textOnBrand = contrastColor(brandColor);
@@ -60,8 +75,7 @@ export async function GET(request: NextRequest) {
           height: '630px',
           background: BG,
           overflow: 'hidden',
-          fontFamily:
-            '-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif',
+          fontFamily: 'Schibsted Grotesk',
         }}
       >
         {/* Left — text */}
@@ -87,7 +101,7 @@ export async function GET(request: NextRequest) {
                 background: brandColor,
                 color: textOnBrand,
                 fontSize: '30px',
-                fontWeight: 700,
+                fontWeight: 500,
                 marginBottom: '36px',
               }}
             >
@@ -98,18 +112,19 @@ export async function GET(request: NextRequest) {
             <div
               style={{
                 display: 'flex',
-                fontSize: '64px',
-                fontWeight: 700,
+                fontSize: `${titleSize}px`,
+                fontWeight: 500,
                 color: INK,
-                lineHeight: 1.0,
-                letterSpacing: '-1.5px',
-                marginBottom: '10px',
+                lineHeight: 1.04,
+                letterSpacing: `${(-0.022 * titleSize).toFixed(2)}px`,
+                marginBottom: '14px',
+                wordBreak: 'break-word',
               }}
             >
               {title}
             </div>
 
-            {/* "Design System" label */}
+            {/* "Design system" label */}
             <div
               style={{
                 display: 'flex',
@@ -119,7 +134,7 @@ export async function GET(request: NextRequest) {
                 marginBottom: category ? '10px' : '0',
               }}
             >
-              Design System
+              Design system
             </div>
 
             {/* Category */}
@@ -181,6 +196,7 @@ export async function GET(request: NextRequest) {
     {
       width: 1200,
       height: 630,
+      fonts: await fonts,
       // Same query → same image: let the CDN keep it for a day.
       headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },
     },

@@ -12,31 +12,35 @@
 
 export const SIGN_IN_SUBJECT = 'Welcome to UIUXskills — your sign-in link';
 
-const LIME = '#C5E96A';
+// Light-mode counterparts of the site's tokens: the ink pill is the site's
+// primary button, inverted for a light email. Every text colour clears 4.5:1
+// on the #F5F5F2 page and the white card.
 const INK = '#0A0A0B';
+const ON_INK = '#FFFFFF';
+const BODY = '#3C3C40';
 const MUTED = '#6B6B70';
 const BORDER = '#E6E6E3';
+const PAGE = '#F5F5F2';
 
 export function signInEmailHtml(link: string): string {
   return `<!doctype html>
 <html>
-  <body style="margin:0;padding:0;background:#F5F5F2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F2;padding:32px 0;">
+  <body style="margin:0;padding:0;background:${PAGE};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAGE};padding:32px 0;">
       <tr>
         <td align="center">
-          <table role="presentation" width="440" cellpadding="0" cellspacing="0" style="width:440px;max-width:92%;background:#FFFFFF;border:1px solid ${BORDER};border-radius:14px;overflow:hidden;">
+          <table role="presentation" width="440" cellpadding="0" cellspacing="0" style="width:440px;max-width:92%;background:#FFFFFF;border:1px solid ${BORDER};border-radius:12px;overflow:hidden;">
             <tr>
-              <td style="padding:28px 32px 8px 32px;">
-                <div style="font-size:13px;letter-spacing:0.18em;text-transform:uppercase;color:${MUTED};font-weight:600;">UIUXskills</div>
-                <h1 style="margin:14px 0 0 0;font-size:24px;line-height:1.2;color:${INK};font-weight:600;">Sign in to UIUXskills</h1>
-                <p style="margin:12px 0 0 0;font-size:15px;line-height:1.55;color:#3C3C40;">
+              <td style="padding:32px 32px 8px 32px;">
+                <h1 style="margin:0;font-size:24px;line-height:1.2;letter-spacing:-0.01em;color:${INK};font-weight:500;">Sign in to UIUXskills</h1>
+                <p style="margin:12px 0 0 0;font-size:15px;line-height:1.55;color:${BODY};">
                   Tap the button below to finish signing in. This link works once and expires shortly.
                 </p>
               </td>
             </tr>
             <tr>
               <td style="padding:24px 32px 8px 32px;">
-                <a href="${link}" style="display:inline-block;background:${LIME};color:${INK};text-decoration:none;font-size:15px;font-weight:600;padding:13px 26px;border-radius:999px;">
+                <a href="${link}" style="display:inline-block;background:${INK};color:${ON_INK};text-decoration:none;font-size:15px;font-weight:500;padding:13px 26px;border-radius:999px;">
                   Sign in &rarr;
                 </a>
               </td>
@@ -55,7 +59,7 @@ export function signInEmailHtml(link: string): string {
               </td>
             </tr>
           </table>
-          <div style="margin-top:18px;font-size:11.5px;color:#9A9AA0;">UIUXskills · uiuxskills.com</div>
+          <div style="margin-top:18px;font-size:12px;color:${MUTED};">UIUXskills · uiuxskills.com</div>
         </td>
       </tr>
     </table>
