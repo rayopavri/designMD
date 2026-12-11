@@ -11,6 +11,10 @@ const START_ERROR_MESSAGES: Record<string, string> = {
   database_unavailable: OUR_SIDE,
   queue_unavailable: OUR_SIDE,
   generation_failed: OUR_SIDE,
+  generation_paused:
+    "Generating new design skills is paused for a little while. You can still browse the library. Please try again later.",
+  daily_limit_reached:
+    "UIUXskills has made as many design skills as it can today. Please try again tomorrow — the library is still open to browse.",
 };
 
 /** Message for a non-OK, non-409, non-429 start response. */

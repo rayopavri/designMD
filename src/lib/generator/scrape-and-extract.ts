@@ -482,6 +482,14 @@ Source: ${job.url}
   }
 
   if (!row) throw new Error('Failed to insert draft bundle');
+  // Link the draft to this run straight away (not only on success): while the
+  // run is writing, "is a run active?" checks then block a second paid re-run
+  // or a delete under it, and if the run dies the empty-draft sweep and the
+  // anonymous-owner check can still find the draft.
+  await db
+    .update(generationJobs)
+    .set({ resultBundleId: row.id, updatedAt: new Date() })
+    .where(eq(generationJobs.id, job.id));
   return { bundleId: row.id };
 }
 

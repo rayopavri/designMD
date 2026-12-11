@@ -36,6 +36,8 @@ interface UserBundle {
   updatedAt: string;
   canRegenerate: boolean;
   activeRunJobId: string | null;
+  /** False while the first run is still writing the DESIGN.md. */
+  hasDesignMd: boolean;
 }
 
 type OwnerAction = "delete" | "unpublish" | "regenerate" | "submit" | "withdraw";
@@ -119,6 +121,8 @@ function OwnerActions({
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   // A re-run in progress (from the server on load, or just started here).
   const [runJobId, setRunJobId] = useState<string | null>(b.activeRunJobId);
+  // The run that is creating it (no DESIGN.md yet), not a re-run.
+  const firstRun = !b.hasDesignMd;
 
   useEffect(() => {
     if (!runJobId) return;
@@ -127,18 +131,33 @@ function OwnerActions({
     const check = async () => {
       try {
         const res = await fetch(`/api/generate/${runJobId}`);
+        if (cancelled) return;
+        if (res.status === 404 || res.status === 401 || res.status === 403) {
+          // Signed out elsewhere, or the run is gone: stop checking.
+          setRunJobId(null);
+          setMessage({ text: "We lost track of this run. Refresh the page to see where it stands.", error: true });
+          return;
+        }
         if (res.ok) {
           const job = (await res.json()) as { status: string };
           if (cancelled) return;
           if (job.status === "completed") {
             setRunJobId(null);
-            setMessage({ text: "Re-run finished. The new version is on its page now.", error: false });
+            setMessage({
+              text: firstRun ? "Finished. Open it to see the DESIGN.md." : "Re-run finished. The new version is on its page now.",
+              error: false,
+            });
             onChanged("regenerate");
             return;
           }
           if (job.status === "failed") {
             setRunJobId(null);
-            setMessage({ text: "The re-run failed. Your previous version is unchanged. Try again later.", error: true });
+            setMessage({
+              text: firstRun
+                ? "This run failed. You can generate this website again from the Generate page."
+                : "The re-run failed. Your previous version is unchanged. Try again later.",
+              error: true,
+            });
             return;
           }
         }
@@ -193,7 +212,9 @@ function OwnerActions({
           style={{ color: SUB, fontFamily: MONO }}
         >
           <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: LIME }} aria-hidden />
-          Re-running… your current version stays until the new one is ready.
+          {firstRun
+            ? "Still being written… it will be ready here in a minute or two."
+            : "Re-running… your current version stays until the new one is ready."}
         </span>
       ) : (
         actions.map((a) => (
@@ -473,7 +494,7 @@ function YourBundles() {
                               ? [{ ...x, status: "personal", slug: newSlug ?? x.slug }]
                               : action === "submit"
                                 ? [{ ...x, status: "pending_review" }]
-                                : [{ ...x, activeRunJobId: null, updatedAt: new Date().toISOString() }],
+                                : [{ ...x, activeRunJobId: null, hasDesignMd: true, updatedAt: new Date().toISOString() }],
                       ),
                     );
                   }, action === "delete" ? 1500 : 0);

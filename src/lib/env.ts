@@ -83,7 +83,14 @@ const EnvSchema = z.object({
   // delivery, so opt-in is required outside those environments as well.
   INLINE_TASKS: envBoolean.default(false),
   // Feature flags
-  FIRECRAWL_EXTRACT_ENABLED: z.coerce.boolean().default(false),
+  // z.coerce.boolean() would read "false" as true; envBoolean reads it right.
+  FIRECRAWL_EXTRACT_ENABLED: envBoolean.default(false),
+  // Spend controls for /api/generate and owner re-runs (editors exempt).
+  // GENERATION_DISABLED=true pauses every new run at once. The daily cap is
+  // the most runs the whole site starts per UTC day; an email goes to
+  // ALERT_EMAIL when 80% of it is used.
+  GENERATION_DISABLED: envBoolean.default(false),
+  GENERATION_DAILY_CAP: z.coerce.number().int().positive().default(300),
   INTERNAL_TASK_TOKEN: z.string().min(16).optional(),
   CLOUD_TASKS_QUEUE_GENERATOR: z.string().optional(),
   CLOUD_TASKS_QUEUE_DISCOVERY: z.string().optional(),

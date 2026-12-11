@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  __setDailyCapForTests,
   __setRateLimitBackendForTests,
+  releaseDailyRun,
   linkFreeGenerationToJob,
   rateLimitGenerate,
   refundFreeGenerationForJob,
@@ -24,6 +26,22 @@ function fakeRedis() {
       let n = 0;
       for (const k of keys) if (store.delete(k)) n += 1;
       return n;
+    },
+    async get(key: string) {
+      return store.get(key) ?? null;
+    },
+    async incr(key: string) {
+      const n = Number(store.get(key) ?? 0) + 1;
+      store.set(key, n);
+      return n;
+    },
+    async decr(key: string) {
+      const n = Number(store.get(key) ?? 0) - 1;
+      store.set(key, n);
+      return n;
+    },
+    async expire() {
+      return 1;
     },
     async getdel(key: string) {
       const v = store.get(key) ?? null;
@@ -62,7 +80,12 @@ beforeEach(() => {
   // Only the methods the module calls are faked.
   __setRateLimitBackendForTests({ redis, signedIn, anonIp } as never);
 });
-afterEach(() => __setRateLimitBackendForTests(null));
+afterEach(() => {
+  __setRateLimitBackendForTests(null);
+  __setDailyCapForTests(null);
+});
+
+const freeRunKeys = () => [...redis.store.keys()].filter((k) => k.includes('anon-free'));
 
 describe('anonymous free run', () => {
   it('goes to exactly one of several requests sent at once', async () => {
@@ -77,7 +100,7 @@ describe('anonymous free run', () => {
     anonIp.used.set('ip:203.0.113.7', 3);
     const r = await rateLimitGenerate({ req: req(), userId: null, isEditor: false, anonToken: 'a' });
     assert.equal(r.ok, false);
-    assert.equal(redis.store.size, 0, 'free run released');
+    assert.equal(freeRunKeys().length, 0, 'free run released');
   });
 
   it('can be released when no job was created', async () => {
@@ -124,5 +147,34 @@ describe('signed-in hourly runs', () => {
     const r = await rateLimitGenerate({ req: req(), userId: 'e', isEditor: true, anonToken: null });
     assert.equal(r.tier, 'editor');
     assert.equal(signedIn.used.size, 0);
+  });
+});
+
+describe('site-wide daily cap', () => {
+  it('refuses once the cap is used and gives back the visitor allowance', async () => {
+    __setDailyCapForTests(2);
+    assert.equal((await rateLimitGenerate({ req: req(), userId: 'u1', isEditor: false, anonToken: null })).ok, true);
+    assert.equal((await rateLimitGenerate({ req: req(), userId: 'u2', isEditor: false, anonToken: null })).ok, true);
+    const third = await rateLimitGenerate({ req: req(), userId: 'u3', isEditor: false, anonToken: null });
+    assert.equal(third.ok, false);
+    assert.equal(third.closed, 'daily_cap');
+    assert.equal(signedIn.used.get('u3'), 0, "u3's hourly run given back");
+    const anon = await rateLimitGenerate({ req: req('198.51.100.1'), userId: null, isEditor: false, anonToken: 'a' });
+    assert.equal(anon.closed, 'daily_cap');
+    assert.equal(freeRunKeys().length, 0, 'free run given back');
+  });
+
+  it('frees a slot when a counted run never started', async () => {
+    __setDailyCapForTests(1);
+    const first = await rateLimitGenerate({ req: req(), userId: 'u1', isEditor: false, anonToken: null });
+    assert.equal(first.dailyRunCounted, true);
+    await releaseDailyRun();
+    assert.equal((await rateLimitGenerate({ req: req(), userId: 'u2', isEditor: false, anonToken: null })).ok, true);
+  });
+
+  it('does not limit editors', async () => {
+    __setDailyCapForTests(1);
+    await rateLimitGenerate({ req: req(), userId: 'u1', isEditor: false, anonToken: null });
+    assert.equal((await rateLimitGenerate({ req: req(), userId: 'e', isEditor: true, anonToken: null })).ok, true);
   });
 });

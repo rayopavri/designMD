@@ -1,6 +1,7 @@
 /**
  * GET  /api/me — returns the current session user, or null when logged out.
  * PATCH /api/me — updates displayName, handle, and/or preferredTools.
+ * DELETE /api/me — deletes the account (see below).
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -8,7 +9,10 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { isUniqueViolation } from '@/lib/db/errors';
 import { users } from '@/lib/db/schema';
-import { getCurrentUser, requireAuth } from '@/lib/auth/session';
+import { getCurrentUser, requireAuth, SESSION_COOKIE } from '@/lib/auth/session';
+import { deleteAccountData } from '@/lib/auth/delete-account';
+import { adminAuth } from '@/lib/auth/firebase-admin';
+import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -76,4 +80,57 @@ export async function PATCH(req: NextRequest) {
     }
     throw err;
   }
+}
+
+const DeleteSchema = z.object({ confirm: z.literal('DELETE') });
+
+/**
+ * DELETE /api/me — deletes the signed-in person's account.
+ * Body: { confirm: "DELETE" } (guards against a stray request).
+ * Account data is removed first (deleteAccountData), then the Firebase user,
+ * then the session cookie is cleared.
+ */
+export async function DELETE(req: NextRequest) {
+  let user;
+  try {
+    user = await requireAuth();
+  } catch (res) {
+    if (res instanceof Response) return res;
+    throw res;
+  }
+
+  const parsed = DeleteSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'confirmation_required' }, { status: 400 });
+  }
+
+  try {
+    await deleteAccountData(user.id);
+  } catch (err) {
+    console.error('[me] account delete failed:', safeDiagnosticErrorDetail(err));
+    return NextResponse.json(
+      { error: 'delete_failed', message: 'We couldn’t delete your account just now. Nothing was removed. Please try again in a minute.' },
+      { status: 500 },
+    );
+  }
+
+  try {
+    await adminAuth().deleteUser(user.firebaseUid);
+  } catch (err) {
+    // The account data is already gone. A Firebase user left behind can only
+    // sign in to a fresh, empty account; log it so it can be removed by hand.
+    console.error('[me] Firebase user delete failed after account delete:', safeDiagnosticErrorDetail(err));
+  }
+
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set({
+    name: SESSION_COOKIE,
+    value: '',
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  });
+  return res;
 }

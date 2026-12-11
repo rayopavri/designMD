@@ -107,8 +107,10 @@ export function publicGenerationJobStatus(
     currentStep: job.currentStep,
     errorMessage: failed ? publicGenerationError(status, failureStep, job.sourceType ?? null) : null,
     errorStep: failed ? 'generation_failed' : null,
-    resultBundleId: job.resultBundleId,
-    resultBundleSlug: options.resultBundleSlug,
+    // The draft is linked to its run as soon as it exists, but it is only
+    // "the result" once the run has completed.
+    resultBundleId: status === 'completed' ? job.resultBundleId : null,
+    resultBundleSlug: status === 'completed' ? options.resultBundleSlug : null,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
     companionStartedAt: job.companionStartedAt,

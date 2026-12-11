@@ -44,9 +44,11 @@ import {
   linkFreeGenerationToJob,
   rateLimitGenerate,
   refundSignedInRun,
+  releaseDailyRun,
   releaseFreeGeneration,
 } from '@/lib/rate-limit';
 import { settleQuota, type SettleDeps } from '@/lib/rate-limit/settle';
+import { activeRunForBundle } from '@/lib/generator/active-run';
 import {
   isMultipartFormData,
   MAX_GENERATE_MULTIPART_BYTES,
@@ -81,6 +83,8 @@ export async function POST(req: NextRequest) {
   // Set when the gate counted a signed-in user's hourly run: given back if
   // no job ends up started (the save or the queue failed).
   let countedRunFor: string | null = null;
+  // Set when the gate counted this run against the site-wide daily cap.
+  let dailyRunCounted = false;
   try {
     // Sign-in is optional now. Signed-in users still get attribution
     // (created_by = user.id); anonymous gets null.
@@ -102,7 +106,14 @@ export async function POST(req: NextRequest) {
       const rl = await rateLimitGenerate({ req, userId, isEditor, anonToken });
       if (rl.freeRunClaimed) freeRunClaimed = true;
       if (rl.signedInRunCounted && userId) countedRunFor = userId;
+      if (rl.dailyRunCounted) dailyRunCounted = true;
       if (rl.ok) return null;
+      if (rl.closed) {
+        return NextResponse.json(
+          { error: rl.closed === 'paused' ? 'generation_paused' : 'daily_limit_reached' },
+          { status: 503 },
+        );
+      }
       if (rl.unavailable) return NextResponse.json({ error: 'rate_limit_unavailable' }, { status: 503 });
       return NextResponse.json(
         {
@@ -131,22 +142,23 @@ export async function POST(req: NextRequest) {
 
     // Keep the quota for a run that started; give it back otherwise.
     const created =
-      res.status === 202 && (freeRunClaimed || countedRunFor)
+      res.status === 202 && (freeRunClaimed || countedRunFor || dailyRunCounted)
         ? ((await res.clone().json().catch(() => null)) as { jobId?: unknown } | null)
         : null;
     await settleQuota(
-      { freeRunClaimed, countedRunFor },
+      { freeRunClaimed, countedRunFor, dailyRunCounted },
       typeof created?.jobId === 'string' ? created.jobId : null,
       quotaDeps(req),
     );
     freeRunClaimed = false; // settled: the catch below must not settle twice
     countedRunFor = null;
+    dailyRunCounted = false;
 
     if (isNew && anonToken) attachAnonToken(res, anonToken);
     return res;
   } catch (err) {
     console.error('[/api/generate] unhandled error:', safeGenerationErrorDetail(err));
-    await settleQuota({ freeRunClaimed, countedRunFor }, null, quotaDeps(req));
+    await settleQuota({ freeRunClaimed, countedRunFor, dailyRunCounted }, null, quotaDeps(req));
     return NextResponse.json({ error: 'generation_failed' }, { status: 500 });
   }
 }
@@ -158,6 +170,7 @@ function quotaDeps(req: NextRequest): SettleDeps {
     linkFreeRun: (jobId) => linkFreeGenerationToJob(req, jobId),
     releaseFreeRun: () => releaseFreeGeneration(req),
     refundSignedInRun,
+    releaseDailyRun,
     onError: (what, err) => console.error(`[/api/generate] ${what} failed:`, safeGenerationErrorDetail(err)),
   };
 }
@@ -517,21 +530,6 @@ async function archiveFreedDraft(
 // 409 bodies carry a `reason` the client turns into plain copy. The slug is
 // only exposed when the caller may open the bundle: it is published, or it
 // is the caller's own draft.
-/** A queued or running job that is writing this bundle, if any. */
-async function activeRunForBundle(bundleId: string) {
-  const [job] = await db
-    .select({ id: generationJobs.id, status: generationJobs.status, currentStep: generationJobs.currentStep })
-    .from(generationJobs)
-    .where(
-      and(
-        or(eq(generationJobs.resultBundleId, bundleId), eq(generationJobs.targetBundleId, bundleId)),
-        inArray(generationJobs.status, ['queued', 'running']),
-        gt(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
-      ),
-    )
-    .limit(1);
-  return job ?? null;
-}
 
 function existingBundleResponse(existing: ExistingBundle, reason: ExistingBundleReason) {
   return NextResponse.json(existingBundleBody(reason, existing.slug), { status: 409 });

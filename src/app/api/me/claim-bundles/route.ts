@@ -6,7 +6,7 @@
  * Returns { data: [] } / { count: 0 } when there is no anon cookie or no matching bundles.
  */
 import { NextResponse } from 'next/server';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { requireAuth } from '@/lib/auth/session';
@@ -36,6 +36,8 @@ async function getClaimableBundles(token: string): Promise<ClaimableBundle[]> {
         eq(generationJobs.resultBundleId, bundles.id),
         eq(generationJobs.anonToken, token),
         isNull(generationJobs.userId),
+        // A run still writing its draft is claimed once it has finished.
+        eq(generationJobs.status, 'completed'),
       ),
     )
     .where(isNull(bundles.createdBy))
@@ -83,13 +85,21 @@ export async function POST() {
       .where(and(isNull(bundles.createdBy), inArray(bundles.id, ids)));
 
     // Null out token so the cookie can't be replayed for another account.
+    // Runs still going keep it: this browser must be able to follow them.
     await tx
       .update(generationJobs)
       .set({ anonToken: null })
-      .where(eq(generationJobs.anonToken, token));
+      .where(and(eq(generationJobs.anonToken, token), notInArray(generationJobs.status, ['queued', 'running'])));
   });
 
   const res = NextResponse.json({ count: claimable.length });
-  clearAnonToken(res);
+  // Keep the cookie while a run started from this browser is still going, so
+  // it can still be followed (and claimed once it finishes).
+  const [live] = await db
+    .select({ id: generationJobs.id })
+    .from(generationJobs)
+    .where(and(eq(generationJobs.anonToken, token), inArray(generationJobs.status, ['queued', 'running'])))
+    .limit(1);
+  if (!live) clearAnonToken(res);
   return res;
 }

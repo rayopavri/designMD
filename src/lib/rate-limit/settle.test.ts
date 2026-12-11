@@ -16,6 +16,9 @@ function deps(failWith?: Error) {
     refundSignedInRun: async (userId) => {
       log.push(`refund:${userId}`);
     },
+    releaseDailyRun: async () => {
+      log.push('daily');
+    },
     onError: (what) => log.push(`error:${what}`),
   };
   return { d, log };
@@ -24,37 +27,46 @@ function deps(failWith?: Error) {
 describe('settleQuota', () => {
   it('links the free run to the job that started', async () => {
     const { d, log } = deps();
-    await settleQuota({ freeRunClaimed: true, countedRunFor: null }, 'job-1', d);
+    await settleQuota({ freeRunClaimed: true, countedRunFor: null, dailyRunCounted: false }, 'job-1', d);
     assert.deepEqual(log, ['link:job-1']);
   });
 
   it('releases the free run when no job started', async () => {
     const { d, log } = deps();
-    await settleQuota({ freeRunClaimed: true, countedRunFor: null }, null, d);
+    await settleQuota({ freeRunClaimed: true, countedRunFor: null, dailyRunCounted: false }, null, d);
     assert.deepEqual(log, ['release']);
   });
 
   it('keeps a signed-in run that started', async () => {
     const { d, log } = deps();
-    await settleQuota({ freeRunClaimed: false, countedRunFor: 'u1' }, 'job-1', d);
+    await settleQuota({ freeRunClaimed: false, countedRunFor: 'u1', dailyRunCounted: false }, 'job-1', d);
     assert.deepEqual(log, []);
   });
 
   it('refunds a signed-in run when the start failed', async () => {
     const { d, log } = deps();
-    await settleQuota({ freeRunClaimed: false, countedRunFor: 'u1' }, null, d);
+    await settleQuota({ freeRunClaimed: false, countedRunFor: 'u1', dailyRunCounted: false }, null, d);
     assert.deepEqual(log, ['refund:u1']);
   });
 
   it('touches nothing when the gate took nothing', async () => {
     const { d, log } = deps();
-    await settleQuota({ freeRunClaimed: false, countedRunFor: null }, null, d);
+    await settleQuota({ freeRunClaimed: false, countedRunFor: null, dailyRunCounted: false }, null, d);
     assert.deepEqual(log, []);
+  });
+
+  it('gives back the daily count only when no job started', async () => {
+    const started = deps();
+    await settleQuota({ freeRunClaimed: false, countedRunFor: 'u1', dailyRunCounted: true }, 'job-1', started.d);
+    assert.deepEqual(started.log, []);
+    const failed = deps();
+    await settleQuota({ freeRunClaimed: false, countedRunFor: 'u1', dailyRunCounted: true }, null, failed.d);
+    assert.deepEqual(failed.log, ['refund:u1', 'daily']);
   });
 
   it('reports bookkeeping errors instead of throwing', async () => {
     const { d, log } = deps(new Error('redis down'));
-    await settleQuota({ freeRunClaimed: true, countedRunFor: null }, 'job-1', d);
+    await settleQuota({ freeRunClaimed: true, countedRunFor: null, dailyRunCounted: false }, 'job-1', d);
     assert.deepEqual(log, ['error:free-run bookkeeping']);
   });
 });

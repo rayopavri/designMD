@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { BG, BORDER_SOFT, INK, MONO, MUTED, SUB } from "@/lib/ui-data/tokens";
-import { useAuth } from "@/lib/ui-data/mockAuth";
+import { BG, BORDER, BORDER_SOFT, DANGER, INK, MONO, MUTED, SUB } from "@/lib/ui-data/tokens";
+import { deleteAccount, useAuth } from "@/lib/ui-data/mockAuth";
 
 function Account() {
   const { user } = useAuth();
@@ -69,8 +69,94 @@ function Account() {
             </div>
           </div>
         </div>
+        <DeleteAccount />
       </div>
     </section>
+  );
+}
+
+function DeleteAccount() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirmDelete() {
+    setBusy(true);
+    setError(null);
+    const result = await deleteAccount();
+    if (result.ok) {
+      router.replace("/?account=deleted");
+      return;
+    }
+    setBusy(false);
+    setError(result.message);
+  }
+
+  return (
+    <div className="mt-12 pt-6 border-t" style={{ borderColor: BORDER_SOFT }}>
+      <h2 className="text-[15px] font-medium" style={{ color: INK }}>
+        Delete account
+      </h2>
+      <p className="mt-2 text-[13px] leading-[1.6]" style={{ color: SUB }}>
+        This removes your account, your private drafts, your favorites and your votes. Design skills
+        already published in the library stay there, without your name. This can&apos;t be undone.
+      </p>
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="mt-4 rounded-md border px-3 py-1.5 text-[12.5px]"
+          style={{ borderColor: BORDER, color: DANGER, fontFamily: MONO }}
+        >
+          Delete my account…
+        </button>
+      ) : (
+        <div className="mt-4">
+          <label className="block text-[12.5px]" style={{ color: SUB }} htmlFor="delete-confirm">
+            Type DELETE to confirm.
+          </label>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              id="delete-confirm"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              className="rounded-md border px-2.5 py-1.5 text-[13px] bg-transparent"
+              style={{ borderColor: BORDER, color: INK, fontFamily: MONO }}
+            />
+            <button
+              type="button"
+              onClick={confirmDelete}
+              disabled={typed !== "DELETE" || busy}
+              className="rounded-md border px-3 py-1.5 text-[12.5px] disabled:opacity-50"
+              style={{ borderColor: DANGER, color: DANGER, fontFamily: MONO }}
+            >
+              {busy ? "Deleting…" : "Delete my account"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setTyped("");
+                setError(null);
+              }}
+              disabled={busy}
+              className="px-2 py-1.5 text-[12.5px]"
+              style={{ color: SUB, fontFamily: MONO }}
+            >
+              Cancel
+            </button>
+          </div>
+          {error ? (
+            <p role="alert" className="mt-2 text-[12.5px]" style={{ color: DANGER }}>
+              {error}
+            </p>
+          ) : null}
+        </div>
+      )}
+    </div>
   );
 }
 

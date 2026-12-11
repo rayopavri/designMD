@@ -35,7 +35,7 @@ export async function getAuthorizedGenerationJobStatus(
       (job.status === 'running' || job.status === 'queued') &&
       job.updatedAt != null &&
       dependencies.now() - new Date(job.updatedAt).getTime() > RUN_REPORTED_TIMEOUT_MS;
-    const resultBundleSlug = job.resultBundleId
+    const resultBundleSlug = job.resultBundleId && job.status === 'completed' && !isStuck
       ? await dependencies.findBundleSlug(job.resultBundleId)
       : null;
 

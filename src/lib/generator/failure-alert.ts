@@ -94,3 +94,47 @@ export async function checkGenerationFailures(): Promise<boolean> {
     return false;
   }
 }
+
+// ─── Daily volume alert ───────────────────────────────────────────────────
+// The site-wide daily cap (GENERATION_DAILY_CAP) bounds spend; this tells you
+// before it bites, so a spike from abuse or a sudden traffic wave is noticed
+// the same day. At most one email per UTC day.
+const VOLUME_ALERT_SHARE = 0.8;
+
+/** Whether today's run count is high enough to warn about. */
+export function shouldAlertVolume(runsToday: number, cap: number): boolean {
+  return runsToday >= Math.ceil(cap * VOLUME_ALERT_SHARE);
+}
+
+/** Sends the daily-volume warning if needed. Returns true when an email went out. */
+export async function checkDailyVolume(): Promise<boolean> {
+  const resend = resendClient();
+  if (!env.ALERT_EMAIL || !resend || !env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN) return false;
+  try {
+    const { runsStartedToday } = await import('@/lib/rate-limit');
+    const runs = await runsStartedToday();
+    const cap = env.GENERATION_DAILY_CAP;
+    if (!shouldAlertVolume(runs, cap)) return false;
+    const redis = new Redis({ url: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN });
+    const day = new Date().toISOString().slice(0, 10);
+    const locked = await redis.set(`alert:daily-volume:${day}`, Date.now(), { nx: true, ex: 2 * 24 * 60 * 60 });
+    if (!locked) return false;
+    await resend.emails.send({
+      from: EMAIL_FROM,
+      to: env.ALERT_EMAIL,
+      subject: `UIUXskills: ${runs} of today's ${cap} generations used`,
+      text: [
+        `${runs} generations have started today (UTC), out of a daily cap of ${cap}.`,
+        'When the cap is reached, new runs are refused until midnight UTC (editors are not affected).',
+        '',
+        'If this is unexpected, check Vercel logs for unusual traffic. To stop all new runs at once,',
+        'set GENERATION_DISABLED=true in Vercel and redeploy. To allow more, raise GENERATION_DAILY_CAP.',
+        'You will get at most one of these emails a day.',
+      ].join('\n'),
+    });
+    return true;
+  } catch (err) {
+    console.error('[failure-alert] volume check failed:', safeDiagnosticErrorDetail(err));
+    return false;
+  }
+}

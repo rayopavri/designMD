@@ -7,6 +7,7 @@
  *
  * Body: { reviewNotes?: string }
  */
+import { activeRunForBundle } from '@/lib/generator/active-run';
 import { revalidatePath } from 'next/cache';
 import { publishedSlug } from '@/lib/generator/slug';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -74,16 +75,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
       { status: 409 },
     );
   }
-  const [running] = await db
-    .select({ id: generationJobs.id })
-    .from(generationJobs)
-    .where(
-      and(
-        inArray(generationJobs.status, ['queued', 'running']),
-        or(eq(generationJobs.targetBundleId, existing.id), eq(generationJobs.resultBundleId, existing.id)),
-      ),
-    )
-    .limit(1);
+  const running = await activeRunForBundle(existing.id);
   if (running) {
     return NextResponse.json(
       { error: 'A run is still updating this design skill. Publish it once the run finishes.' },

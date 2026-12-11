@@ -4,6 +4,7 @@
  * Centralised so route handlers stay slim and we can reuse the same
  * filter/sort logic from the upcoming search index build and admin views.
  */
+import { activeRunJobIdSql } from '@/lib/generator/active-run';
 import { cache } from 'react';
 import { and, arrayOverlaps, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
@@ -498,6 +499,8 @@ export interface UserBundleListItem extends BundleListItem {
   canRegenerate: boolean;
   /** The re-run currently updating it, if any (lets the page track it). */
   activeRunJobId: string | null;
+  /** False while the first run is still writing the DESIGN.md. */
+  hasDesignMd: boolean;
   submittedAt: Date | null;
   reviewedAt: Date | null;
 }
@@ -534,13 +537,8 @@ export async function listUserBundles(userId: string): Promise<UserBundleListIte
       publishedAt: bundles.publishedAt,
       updatedAt: bundles.updatedAt,
       canRegenerate: sql<boolean>`(${bundles.sourceUrl} IS NOT NULL AND ${bundles.sourceUrl} NOT LIKE 'upload://%')`,
-      activeRunJobId: sql<string | null>`(
-        SELECT ${generationJobs.id} FROM ${generationJobs}
-        WHERE ${generationJobs.targetBundleId} = ${bundles.id}
-          AND ${generationJobs.status} IN ('queued', 'running')
-        ORDER BY ${generationJobs.createdAt} DESC
-        LIMIT 1
-      )`,
+      activeRunJobId: activeRunJobIdSql,
+      hasDesignMd: sql<boolean>`${bundles.designMd} IS NOT NULL`,
     })
     .from(bundles)
     .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))

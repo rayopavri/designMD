@@ -382,6 +382,32 @@ export async function signOut() {
   setState({ user: null, isFirstSignIn: false });
 }
 
+// --- Account deletion ---
+/** Deletes the account on the server, then signs this browser out. */
+export async function deleteAccount(): Promise<{ ok: true } | { ok: false; message: string }> {
+  let res: Response;
+  try {
+    res = await fetch('/api/me', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: 'DELETE' }),
+    });
+  } catch {
+    return { ok: false, message: "We couldn't reach UIUXskills. Check your connection and try again." };
+  }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string };
+    return { ok: false, message: body.message ?? "We couldn't delete your account just now. Please try again in a minute." };
+  }
+  try {
+    await firebaseSignOut(clientAuth());
+  } catch {
+    // The server session is already gone.
+  }
+  setState({ user: null, isFirstSignIn: false });
+  return { ok: true };
+}
+
 export function markWelcomeSeen() {
   const userId = state.user?.id;
   if (userId && typeof window !== 'undefined') {

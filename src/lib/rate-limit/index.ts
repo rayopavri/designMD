@@ -30,7 +30,12 @@ import { Redis } from '@upstash/redis';
 import { env } from '@/lib/env';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { getClientIp } from './ip';
-import { ANON_NETWORK_RUNS_PER_HOUR, SIGNED_IN_RUNS_PER_HOUR, redisRateLimitConfiguration } from './config';
+import {
+  ANON_NETWORK_RUNS_PER_HOUR,
+  SIGNED_IN_RUNS_PER_HOUR,
+  redisRateLimitConfiguration,
+  type RateLimitConfiguration,
+} from './config';
 
 export interface RateLimitResult {
   ok: boolean;
@@ -41,8 +46,13 @@ export interface RateLimitResult {
   /** Requests remaining in the current window. */
   remaining: number;
   /** Which tier applied — useful for debug / 429 response. */
-  tier: 'anonymous' | 'signed-in' | 'editor' | 'disabled' | 'unavailable';
+  tier: 'anonymous' | 'signed-in' | 'editor' | 'disabled' | 'unavailable' | 'closed';
   unavailable?: true;
+  /**
+   * Generation is closed for everyone: paused with GENERATION_DISABLED, or
+   * the site-wide daily cap is used up.
+   */
+  closed?: 'paused' | 'daily_cap';
   /**
    * The anonymous free run was claimed by this request. The caller must link
    * it to the job it creates (linkFreeGenerationToJob) or give it back
@@ -54,10 +64,12 @@ export interface RateLimitResult {
    * up started, the caller gives it back with refundSignedInRun.
    */
   signedInRunCounted?: true;
+  /** Counted against the site-wide daily cap: give back with releaseDailyRun. */
+  dailyRunCounted?: true;
 }
 
 /** The pieces of Redis this module uses — swapped for fakes in tests. */
-type RedisLike = Pick<Redis, 'set' | 'del' | 'getdel'>;
+type RedisLike = Pick<Redis, 'set' | 'del' | 'getdel' | 'incr' | 'decr' | 'expire' | 'get'>;
 type LimiterLike = Pick<Ratelimit, 'limit'>;
 let _testBackend: { redis: RedisLike; signedIn: LimiterLike; anonIp: LimiterLike } | null = null;
 
@@ -185,6 +197,68 @@ export async function refundSignedInRun(userId: string): Promise<void> {
   await limiter.limit(userId, { rate: -1 });
 }
 
+// ─── Site-wide daily cap ─────────────────────────────────────────────────
+// Per-visitor limits don't bound total spend: accounts are free, so many
+// accounts or networks can each use their own allowance. This counter caps
+// how many runs the whole site starts per UTC day (editors exempt). A run
+// that never starts gives its count back.
+const DAILY_PREFIX = 'rl:generate:daily';
+const DAILY_TTL_SECONDS = 2 * 24 * 60 * 60;
+
+export function dailyKey(now = new Date()): string {
+  return `${DAILY_PREFIX}:${now.toISOString().slice(0, 10)}`;
+}
+
+let _dailyCapOverride: number | null = null;
+/** Tests only. */
+export function __setDailyCapForTests(cap: number | null): void {
+  _dailyCapOverride = cap;
+}
+function dailyCap(): number {
+  return _dailyCapOverride ?? env.GENERATION_DAILY_CAP;
+}
+
+/** Runs started today, site-wide (0 when Redis isn't configured). */
+export async function runsStartedToday(): Promise<number> {
+  const redis = client();
+  if (!redis) return 0;
+  return Number((await redis.get<number>(dailyKey())) ?? 0);
+}
+
+/** Count one run against today's cap. False (and nothing counted) when full. */
+async function claimDailyRun(): Promise<boolean> {
+  const redis = client();
+  if (!redis) return true;
+  const key = dailyKey();
+  const n = await redis.incr(key);
+  if (n === 1) await redis.expire(key, DAILY_TTL_SECONDS);
+  if (n > dailyCap()) {
+    await redis.decr(key);
+    return false;
+  }
+  return true;
+}
+
+/** Give back a run counted against today's cap that never started. */
+export async function releaseDailyRun(): Promise<void> {
+  const redis = client();
+  if (!redis) return;
+  await redis.decr(dailyKey());
+}
+
+/**
+ * Put back whatever a request took from the per-visitor limits when the
+ * daily cap then refuses it.
+ */
+async function undoVisitorClaim(input: RateLimitInput, result: RateLimitResult): Promise<void> {
+  if (result.freeRunClaimed) await releaseFreeGeneration(input.req).catch(() => {});
+  if (result.signedInRunCounted && input.userId) await refundSignedInRun(input.userId).catch(() => {});
+}
+
+function closedResult(closed: 'paused' | 'daily_cap'): RateLimitResult {
+  return { ok: false, retryAfter: 0, limit: 0, remaining: 0, tier: 'closed', closed };
+}
+
 export interface RateLimitInput {
   req: Request;
   userId: string | null;
@@ -196,12 +270,32 @@ export interface RateLimitInput {
 
 export async function rateLimitGenerate(input: RateLimitInput): Promise<RateLimitResult> {
   // Editors are unmetered — they do curation work that may involve many
-  // generations.
+  // generations — and are not stopped by the pause or the daily cap.
   if (input.isEditor) {
     return { ok: true, retryAfter: 0, limit: Infinity, remaining: Infinity, tier: 'editor' };
   }
+  if (env.GENERATION_DISABLED) return closedResult('paused');
 
-  const configuration = _testBackend ? 'configured' : redisRateLimitConfiguration({
+  const result = await visitorGate(input);
+  if (!result.ok || result.tier === 'disabled') return result;
+  try {
+    if (await claimDailyRun()) return { ...result, dailyRunCounted: true };
+  } catch (error) {
+    console.error('[rate-limit] daily cap check failed:', safeDiagnosticErrorDetail(error));
+    if (env.NODE_ENV === 'production') {
+      await undoVisitorClaim(input, result);
+      return { ok: false, retryAfter: 0, limit: 0, remaining: 0, tier: 'unavailable', unavailable: true };
+    }
+    return result;
+  }
+  await undoVisitorClaim(input, result);
+  return closedResult('daily_cap');
+}
+
+/** The per-visitor limits: one free anonymous run, network and hourly windows. */
+async function visitorGate(input: RateLimitInput): Promise<RateLimitResult> {
+
+  const configuration: RateLimitConfiguration = _testBackend ? 'configured' : redisRateLimitConfiguration({
     nodeEnv: env.NODE_ENV,
     redisUrl: env.UPSTASH_REDIS_REST_URL,
     redisToken: env.UPSTASH_REDIS_REST_TOKEN,

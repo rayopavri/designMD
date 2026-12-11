@@ -101,9 +101,9 @@ export default function PrivacyPage() {
             Data retention
           </h2>
           <p className="mt-3 text-[14px] leading-[1.7]" style={{ color: SUB }}>
-            Account data is retained until you delete your account. Generated design skills may remain
-            after account deletion if they have been published. Contact us to
-            request deletion.
+            Account data is retained until you delete your account, which you can do yourself from your
+            Account page. Deleting it removes your account, private drafts, favorites and votes.
+            Design skills you published stay in the library, without your name.
           </p>
         </div>
       </section>

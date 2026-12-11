@@ -22,7 +22,7 @@ import { db } from '@/lib/db/client';
 import { generationJobs } from '@/lib/db/schema';
 import { isCronAuthorized } from '@/lib/security/cron-auth';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
-import { checkGenerationFailures } from '@/lib/generator/failure-alert';
+import { checkDailyVolume, checkGenerationFailures } from '@/lib/generator/failure-alert';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -110,6 +110,8 @@ export async function GET(req: NextRequest) {
 
     // 4. Email an alert if generations are failing on our side (at most hourly).
     const alerted = await checkGenerationFailures();
+    // 5. Warn when today's runs near the site-wide daily cap (at most daily).
+    const volumeAlerted = await checkDailyVolume();
 
     const elapsedMs = Date.now() - startedAt;
     return NextResponse.json({
@@ -118,6 +120,7 @@ export async function GET(req: NextRequest) {
       expiredJobs: expired.length,
       purgedScreenshots: purged.length,
       failureAlertSent: alerted,
+      volumeAlertSent: volumeAlerted,
       elapsedMs,
     });
   } catch (err) {

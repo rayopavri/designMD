@@ -18,17 +18,19 @@
  */
 import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { requireAuth } from '@/lib/auth/session';
 import { enqueueTask } from '@/lib/queue';
-import { rateLimitGenerate, refundSignedInRun } from '@/lib/rate-limit';
+import { rateLimitGenerate, refundSignedInRun, releaseDailyRun } from '@/lib/rate-limit';
+import { startErrorMessage } from '@/lib/generator/start-errors';
 import { invalidateSearchIndex } from '@/lib/search';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { checkOwnerAction, checkSubmitQuality } from '@/lib/generator/owner-actions';
 import { draftSlug } from '@/lib/generator/slug';
+import { activeRunForBundle } from '@/lib/generator/active-run';
 import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 import { UUID_RE } from '@/lib/security/uuid';
 
@@ -97,6 +99,21 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
     return NextResponse.json({ error: 'not_allowed', message: check.message }, { status: check.httpStatus });
   }
 
+  // A run still writing this design skill (its first run or a re-run) blocks
+  // anything that would clash with it: a second paid run, deleting it under
+  // the run, or submitting a half-written version.
+  if (action === 'regenerate' || action === 'delete' || action === 'submit') {
+    const live = await activeRunForBundle(bundle.id);
+    if (live) {
+      const message = live.isFirstRun
+        ? 'This design skill is still being written. Try again once it has finished.'
+        : action === 'regenerate'
+          ? 'This design skill is already being re-run. Check back in a few minutes.'
+          : 'A re-run is still updating this design skill. Try again once it finishes.';
+      return NextResponse.json({ error: 'in_progress', message }, { status: 409 });
+    }
+  }
+
   const ownedThisStatus = and(
     eq(bundles.id, bundle.id),
     eq(bundles.createdBy, user.id),
@@ -109,12 +126,6 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
       if (!quality.ok) {
         return NextResponse.json(
           { error: 'below_quality_bar', message: quality.reasons.join(' '), reasons: quality.reasons },
-          { status: 409 },
-        );
-      }
-      if (await findActiveRun(bundle.id)) {
-        return NextResponse.json(
-          { error: 'in_progress', message: 'A re-run is still updating this design skill. Submit it once it finishes.' },
           { status: 409 },
         );
       }
@@ -166,35 +177,30 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
     return NextResponse.json({ ok: true, action, slug: updatedSlug });
   }
 
-  // regenerate
-  const [inFlight] = await db
-    .select({ id: generationJobs.id, status: generationJobs.status, updatedAt: generationJobs.updatedAt })
-    .from(generationJobs)
-    .where(and(eq(generationJobs.targetBundleId, bundle.id), inArray(generationJobs.status, ['queued', 'running'])))
-    .limit(1);
-  if (inFlight) {
-    const silentFor = Date.now() - new Date(inFlight.updatedAt).getTime();
-    // A queued job that never started (lost queue message) is stuck too.
-    const stuck = silentFor > RUN_LEASE_MS;
-    if (!stuck) {
-      return NextResponse.json(
-        { error: 'in_progress', message: 'This design skill is already being re-run. Check back in a few minutes.' },
-        { status: 409 },
-      );
-    }
-    await db
-      .update(generationJobs)
-      .set({
-        status: 'failed',
-        errorStep: 'watchdog-superseded',
-        errorMessage: 'Superseded by owner re-run — no DB update for 4+ min.',
-        updatedAt: new Date(),
-      })
-      .where(eq(generationJobs.id, inFlight.id));
-  }
+  // regenerate. A run silent past the lease is dead (activeRunForBundle
+  // ignored it above): mark it failed so it can never write over the new one.
+  await db
+    .update(generationJobs)
+    .set({
+      status: 'failed',
+      errorStep: 'watchdog-superseded',
+      errorMessage: 'Superseded by owner re-run: no progress within the run lease.',
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        or(eq(generationJobs.targetBundleId, bundle.id), eq(generationJobs.resultBundleId, bundle.id)),
+        inArray(generationJobs.status, ['queued', 'running']),
+        lte(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
+      ),
+    );
 
   // Only spend the owner's hourly quota once a run is really going to start.
   const rl = await rateLimitGenerate({ req, userId: user.id, isEditor: user.isEditor, anonToken: null });
+  if (!rl.ok && rl.closed) {
+    const error = rl.closed === 'paused' ? 'generation_paused' : 'daily_limit_reached';
+    return NextResponse.json({ error, message: startErrorMessage(503, error) }, { status: 503 });
+  }
   if (!rl.ok) {
     return rl.unavailable
       ? NextResponse.json(
@@ -213,10 +219,16 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
   // If the run can't be saved or queued, the hourly run counted above is
   // given back: nothing started, so it shouldn't cost the owner anything.
   const giveBackRun = async () => {
-    if (!rl.signedInRunCounted) return;
-    await refundSignedInRun(user.id).catch((err) =>
-      console.error('[me/bundles actions] could not refund hourly run:', safeDiagnosticErrorDetail(err)),
-    );
+    if (rl.signedInRunCounted) {
+      await refundSignedInRun(user.id).catch((err) =>
+        console.error('[me/bundles actions] could not refund hourly run:', safeDiagnosticErrorDetail(err)),
+      );
+    }
+    if (rl.dailyRunCounted) {
+      await releaseDailyRun().catch((err) =>
+        console.error('[me/bundles actions] could not release daily count:', safeDiagnosticErrorDetail(err)),
+      );
+    }
   };
 
   let job: { id: string } | undefined;
@@ -263,20 +275,4 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
     );
   }
   return NextResponse.json({ ok: true, action, jobId: job.id });
-}
-
-async function findActiveRun(bundleId: string): Promise<boolean> {
-  const [run] = await db
-    .select({ id: generationJobs.id })
-    .from(generationJobs)
-    .where(
-      and(
-        eq(generationJobs.targetBundleId, bundleId),
-        inArray(generationJobs.status, ['queued', 'running']),
-        // A run silent past the lease is dead: it must not block Submit.
-        gt(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
-      ),
-    )
-    .limit(1);
-  return Boolean(run);
 }
