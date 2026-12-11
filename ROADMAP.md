@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-10** (QA follow-ups: watchdog, hourly refund, generate split)
+> Last updated: **2026-12-11** (QA 2: spend ceiling, draft-run link, account deletion)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-11** - QA 2 batch 1: site-wide daily run cap + pause switch + 80% email, Firecrawl flag fix, drafts linked to their run (no second paid run or delete under a running one, failed drafts swept), self-serve account deletion (f5678ca)
 - [x] **2026-12-10** - Follow-ups: one shared worker watchdog, signed-in hourly run refunded when a start fails, /generate page split into copy, upload fields, polling and timer hooks, tests for the watchdog, rate-limit gate and quota settling (0fc5fd1)
 - [x] **2026-12-10** - Code health and ops: shared worker job helper, dead code removed, limits/colour constants, quoted test glob, failure-rate alert email (ALERT_EMAIL), server-side /admin editor gate, CSP_ENFORCE switch (95d6535)
 - [x] **2026-12-10** - QA fixes: no stale result on /generate, empty drafts cleared after dead runs, lost companions re-sent, page refresh after runs, unified run timings, pill keeps slow state, plain owner-action errors, screen-reader announcements (165ab27)
