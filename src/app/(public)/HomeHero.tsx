@@ -79,7 +79,7 @@ export function HomeHero() {
             style={{ color: INK }}
           >
             <span className="block lg:whitespace-nowrap">What does <RotatingBrand /> tell AI</span>
-            <span className="block lg:whitespace-nowrap" style={{ color: SUB }}>about how to design?</span>
+            <span className="block lg:whitespace-nowrap">about how to design?</span>
           </h1>
 
           {/* Subheadline */}

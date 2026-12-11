@@ -76,7 +76,7 @@ function MiniBars({ trends, measure }: { trends: Trends; measure: Measure }) {
           })}
         </svg>
       </div>
-      <div className="mt-1 flex justify-between text-[10.5px]" style={{ color: MUTED, fontFamily: MONO }}>
+      <div className="mt-1 flex justify-between text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
         <span>{trends.points.length ? fmtDay(trends.points[0].day) : ""}</span>
         {hovered ? (
           <span style={{ color: INK }} aria-live="polite">
@@ -98,13 +98,13 @@ export function TrendCharts({ trends }: { trends: Trends }) {
   return (
     <section className="mt-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-[10.5px] uppercase tracking-[0.18em]" style={{ fontFamily: MONO, color: MUTED }}>
+        <h2 className="text-[12px] font-medium" style={{ color: MUTED }}>
           Trends, per {trends.bucket} (UTC)
         </h2>
         <button
           type="button"
           onClick={() => setTable((v) => !v)}
-          className="text-[11.5px] underline-offset-2 hover:underline"
+          className="text-[12px] underline-offset-2 hover:underline"
           style={{ color: SUB }}
         >
           {table ? "Show charts" : "Show as table"}

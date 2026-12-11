@@ -6,10 +6,10 @@ const fmt = (v: number) => v.toLocaleString();
 function Panel({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
     <section className="rounded-lg border p-4" style={{ borderColor: BORDER, background: SURFACE }}>
-      <h2 className="text-[10.5px] uppercase tracking-[0.18em]" style={{ fontFamily: MONO, color: MUTED }}>
+      <h2 className="text-[12px] font-medium" style={{ color: MUTED }}>
         {title}
       </h2>
-      <p className="mt-1 text-[11.5px]" style={{ color: MUTED }}>
+      <p className="mt-1 text-[12px]" style={{ color: MUTED }}>
         {note}
       </p>
       <div className="mt-3">{children}</div>
@@ -23,7 +23,7 @@ function Figure({ label, value, color = INK }: { label: string; value: string; c
       <div className="text-[20px] tabular-nums" style={{ color }}>
         {value}
       </div>
-      <div className="text-[11.5px]" style={{ color: SUB }}>
+      <div className="text-[12px]" style={{ color: SUB }}>
         {label}
       </div>
     </div>

@@ -45,7 +45,7 @@ export function DateRangeBar({ from, to }: { from: string | null; to: string | n
 
   return (
     <div className="mt-6 flex flex-wrap items-center gap-2 text-[12.5px]">
-      <span className="mr-1 text-[10.5px] uppercase tracking-[0.18em]" style={{ fontFamily: MONO, color: MUTED }}>
+      <span className="mr-1 text-[12px] font-medium" style={{ color: MUTED }}>
         Period
       </span>
       <button type="button" onClick={() => go("", "")} className="h-8 rounded-md border px-3" style={chip(isAllTime)}>

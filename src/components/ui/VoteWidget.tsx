@@ -189,7 +189,7 @@ export function VoteWidget({ bundleSlug, initialVoteCount, initialPositiveVoteRa
   const rateDisplay = voteCount === 0 ? "–" : `${Math.round(positiveVoteRate)}%`;
 
   return (
-    <div className="inline-flex flex-col gap-2" style={{ fontFamily: MONO }}>
+    <div className="inline-flex flex-col gap-2">
       <div className="flex items-center gap-3">
         {/* Thumbs up */}
         <button
@@ -222,7 +222,7 @@ export function VoteWidget({ bundleSlug, initialVoteCount, initialPositiveVoteRa
 
         {/* Rate */}
         {voteCount > 0 && (
-          <span className="text-[11px]" style={{ color: MUTED }}>
+          <span className="text-[12px]" style={{ color: MUTED }}>
             {rateDisplay} helpful
           </span>
         )}
@@ -231,7 +231,7 @@ export function VoteWidget({ bundleSlug, initialVoteCount, initialPositiveVoteRa
       {/* Inline tag picker */}
       {showTagPicker && (
         <div
-          className="rounded-lg border p-3 text-[11.5px]"
+          className="rounded-lg border p-3 text-[12px]"
           style={{ borderColor: BORDER, background: SURFACE, color: SUB }}
         >
           <p className="mb-2" style={{ color: MUTED }}>What was wrong?</p>
@@ -252,14 +252,14 @@ export function VoteWidget({ bundleSlug, initialVoteCount, initialPositiveVoteRa
             <button
               onClick={submitDownvote}
               disabled={selectedTags.length === 0 || pending}
-              className="text-[11px] px-2.5 py-1 rounded disabled:opacity-40"
+              className="text-[12px] px-2.5 py-1 rounded disabled:opacity-40"
               style={{ background: MUTED + "33", color: SUB }}
             >
               Submit
             </button>
             <button
               onClick={() => setShowTagPicker(false)}
-              className="text-[11px]"
+              className="text-[12px]"
               style={{ color: MUTED }}
             >
               Cancel

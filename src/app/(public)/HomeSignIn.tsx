@@ -68,13 +68,11 @@ export function HomeSignIn() {
               className="text-[40px] sm:text-[52px] leading-[1.05] font-medium tracking-[-0.022em] mb-6"
               style={{ color: INK }}
             >
-              Ship on-brand.
-              <br />
-              <span style={{ color: SUB }}>Get credited.</span>
+              Put your name on what you make.
             </h2>
             <p className="text-[16px] leading-[1.65]" style={{ color: SUB }}>
-              Submit a design skill under your name. Build a public profile. {SIGNED_IN_RUNS_PER_HOUR} generations an hour instead of{" "}
-              {ANON_FREE_RUNS} free run, and your work is saved to your account.
+              Submit design skills to the library under your own name, keep every generation in
+              your account, and run {SIGNED_IN_RUNS_PER_HOUR} an hour instead of {ANON_FREE_RUNS}.
             </p>
           </div>
 

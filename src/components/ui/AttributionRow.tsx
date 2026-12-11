@@ -21,8 +21,8 @@ export function AttributionRow({ attr }: { attr: Attribution }) {
 
   return (
     <div
-      className="flex flex-wrap items-center gap-2 text-[11px]"
-      style={{ fontFamily: MONO, color: MUTED }}
+      className="flex flex-wrap items-center gap-2 text-[12px]"
+      style={{ color: MUTED }}
     >
       {/* A generated bundle is an AI reconstruction *based on* a brand's site,
           not authored by the brand, so never say "by {brand}". */}
@@ -45,7 +45,7 @@ export function AttributionRow({ attr }: { attr: Attribution }) {
       )}
       <span style={{ color: BORDER }} aria-hidden="true">·</span>
       <span
-        className="inline-flex items-center h-5 rounded px-1.5 text-[10px] uppercase tracking-[0.18em]"
+        className="inline-flex items-center h-5 rounded px-1.5 text-[12px] font-medium"
         style={{ background: SURFACE_2, border: `1px solid ${BORDER}`, color: SUB }}
         title={attr.license === NO_LICENSE_LABEL ? "No license is granted. Use it as a reference; the brand's own terms still apply." : undefined}
       >

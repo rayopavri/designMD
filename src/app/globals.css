@@ -15,8 +15,8 @@
   --violet: #8B7BFF;
   --lime: #C5E96A;
   --peach: #E0B868;
-  --sans: "Inter", system-ui, -apple-system, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+  --sans: var(--font-sans), system-ui, -apple-system, sans-serif;
+  --mono: var(--font-mono), ui-monospace, "SF Mono", monospace;
 }
 
 html, body {
@@ -87,4 +87,16 @@ label:focus-within {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
 }

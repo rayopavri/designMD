@@ -62,7 +62,7 @@ function WorkedVotes({ worked, total }: { worked: number; total: number }) {
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-lg border px-4 py-3" style={{ borderColor: BORDER, background: SURFACE }}>
-      <div className="text-[10.5px] uppercase tracking-[0.18em]" style={{ fontFamily: MONO, color: MUTED }}>
+      <div className="text-[12px] font-medium" style={{ color: MUTED }}>
         {label}
       </div>
       <div className="mt-1 text-[22px] tabular-nums" style={{ color: INK }}>
@@ -208,7 +208,7 @@ export function UsersDashboard({
       <div className="mt-4 overflow-x-auto rounded-lg border" style={{ borderColor: BORDER }}>
         <table className="w-full text-[12.5px]">
           <thead style={{ background: SURFACE, color: MUTED, fontFamily: MONO }}>
-            <tr className="text-left text-[10.5px] uppercase tracking-[0.14em]">
+            <tr className="text-left text-[12px] font-medium">
               <th className="px-3 py-2.5 font-normal">Name</th>
               <th className="px-3 py-2.5 font-normal">Email</th>
               <th className="px-3 py-2.5 font-normal">Joined</th>
@@ -254,10 +254,10 @@ export function UsersDashboard({
                         <span style={{ color: u.id ? INK : SUB }}>{u.displayName}</span>
                         {u.isEditor ? (
                           <span
-                            className="ml-1 rounded px-1.5 py-0.5 text-[9.5px] uppercase tracking-[0.12em]"
-                            style={{ fontFamily: MONO, color: BG, background: VIOLET }}
+                            className="ml-1 rounded px-1.5 py-0.5 text-[12px] font-medium"
+                            style={{ color: BG, background: VIOLET }}
                           >
-                            admin
+                            Admin
                           </span>
                         ) : null}
                       </span>
@@ -293,8 +293,8 @@ export function UsersDashboard({
                               </span>
                             ) : null}
                             <span
-                              className="ml-2 text-[10.5px] uppercase tracking-[0.12em]"
-                              style={{ fontFamily: MONO, color: b.status === "published" ? LIME : SUB }}
+                              className="ml-2 text-[12px] font-medium"
+                              style={{ color: b.status === "published" ? LIME : SUB }}
                             >
                               {b.status.replace(/_/g, " ")}
                             </span>

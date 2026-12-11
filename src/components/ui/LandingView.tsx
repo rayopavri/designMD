@@ -19,7 +19,6 @@ export interface CrossLink {
 interface LandingViewProps {
   kicker: string;
   heading: string;
-  headingAccent?: string;
   intro: string;
   items: BundleItem[];
   crossLinksLabel?: string;
@@ -29,7 +28,6 @@ interface LandingViewProps {
 export function LandingView({
   kicker,
   heading,
-  headingAccent,
   intro,
   items,
   crossLinksLabel,
@@ -42,23 +40,17 @@ export function LandingView({
         <div className="mx-auto max-w-7xl px-6 lg:px-8 pt-12 pb-14">
           <nav
             className="flex items-center gap-2 text-[12px] mb-6"
-            style={{ fontFamily: MONO, color: MUTED }}
+            style={{ color: MUTED }}
             aria-label="Breadcrumb"
           >
             <Link href="/library" style={{ color: SUB }}>
-              design skills
+              Design skills
             </Link>
             <span>/</span>
-            <span style={{ color: INK }}>{kicker.toLowerCase()}</span>
+            <span style={{ color: INK }}>{kicker}</span>
           </nav>
           <h1 className="text-[40px] sm:text-[50px] leading-[1.04] font-medium tracking-[-0.022em]">
             {heading}
-            {headingAccent ? (
-              <>
-                {' '}
-                <span style={{ color: SUB }}>{headingAccent}</span>
-              </>
-            ) : null}
           </h1>
           <p className="mt-5 max-w-[42rem] text-[14.5px] leading-[1.6]" style={{ color: SUB }}>
             {intro}
@@ -69,8 +61,8 @@ export function LandingView({
       {/* Grid */}
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-12">
         <div
-          className="text-[10.5px] uppercase tracking-[0.22em] mb-6"
-          style={{ fontFamily: MONO, color: MUTED }}
+          className="text-[12px] mb-6 font-medium"
+          style={{ color: MUTED }}
         >
           {items.length} {items.length === 1 ? 'design skill' : 'design skills'}
         </div>
@@ -108,8 +100,8 @@ export function LandingView({
           <div className="mt-12 pt-8 border-t" style={{ borderColor: BORDER_SOFT }}>
             {crossLinksLabel ? (
               <div
-                className="text-[10.5px] uppercase tracking-[0.22em] mb-4"
-                style={{ fontFamily: MONO, color: MUTED }}
+                className="text-[12px] mb-4 font-medium"
+                style={{ color: MUTED }}
               >
                 {crossLinksLabel}
               </div>

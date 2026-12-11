@@ -20,11 +20,9 @@ export default function NotFound() {
   return (
     <div className="mx-auto max-w-3xl px-6 lg:px-8 py-32 text-center">
       <h1 className="text-[56px] leading-[1.02] font-medium tracking-[-0.022em]">
-        That route isn&apos;t
-        <br />
-        <span style={{ color: SUB }}>in the catalog.</span>
+        That page isn&apos;t in the library
       </h1>
-      <p className="mt-5 text-[14px]" style={{ color: SUB, fontFamily: MONO }}>
+      <p className="mt-5 text-[14px]" style={{ color: SUB }}>
         The page or item you were looking for is not registered in this index.
       </p>
 
@@ -69,8 +67,8 @@ export default function NotFound() {
       </div>
 
       <div
-        className="mt-10 text-[11px] inline-block px-3 py-1 rounded-md"
-        style={{ color: MUTED, fontFamily: MONO, border: `1px solid ${BORDER}` }}
+        className="mt-10 text-[12px] inline-block px-3 py-1 rounded-md"
+        style={{ color: MUTED, border: `1px solid ${BORDER}` }}
       >
         404 · page not found
       </div>

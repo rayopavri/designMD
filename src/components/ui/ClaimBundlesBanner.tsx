@@ -81,7 +81,7 @@ export function ClaimBundlesBanner() {
   return (
     <div
       className="w-full border-b text-[12.5px]"
-      style={{ background: SURFACE, borderColor: BORDER, color: SUB, fontFamily: MONO }}
+      style={{ background: SURFACE, borderColor: BORDER, color: SUB }}
     >
       <div className="mx-auto flex h-10 max-w-6xl items-center justify-between gap-4 px-6 lg:px-8">
         <span>

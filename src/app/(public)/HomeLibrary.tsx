@@ -161,7 +161,7 @@ function SearchBox({
           background: SURFACE,
           color: INK,
           border: `1px solid ${BORDER}`,
-          fontFamily: MONO,
+          
         }}
       />
     </div>
@@ -237,7 +237,7 @@ function EmptyState({
           type="button"
           onClick={onClear}
           className="text-[12px] underline"
-          style={{ color: VIOLET, fontFamily: MONO }}
+          style={{ color: VIOLET }}
         >
           Clear filters
         </button>
@@ -259,7 +259,7 @@ function ErrorState({ message }: { message: string }) {
       <div className="text-[13px] mb-1" style={{ color: INK }}>
         Couldn&apos;t load design skills.
       </div>
-      <div className="text-[11.5px]" style={{ color: MUTED, fontFamily: MONO }}>
+      <div className="text-[12px]" style={{ color: MUTED }}>
         {message}
       </div>
     </div>

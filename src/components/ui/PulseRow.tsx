@@ -64,8 +64,8 @@ export function PulseRow({ bundleId }: { bundleId: string }) {
           Thanks ✓
         </span>
         <span
-          className="text-[11px] ml-auto"
-          style={{ fontFamily: MONO, color: MUTED }}
+          className="text-[12px] ml-auto"
+          style={{ color: MUTED }}
         >
           {record.result === "yes" ? "worked" : record.reason ?? "didn't quite"}
         </span>
@@ -80,17 +80,17 @@ export function PulseRow({ bundleId }: { bundleId: string }) {
         style={{ borderColor: BORDER, background: SURFACE }}
       >
         <div
-          className="text-[10.5px] uppercase tracking-[0.22em] mb-3"
-          style={{ fontFamily: MONO, color: MUTED }}
+          className="text-[12px] mb-3 font-medium"
+          style={{ color: MUTED }}
         >
-          what was off?
+          What was off?
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {REASONS.map((r) => (
             <button
               key={r}
               onClick={() => record_("no", r)}
-              className="h-7 px-3 rounded-full border text-[11.5px]"
+              className="h-7 px-3 rounded-full border text-[12px]"
               style={{ borderColor: BORDER, background: SURFACE, color: SUB }}
             >
               {r}
@@ -98,8 +98,8 @@ export function PulseRow({ bundleId }: { bundleId: string }) {
           ))}
           <button
             onClick={() => setAskingReason(false)}
-            className="text-[11px] ml-2"
-            style={{ color: MUTED, fontFamily: MONO }}
+            className="text-[12px] ml-2"
+            style={{ color: MUTED }}
           >
             cancel
           </button>
@@ -119,14 +119,14 @@ export function PulseRow({ bundleId }: { bundleId: string }) {
       <div className="flex items-center gap-2 ml-auto">
         <button
           onClick={() => record_("yes")}
-          className="h-7 px-3 rounded-full border text-[11.5px]"
+          className="h-7 px-3 rounded-full border text-[12px]"
           style={{ borderColor: `${LIME}88`, background: `${LIME}1A`, color: INK }}
         >
           Yes
         </button>
         <button
           onClick={() => setAskingReason(true)}
-          className="h-7 px-3 rounded-full border text-[11.5px]"
+          className="h-7 px-3 rounded-full border text-[12px]"
           style={{ borderColor: BORDER, background: SURFACE, color: SUB }}
         >
           Not quite

@@ -212,7 +212,7 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
                 onClick={onSkip}
                 disabled={loadingProvider !== null}
                 className="w-full mt-2 text-[12.5px] underline underline-offset-4 disabled:opacity-50"
-                style={{ color: SUB, fontFamily: MONO }}
+                style={{ color: SUB }}
               >
                 Skip for now
               </button>
@@ -224,8 +224,8 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
           <form onSubmit={handleEmail} className="space-y-3">
             <label className="block">
               <span
-                className="text-[10.5px] uppercase tracking-[0.22em] block mb-1.5"
-                style={{ fontFamily: MONO, color: MUTED }}
+                className="text-[12px] block mb-1.5 font-medium"
+                style={{ color: MUTED }}
               >
                 Email
               </span>
@@ -241,7 +241,7 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
                 }}
                 placeholder="you@studio.com"
                 className="w-full h-11 rounded-md border px-3 text-[13.5px] outline-none"
-                style={{ background: SURFACE_2, borderColor: BORDER, color: INK, fontFamily: MONO }}
+                style={{ background: SURFACE_2, borderColor: BORDER, color: INK }}
                 disabled={loadingProvider !== null}
               />
             </label>
@@ -269,7 +269,7 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
                 setError(null);
               }}
               className="inline-flex items-center gap-1.5 text-[12px]"
-              style={{ color: SUB, fontFamily: MONO }}
+              style={{ color: SUB }}
             >
               <ArrowLeft className="h-3 w-3" />
               back
@@ -292,7 +292,7 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
               <div className="text-[12.5px]" style={{ color: INK }}>
                 Link sent
               </div>
-              <div className="text-[11.5px] mt-0.5 inline-flex items-center gap-1.5" style={{ color: SUB }}>
+              <div className="text-[12px] mt-0.5 inline-flex items-center gap-1.5" style={{ color: SUB }}>
                 <Loader2 className="h-3 w-3 animate-spin" style={{ color: VIOLET }} />
                 Signing you in…
               </div>
@@ -313,8 +313,8 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
         {/* Footer fine print */}
         {step !== "sent" && (
           <p
-            className="mt-6 text-[11px] leading-[1.55] text-center"
-            style={{ color: MUTED, fontFamily: MONO }}
+            className="mt-6 text-[12px] leading-[1.55] text-center"
+            style={{ color: MUTED }}
           >
             by continuing you agree to our{" "}
             <Link href="/legal/terms" className="underline">terms</Link> and{" "}

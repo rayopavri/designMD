@@ -85,7 +85,7 @@ export default function AttributionPage() {
                   >
                     {c.name}
                   </span>
-                  <div className="text-[10.5px] mt-0.5" style={{ color: MUTED, fontFamily: MONO }}>
+                  <div className="text-[12px] mt-0.5" style={{ color: MUTED, fontFamily: MONO }}>
                     {c.license}
                   </div>
                 </div>

@@ -2,7 +2,11 @@
 
 // Shown when the root layout itself fails. It replaces the whole document, so
 // it carries its own <html>, <body> and inline styles (no global CSS here).
-import { BG, INK, MONO, SANS, SUB } from "@/lib/ui-data/tokens";
+import { BG, INK, SUB } from "@/lib/ui-data/tokens";
+import { sans } from "./fonts";
+
+// No global CSS here, so name the loaded faces directly instead of var(--sans).
+const SANS = sans.style.fontFamily;
 
 export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
@@ -15,7 +19,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
             UIUXskills hit an error loading this page. Try again, or come
             back in a few minutes.
           </p>
-          <div style={{ marginTop: 24, display: "flex", gap: 16, justifyContent: "center", fontFamily: MONO, fontSize: 13 }}>
+          <div style={{ marginTop: 24, display: "flex", gap: 16, justifyContent: "center", fontSize: 13 }}>
             <button
               type="button"
               onClick={() => retry()}

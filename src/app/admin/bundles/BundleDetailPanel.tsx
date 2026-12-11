@@ -147,8 +147,8 @@ function RerunProgress({
     >
       <div className="flex items-center justify-between mb-2">
         <span
-          className="text-[10.5px] uppercase tracking-[0.22em]"
-          style={{ color: MUTED, fontFamily: MONO }}
+          className="text-[12px] font-medium"
+          style={{ color: MUTED }}
         >
           {failed
             ? "pipeline failed"
@@ -156,7 +156,7 @@ function RerunProgress({
               ? "pipeline complete"
               : "re-running pipeline"}
         </span>
-        <span className="text-[10.5px]" style={{ color: SUB, fontFamily: MONO }}>
+        <span className="text-[12px]" style={{ color: SUB, fontFamily: MONO }}>
           {totalElapsed ?? step ?? "queued"}
         </span>
       </div>
@@ -184,7 +184,7 @@ function RerunProgress({
                 />
               </div>
               <div
-                className="text-[10.5px] leading-tight truncate"
+                className="text-[12px] leading-tight truncate"
                 style={{
                   color: state === "pending" ? MUTED : INK,
                   fontFamily: state === "pending" ? MONO : undefined,
@@ -193,14 +193,14 @@ function RerunProgress({
                 {phase.label}
               </div>
               <div
-                className="text-[9.5px] uppercase tracking-[0.16em] truncate"
-                style={{ color: MUTED, fontFamily: MONO }}
+                className="text-[12px] truncate font-medium"
+                style={{ color: MUTED }}
               >
                 {phase.id === "extract" || phase.id === "author" ? modelLabel : phase.tool}
               </div>
               {phaseElapsed[i] ? (
                 <div
-                  className="text-[9.5px] tabular-nums"
+                  className="text-[12px] tabular-nums"
                   style={{ color: state === "active" ? CYAN : MUTED, fontFamily: MONO }}
                 >
                   {phaseElapsed[i]}
@@ -217,7 +217,7 @@ function RerunProgress({
 function MetaRow({ k, v }: { k: string; v: string }) {
   return (
     <div
-      className="flex items-baseline justify-between gap-3 text-[11.5px]"
+      className="flex items-baseline justify-between gap-3 text-[12px]"
       style={{ fontFamily: MONO }}
     >
       <span style={{ color: MUTED }}>{k}</span>
@@ -283,7 +283,7 @@ export function BundleDetailPanel({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <StatusPill status={status} />
-            <span className="text-[10.5px]" style={{ color: MUTED, fontFamily: MONO }}>
+            <span className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
               slug: {detail.slug}
             </span>
           </div>
@@ -308,7 +308,7 @@ export function BundleDetailPanel({
               href={detail.sourceUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="mt-3 inline-flex items-center gap-1.5 text-[11px] underline underline-offset-4"
+              className="mt-3 inline-flex items-center gap-1.5 text-[12px] underline underline-offset-4"
               style={{ color: SUB, fontFamily: MONO }}
             >
               {detail.sourceUrl}
@@ -317,13 +317,13 @@ export function BundleDetailPanel({
           ) : null}
           <div className="mt-3 flex items-center gap-1.5">
             <span
-              className="text-[10px] uppercase tracking-[0.22em]"
-              style={{ color: MUTED, fontFamily: MONO }}
+              className="text-[12px] font-medium"
+              style={{ color: MUTED }}
             >
-              category
+              Category
             </span>
             <span
-              className="rounded-full border px-2 py-0.5 text-[11px]"
+              className="rounded-full border px-2 py-0.5 text-[12px]"
               style={{
                 borderColor: BORDER,
                 color: detail.primaryCategoryName ? INK : MUTED,
@@ -342,10 +342,10 @@ export function BundleDetailPanel({
             {/* Overall score */}
             <div className="flex items-center justify-between gap-3 mb-2.5">
               <div
-                className="text-[9.5px] uppercase tracking-[0.22em]"
-                style={{ color: MUTED, fontFamily: MONO }}
+                className="text-[12px] font-medium"
+                style={{ color: MUTED }}
               >
-                coverage
+                Coverage
               </div>
               <div
                 className="text-[18px] font-medium leading-none"
@@ -360,7 +360,7 @@ export function BundleDetailPanel({
                 }}
               >
                 {detail.coverageScore}
-                <span className="text-[10px]" style={{ color: MUTED }}>
+                <span className="text-[12px]" style={{ color: MUTED }}>
                   {" "}
                   / 100
                 </span>
@@ -393,7 +393,7 @@ export function BundleDetailPanel({
                 return (
                   <div key={label} className="flex items-center gap-2">
                     <span
-                      className="text-[9.5px] shrink-0"
+                      className="text-[12px] shrink-0"
                       style={{ color: MUTED, fontFamily: MONO, width: 68 }}
                     >
                       {label}
@@ -408,7 +408,7 @@ export function BundleDetailPanel({
                       />
                     </div>
                     <span
-                      className="text-[9.5px] tabular-nums shrink-0"
+                      className="text-[12px] tabular-nums shrink-0"
                       style={{ color: c, fontFamily: MONO, width: 20, textAlign: "right" }}
                     >
                       {score ?? "—"}
@@ -436,16 +436,16 @@ export function BundleDetailPanel({
             ))}
           </span>
           <span
-            className="ml-2 flex-1 truncate text-[10.5px]"
+            className="ml-2 flex-1 truncate text-[12px]"
             style={{ fontFamily: MONO, color: MUTED }}
           >
             {detail.sourceDomain ?? "screenshot"}
           </span>
           <span
-            className="text-[9.5px] uppercase tracking-[0.18em]"
-            style={{ color: MUTED, fontFamily: MONO }}
+            className="text-[12px] font-medium"
+            style={{ color: MUTED }}
           >
-            screenshot · system-managed
+            Screenshot · system-managed
           </span>
         </div>
         {detail.previewImageUrl ? (
@@ -465,7 +465,7 @@ export function BundleDetailPanel({
           </a>
         ) : (
           <div
-            className="flex items-center justify-center text-[11px]"
+            className="flex items-center justify-center text-[12px]"
             style={{
               aspectRatio: "16 / 10",
               color: MUTED,
@@ -485,10 +485,10 @@ export function BundleDetailPanel({
           style={{ borderColor: BORDER, background: SURFACE }}
         >
           <div
-            className="text-[10px] uppercase tracking-[0.22em] mb-3"
-            style={{ color: MUTED, fontFamily: MONO }}
+            className="text-[12px] mb-3 font-medium"
+            style={{ color: MUTED }}
           >
-            palette · system-managed
+            Palette · system-managed
           </div>
           {detail.paletteColors?.length ? (
             <div className="flex h-7 rounded overflow-hidden">
@@ -497,7 +497,7 @@ export function BundleDetailPanel({
               ))}
             </div>
           ) : (
-            <div className="text-[11px]" style={{ color: MUTED, fontFamily: MONO }}>
+            <div className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
               no palette
             </div>
           )}
@@ -507,10 +507,10 @@ export function BundleDetailPanel({
           style={{ borderColor: BORDER, background: SURFACE }}
         >
           <div
-            className="text-[10px] uppercase tracking-[0.22em]"
-            style={{ color: MUTED, fontFamily: MONO }}
+            className="text-[12px] font-medium"
+            style={{ color: MUTED }}
           >
-            meta
+            Meta
           </div>
           <MetaRow
             k="creator"
@@ -531,13 +531,13 @@ export function BundleDetailPanel({
         style={{ borderColor: BORDER, background: SURFACE }}
       >
         <summary
-          className="cursor-pointer p-3 text-[11.5px] uppercase tracking-[0.22em]"
-          style={{ color: SUB, fontFamily: MONO }}
+          className="cursor-pointer p-3 text-[12px] font-medium"
+          style={{ color: SUB }}
         >
-          design.md (read-only)
+          DESIGN.md (read-only)
         </summary>
         <pre
-          className="px-4 py-3 text-[11px] leading-[1.55] whitespace-pre-wrap overflow-x-auto max-h-[360px] border-t"
+          className="px-4 py-3 text-[12px] leading-[1.55] whitespace-pre-wrap overflow-x-auto max-h-[360px] border-t"
           style={{ color: INK, fontFamily: MONO, borderColor: BORDER_SOFT }}
         >
           {detail.designMd ?? "(empty)"}
@@ -548,13 +548,13 @@ export function BundleDetailPanel({
         style={{ borderColor: BORDER, background: SURFACE }}
       >
         <summary
-          className="cursor-pointer p-3 text-[11.5px] uppercase tracking-[0.22em]"
-          style={{ color: SUB, fontFamily: MONO }}
+          className="cursor-pointer p-3 text-[12px] font-medium"
+          style={{ color: SUB }}
         >
-          companion prompt (read-only) · {detail.companionStatus}
+          Companion prompt (read-only) · {detail.companionStatus}
         </summary>
         <pre
-          className="px-4 py-3 text-[11px] leading-[1.55] whitespace-pre-wrap overflow-x-auto max-h-[360px] border-t"
+          className="px-4 py-3 text-[12px] leading-[1.55] whitespace-pre-wrap overflow-x-auto max-h-[360px] border-t"
           style={{ color: INK, fontFamily: MONO, borderColor: BORDER_SOFT }}
         >
           {detail.companionPrompt || "(empty)"}
@@ -563,13 +563,13 @@ export function BundleDetailPanel({
       {detail.reviewNotes ? (
         <details className="rounded-lg border" style={{ borderColor: BORDER, background: SURFACE_2 }}>
           <summary
-            className="cursor-pointer p-3 text-[11.5px] uppercase tracking-[0.22em]"
-            style={{ color: SUB, fontFamily: MONO }}
+            className="cursor-pointer p-3 text-[12px] font-medium"
+            style={{ color: SUB }}
           >
-            linter / review notes
+            Linter / review notes
           </summary>
           <pre
-            className="px-4 py-3 text-[11px] leading-[1.55] whitespace-pre-wrap"
+            className="px-4 py-3 text-[12px] leading-[1.55] whitespace-pre-wrap"
             style={{ color: SUB, fontFamily: MONO }}
           >
             {detail.reviewNotes}
@@ -588,7 +588,7 @@ export function BundleDetailPanel({
       >
         {actionError ? (
           <div
-            className="rounded-md border px-3 py-2 text-[11.5px]"
+            className="rounded-md border px-3 py-2 text-[12px]"
             style={{
               borderColor: PEACH,
               background: `${PEACH}10`,
@@ -615,7 +615,7 @@ export function BundleDetailPanel({
         ) : null}
         {isStuck ? (
           <div
-            className="rounded-md border px-3 py-2 text-[11.5px]"
+            className="rounded-md border px-3 py-2 text-[12px]"
             style={{
               borderColor: PEACH,
               background: `${PEACH}10`,
@@ -638,12 +638,12 @@ export function BundleDetailPanel({
           >
             <div className="flex items-center justify-between mb-1">
               <span
-                className="text-[10.5px] uppercase tracking-[0.22em]"
+                className="text-[12px] font-medium"
                 style={{ color: PEACH }}
               >
-                last re-run failed
+                Last re-run failed
               </span>
-              <span className="text-[10.5px]" style={{ color: SUB }}>
+              <span className="text-[12px]" style={{ color: SUB }}>
                 {new Date(latestJob.updatedAt).toLocaleString()}
               </span>
             </div>
@@ -826,13 +826,13 @@ export function BundleDetailPanel({
             <div className="flex items-center gap-2">
               <X className="h-3.5 w-3.5" style={{ color: PEACH }} />
               <span
-                className="text-[10.5px] uppercase tracking-[0.22em]"
-                style={{ color: PEACH, fontFamily: MONO }}
+                className="text-[12px] font-medium"
+                style={{ color: PEACH }}
               >
-                reject submission
+                Reject submission
               </span>
             </div>
-            <p className="text-[11.5px] leading-[1.55]" style={{ color: SUB }}>
+            <p className="text-[12px] leading-[1.55]" style={{ color: SUB }}>
               The bundle leaves the public library and search but stays in the
               creator&apos;s account. Give a reason the creator can act on.
             </p>
@@ -899,13 +899,13 @@ export function BundleDetailPanel({
             <div className="flex items-center gap-2">
               <RotateCw className="h-3.5 w-3.5" style={{ color: CYAN }} />
               <span
-                className="text-[10.5px] uppercase tracking-[0.22em]"
-                style={{ color: CYAN, fontFamily: MONO }}
+                className="text-[12px] font-medium"
+                style={{ color: CYAN }}
               >
-                re-run pipeline
+                Re-run pipeline
               </span>
             </div>
-            <p className="text-[11.5px] leading-[1.55]" style={{ color: SUB }}>
+            <p className="text-[12px] leading-[1.55]" style={{ color: SUB }}>
               Editor metadata (title, description, license, attribution, featured, curated) is
               preserved. design.md, companion prompt, palette, accessibility notes, and coverage
               scores are overwritten with fresh extraction output.

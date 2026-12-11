@@ -145,7 +145,7 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
   const renderResults = () => {
     if (!hasQuery) {
       return (
-        <div className="px-3 py-3 text-[11.5px]" style={{ color: MUTED, fontFamily: MONO }}>
+        <div className="px-3 py-3 text-[12px]" style={{ color: MUTED }}>
           Type at least 2 characters…
         </div>
       );
@@ -176,14 +176,14 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
                 {hit.title}
               </span>
               {hit.description ? (
-                <span className="text-[11.5px] truncate" style={{ color: MUTED }}>
+                <span className="text-[12px] truncate" style={{ color: MUTED }}>
                   {hit.description}
                 </span>
               ) : null}
             </Link>
           ))}
           {loading && shown.length === 0 ? (
-            <div className="flex items-center gap-2 px-3 py-4 text-[11.5px]" style={{ color: SUB, fontFamily: MONO }}>
+            <div className="flex items-center gap-2 px-3 py-4 text-[12px]" style={{ color: SUB }}>
               <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: VIOLET }} aria-hidden="true" />
               Searching…
             </div>
@@ -193,10 +193,10 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
               <div className="text-[13px]" style={{ color: INK }}>
                 No design skills match “{q}”.
               </div>
-              <div className="mt-1 text-[11.5px]" style={{ color: MUTED }}>
+              <div className="mt-1 text-[12px]" style={{ color: MUTED }}>
                 Try another brand name, or:
               </div>
-              <div className="mt-2 flex items-center gap-4 text-[11.5px]">
+              <div className="mt-2 flex items-center gap-4 text-[12px]">
                 <Link href="/library" onClick={afterSelect} style={{ color: VIOLET }}>
                   Browse all
                 </Link>
@@ -218,8 +218,8 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
             navigateToAll(query);
             afterSelect();
           }}
-          className="w-full flex items-center gap-1.5 px-3 py-2 border-t text-[11px] text-left"
-          style={{ borderColor: BORDER, color: SUB, fontFamily: MONO }}
+          className="w-full flex items-center gap-1.5 px-3 py-2 border-t text-[12px] text-left"
+          style={{ borderColor: BORDER, color: SUB }}
         >
           <CornerDownLeft className="h-3 w-3" aria-hidden="true" />
           <span className="truncate">Enter → all results for “{q.length > 24 ? `${q.slice(0, 24)}…` : q}”</span>
@@ -278,7 +278,7 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
           </button>
         ) : !focused ? (
           <span
-            className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 rounded border px-1 text-[10.5px] pointer-events-none"
+            className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 rounded border px-1 text-[12px] pointer-events-none"
             style={{ borderColor: BORDER, color: MUTED, fontFamily: MONO }}
             aria-hidden="true"
           >

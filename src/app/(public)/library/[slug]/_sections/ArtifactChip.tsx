@@ -42,10 +42,10 @@ export function ArtifactChip({
           </button>
         )}
       </div>
-      <div className="text-[11.5px] leading-[1.5]" style={{ color: SUB }}>
+      <div className="text-[12px] leading-[1.5]" style={{ color: SUB }}>
         {hint}
       </div>
-      <div className="text-[10.5px] mt-2" style={{ fontFamily: MONO, color: MUTED }}>
+      <div className="text-[12px] mt-2" style={{ fontFamily: MONO, color: MUTED }}>
         {meta}
       </div>
     </div>

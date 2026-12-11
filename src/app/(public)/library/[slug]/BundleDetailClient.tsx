@@ -274,14 +274,14 @@ function Breadcrumb({ item }: { item: BundleItem }) {
     <div className="mx-auto max-w-6xl px-6 lg:px-8 pt-6 pb-2">
       <div
         className="flex items-center gap-2 text-[12px]"
-        style={{ fontFamily: MONO, color: MUTED }}
+        style={{ color: MUTED }}
       >
         <Link href="/library" style={{ color: SUB }}>
-          design skills
+          Design skills
         </Link>
         <ChevronRight className="h-3 w-3" />
         <span style={{ color: INK }}>
-          {item.name.toLowerCase()}
+          {item.name}
         </span>
       </div>
     </div>

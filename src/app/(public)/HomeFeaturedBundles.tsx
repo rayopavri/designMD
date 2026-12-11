@@ -39,7 +39,7 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
             Most complete design skills
           </h2>
           {!loading && top20.length > 0 && (
-            <span className="text-[10.5px]" style={{ fontFamily: MONO, color: MUTED }}>
+            <span className="text-[12px]" style={{ color: MUTED }}>
               {top20.length} of {items.filter((i) => i.type === 'bundle').length}
             </span>
           )}

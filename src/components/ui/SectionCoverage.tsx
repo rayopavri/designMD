@@ -23,17 +23,17 @@ export function SectionCoverage({ coverage }: { coverage: Coverage }) {
   return (
     <div>
       <div
-        className="text-[10.5px] uppercase tracking-[0.22em] mb-3"
-        style={{ fontFamily: MONO, color: SUB }}
+        className="text-[12px] mb-3 font-medium"
+        style={{ color: SUB }}
       >
-        what&apos;s covered
+        What&apos;s covered
       </div>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5">
         {SECTIONS.map(({ key, label }) => {
           const n = coverage[key];
           const s = status(n);
           return (
-            <li key={key} className="flex items-center gap-2 text-[11.5px]">
+            <li key={key} className="flex items-center gap-2 text-[12px]">
               <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: s.color }} aria-hidden="true" />
               <span style={{ color: INK }} className="min-w-[64px]">{label}</span>
               <div

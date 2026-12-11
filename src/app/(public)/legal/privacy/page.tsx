@@ -80,7 +80,7 @@ export default function PrivacyPage() {
               <li key={t.name} className="flex gap-3">
                 <span
                   className="shrink-0 text-[12px] font-medium pt-0.5"
-                  style={{ color: INK, fontFamily: MONO, minWidth: "180px" }}
+                  style={{ color: INK, minWidth: "180px" }}
                 >
                   {t.name}
                 </span>
@@ -120,12 +120,12 @@ export default function PrivacyPage() {
             <a
               href="mailto:uiuxofai@gmail.com"
               className="underline"
-              style={{ color: INK, fontFamily: MONO }}
+              style={{ color: INK }}
             >
               uiuxofai@gmail.com
             </a>
           </p>
-          <p className="mt-2 text-[11px]" style={{ color: MUTED, fontFamily: MONO }}>
+          <p className="mt-2 text-[12px]" style={{ color: MUTED }}>
             Last updated: December 2026
           </p>
         </div>

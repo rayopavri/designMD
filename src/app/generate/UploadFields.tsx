@@ -97,7 +97,7 @@ export function UploadFields(props: {
               <div className="text-[12.5px] truncate" style={{ color: INK }}>
                 {props.file.name}
               </div>
-              <div className="text-[10.5px]" style={{ color: MUTED, fontFamily: MONO }}>
+              <div className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
                 {sizeLabel} · {props.file.type}
               </div>
             </div>
@@ -126,7 +126,7 @@ export function UploadFields(props: {
             <div className="text-[13.5px]" style={{ color: INK }}>
               Drop a screenshot or click to browse
             </div>
-            <div className="text-[11px]" style={{ color: MUTED, fontFamily: MONO }}>
+            <div className="text-[12px]" style={{ color: MUTED }}>
               PNG, JPEG, WebP — big screenshots are auto-optimized
             </div>
           </>
@@ -153,11 +153,11 @@ export function UploadFields(props: {
 export function Field({ label, value, accent }: { label: string; value: string; accent?: string }) {
   return (
     <div>
-      <div className="text-[10.5px] uppercase tracking-[0.22em]" style={{ fontFamily: MONO, color: MUTED }}>
+      <div className="text-[12px] font-medium" style={{ color: MUTED }}>
         {label}
       </div>
       <div className="mt-1 flex items-baseline gap-2">
-        <span className="text-[14px]" style={{ color: INK, fontFamily: MONO }}>
+        <span className="text-[14px]" style={{ color: INK }}>
           {value}
         </span>
         {accent ? <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent }} /> : null}

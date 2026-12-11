@@ -104,8 +104,7 @@ export default async function ToolLandingPage({ params }: Props) {
       />
       <LandingView
         kicker={`For ${landing.name}`}
-        heading={`Design systems for ${landing.name}.`}
-        headingAccent="Drop one in. Ship on-brand."
+        heading={`Design systems for ${landing.name}`}
         intro={landing.blurb}
         items={items}
         crossLinksLabel="Browse by tool & category"

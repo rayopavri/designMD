@@ -17,5 +17,6 @@ export const DANGER = "#E5484D";
 export const CYAN = "#6CC9E4";
 export const INK_ON_LIGHT = "#0A0A0B";
 
-export const SANS = `"Inter", system-ui, -apple-system, sans-serif`;
-export const MONO = `"JetBrains Mono", ui-monospace, monospace`;
+// Resolve to the self-hosted faces loaded in app/fonts.ts (see globals.css).
+export const SANS = "var(--sans)";
+export const MONO = "var(--mono)";

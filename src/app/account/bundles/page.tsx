@@ -207,8 +207,8 @@ function OwnerActions({
       {runJobId ? (
         <span
           role="status"
-          className="inline-flex items-center gap-1.5 text-[11.5px]"
-          style={{ color: SUB, fontFamily: MONO }}
+          className="inline-flex items-center gap-1.5 text-[12px]"
+          style={{ color: SUB }}
         >
           <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: LIME }} aria-hidden />
           {firstRun
@@ -222,11 +222,11 @@ function OwnerActions({
             type="button"
             onClick={() => run(a)}
             disabled={busy !== null}
-            className="rounded-md border px-2.5 py-1 text-[11.5px] disabled:opacity-50"
+            className="rounded-md border px-2.5 py-1 text-[12px] disabled:opacity-50"
             style={{
               borderColor: BORDER,
               color: a === "delete" ? DANGER : a === "submit" ? INK : SUB,
-              fontFamily: MONO,
+              
             }}
           >
             {busy === a ? "Working…" : LABEL[a]}
@@ -236,7 +236,7 @@ function OwnerActions({
       {message ? (
         <span
           role="status"
-          className="text-[11.5px] w-full sm:w-auto"
+          className="text-[12px] w-full sm:w-auto"
           style={{ color: message.error ? DANGER : SUB }}
         >
           {message.text}
@@ -278,7 +278,7 @@ function BundleRowLink({ b }: { b: UserBundle }) {
         >
           <span
             className="absolute inset-0 inline-flex items-center justify-center text-[13px] font-medium"
-            style={{ fontFamily: MONO }}
+
           >
             {(b.brandInitial || b.title.charAt(0) || "?").toUpperCase()}
           </span>
@@ -317,8 +317,8 @@ function BundleRowLink({ b }: { b: UserBundle }) {
             {b.description || "—"}
           </p>
           <div
-            className="mt-1.5 text-[11px] inline-flex items-center gap-2"
-            style={{ color: MUTED, fontFamily: MONO }}
+            className="mt-1.5 text-[12px] inline-flex items-center gap-2"
+            style={{ color: MUTED }}
           >
             <span>updated {timeAgo(b.updatedAt)}</span>
             {b.primaryCategoryName ? (
@@ -337,8 +337,8 @@ function BundleRowLink({ b }: { b: UserBundle }) {
             style={{ background: v.color }}
           />
           <span
-            className="text-[10.5px] uppercase tracking-[0.22em]"
-            style={{ color: v.color, fontFamily: MONO }}
+            className="text-[12px] font-medium"
+            style={{ color: v.color }}
           >
             {v.label}
           </span>
@@ -444,7 +444,7 @@ function YourBundles() {
           {!loading && !error && count > 0 ? (
             <span
               className="text-[18px] font-normal"
-              style={{ color: MUTED, fontFamily: MONO }}
+              style={{ color: MUTED }}
             >
               {count}
             </span>

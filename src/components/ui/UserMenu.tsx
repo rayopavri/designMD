@@ -53,7 +53,7 @@ export function UserMenu() {
           <img src={user.avatarUrl} alt="" className="h-6 w-6 rounded-full" />
         ) : (
           <span
-            className="h-6 w-6 rounded-full inline-flex items-center justify-center text-[11px] font-medium"
+            className="h-6 w-6 rounded-full inline-flex items-center justify-center text-[12px] font-medium"
             style={{ background: SURFACE_2, color: INK }}
           >
             {user.displayName.charAt(0).toUpperCase()}
@@ -73,7 +73,7 @@ export function UserMenu() {
             <div className="text-[12.5px] truncate" style={{ color: INK }}>
               {user.displayName}
             </div>
-            <div className="text-[11px] truncate" style={{ color: MUTED, fontFamily: MONO }}>
+            <div className="text-[12px] truncate" style={{ color: MUTED }}>
               {user.email}
             </div>
           </div>
@@ -110,8 +110,8 @@ export function UserMenu() {
           {user.isEditor ? (
             <div className="border-t" style={{ borderColor: BORDER }}>
               <div
-                className="px-3 pt-2.5 pb-1 text-[10px] uppercase tracking-[0.18em]"
-                style={{ color: MUTED, fontFamily: MONO }}
+                className="px-3 pt-2.5 pb-1 text-[12px] font-medium"
+                style={{ color: MUTED }}
               >
                 Admin
               </div>

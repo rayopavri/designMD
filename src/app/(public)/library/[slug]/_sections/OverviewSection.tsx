@@ -26,8 +26,7 @@ export function OverviewSection({ bundle }: { bundle: Bundle }) {
         <div className="grid grid-cols-12 gap-8">
           <div className="col-span-12 lg:col-span-3">
             <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
-              What&apos;s{" "}
-              <span style={{ color: SUB }}>actually defined.</span>
+              What the spec covers
             </h2>
             <p className="mt-5 text-[13.5px] leading-[1.6]" style={{ color: SUB }}>
               Per-surface coverage of this spec — the higher each bar, the fewer gaps your AI has to guess.
@@ -37,10 +36,10 @@ export function OverviewSection({ bundle }: { bundle: Bundle }) {
             <div className="rounded-xl border p-6" style={{ borderColor: BORDER, background: SURFACE }}>
               <div className="flex items-baseline justify-between mb-4">
                 <div
-                  className="text-[10.5px] uppercase tracking-[0.22em]"
-                  style={{ fontFamily: MONO, color: MUTED }}
+                  className="text-[12px] font-medium"
+                  style={{ color: MUTED }}
                 >
-                  completeness by area
+                  Completeness by area
                 </div>
                 <div className="text-[24px] leading-none font-medium" style={{ color: INK }}>
                   {bundle.coverage}
@@ -77,8 +76,8 @@ function AccessibilityNote({ notes }: { notes: string }) {
   return (
     <div className="rounded-xl border p-5" style={{ borderColor: BORDER, background: SURFACE }}>
       <div
-        className="text-[10.5px] uppercase tracking-[0.22em] mb-2.5 inline-flex items-center gap-2"
-        style={{ fontFamily: MONO, color: MUTED }}
+        className="text-[12px] mb-2.5 inline-flex items-center gap-2 font-medium"
+        style={{ color: MUTED }}
       >
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
         accessibility advisory
@@ -93,8 +92,8 @@ function AccessibilityNote({ notes }: { notes: string }) {
           {rest.map((line, i) => (
             <div
               key={i}
-              className="text-[11.5px] leading-[1.5]"
-              style={{ fontFamily: MONO, color: MUTED }}
+              className="text-[12px] leading-[1.5]"
+              style={{ color: MUTED }}
             >
               {line}
             </div>

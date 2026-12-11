@@ -42,7 +42,7 @@ export function HeroScreenshot({ bundle }: { bundle: Bundle }) {
           ))}
         </span>
         <span
-          className="ml-3 truncate text-[11px]"
+          className="ml-3 truncate text-[12px]"
           style={{ fontFamily: MONO, color: MUTED }}
         >
           {host}
@@ -66,16 +66,16 @@ export function HeroScreenshot({ bundle }: { bundle: Bundle }) {
           className="absolute inset-0 h-full w-full object-cover object-top"
         />
         <span
-          className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] opacity-0 transition-opacity group-hover:opacity-100"
-          style={{ background: SURFACE, border: `1px solid ${BORDER}`, color: SUB, fontFamily: MONO }}
+          className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] opacity-0 transition-opacity group-hover:opacity-100"
+          style={{ background: SURFACE, border: `1px solid ${BORDER}`, color: SUB }}
         >
           open full size
           <ArrowUpRight className="h-3 w-3" />
         </span>
       </a>
       <figcaption
-        className="px-4 py-2 border-t text-[10.5px]"
-        style={{ borderColor: BORDER_SOFT, color: MUTED, fontFamily: MONO }}
+        className="px-4 py-2 border-t text-[12px]"
+        style={{ borderColor: BORDER_SOFT, color: MUTED }}
       >
         The page we captured. This design skill was built from what this view shows.
       </figcaption>

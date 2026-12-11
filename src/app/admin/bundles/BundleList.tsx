@@ -102,9 +102,8 @@ export function BundleList({
                 key={s}
                 type="button"
                 onClick={() => onToggleStatus(s)}
-                className="text-[10.5px] uppercase tracking-[0.18em] rounded-full px-2 py-1"
+                className="text-[12px] rounded-full px-2 py-1 font-medium"
                 style={{
-                  fontFamily: MONO,
                   background: active ? `${color}1A` : "transparent",
                   border: `1px solid ${active ? `${color}55` : BORDER}`,
                   color: active ? color : MUTED,
@@ -120,7 +119,7 @@ export function BundleList({
           <select
             value={categoryFilter}
             onChange={(e) => onCategoryFilterChange(e.target.value)}
-            className="h-7 rounded-full border bg-transparent text-[11px] px-2"
+            className="h-7 rounded-full border bg-transparent text-[12px] px-2"
             style={{ borderColor: BORDER, color: INK, fontFamily: MONO }}
           >
             <option value="">all categories</option>
@@ -135,7 +134,7 @@ export function BundleList({
             onChange={(e) =>
               onSortChange(e.target.value as "recent" | "top" | "trending" | "alpha")
             }
-            className="h-7 rounded-full border bg-transparent text-[11px] px-2"
+            className="h-7 rounded-full border bg-transparent text-[12px] px-2"
             style={{ borderColor: BORDER, color: INK, fontFamily: MONO }}
           >
             <option value="recent">recent</option>
@@ -150,7 +149,7 @@ export function BundleList({
             style={{ borderColor: BORDER_SOFT }}
           >
             <label
-              className="flex items-center gap-2 cursor-pointer text-[10.5px]"
+              className="flex items-center gap-2 cursor-pointer text-[12px]"
               style={{ color: MUTED, fontFamily: MONO }}
             >
               <input
@@ -246,7 +245,7 @@ export function BundleList({
                       <StatusPill status={row.status} />
                       {row.coverageScore !== null ? (
                         <span
-                          className="text-[10px] rounded px-1.5 py-0.5"
+                          className="text-[12px] rounded px-1.5 py-0.5"
                           style={{
                             fontFamily: MONO,
                             color:
@@ -269,14 +268,14 @@ export function BundleList({
                       ) : null}
                       {hasActiveJob ? (
                         <span
-                          className="text-[9.5px] uppercase tracking-[0.18em]"
-                          style={{ color: CYAN, fontFamily: MONO }}
+                          className="text-[12px] font-medium"
+                          style={{ color: CYAN }}
                         >
-                          running
+                          Running
                         </span>
                       ) : (
                         <span
-                          className="text-[10px] truncate"
+                          className="text-[12px] truncate"
                           style={{ color: MUTED, fontFamily: MONO }}
                         >
                           {row.sourceDomain ?? "—"}

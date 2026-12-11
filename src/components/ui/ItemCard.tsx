@@ -57,20 +57,20 @@ export function ItemCard({ item }: { item: Item }) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span
-            className="text-[9px] px-1.5 py-0.5 rounded"
+            className="text-[12px] px-1.5 py-0.5 rounded"
             style={{
               background: SURFACE_2,
               color: SUB,
-              fontFamily: MONO,
+              
               border: `1px solid ${BORDER}`,
             }}
           >
-            {item.category.toLowerCase()}
+            {item.category}
           </span>
         </div>
         <span
-          className="inline-flex items-center gap-1 text-[10.5px]"
-          style={{ fontFamily: MONO, color: MUTED }}
+          className="inline-flex items-center gap-1 text-[12px]"
+          style={{ color: MUTED }}
         >
           <span className="whitespace-nowrap">
             {item.tools.length} {item.tools.length === 1 ? "tool" : "tools"}

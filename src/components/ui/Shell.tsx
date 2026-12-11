@@ -77,7 +77,7 @@ function GenPill() {
   if (job.status === "completed") {
     return (
       <span
-        className="flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium"
+        className="flex h-7 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium"
         style={{ borderColor: LIME, color: LIME, background: SURFACE }}
       >
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
@@ -92,7 +92,7 @@ function GenPill() {
   if (job.status === "failed") {
     return (
       <span
-        className="flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px]"
+        className="flex h-7 items-center gap-1.5 rounded-full border px-3 text-[12px]"
         style={{ borderColor: PEACH, color: PEACH, background: SURFACE }}
       >
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: PEACH }} />
@@ -113,7 +113,7 @@ function GenPill() {
   return (
     <Link
       href="/generate"
-      className="flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px]"
+      className="flex h-7 items-center gap-1.5 rounded-full border px-3 text-[12px]"
       style={{ borderColor: BORDER, color: SUB, background: SURFACE }}
       title="Generation in progress — click to view"
     >
@@ -237,7 +237,7 @@ export function Footer() {
     <footer className="border-t" style={{ borderColor: BORDER, background: BG }}>
       <div
         className="mx-auto max-w-6xl px-6 lg:px-8 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-[12px]"
-        style={{ color: MUTED, fontFamily: MONO }}
+        style={{ color: MUTED }}
       >
         <div className="flex items-center gap-4 flex-wrap">
           <Image
@@ -250,16 +250,16 @@ export function Footer() {
           <span>© 2026 UIUXskills</span>
         </div>
         <div className="flex items-center gap-5 flex-wrap">
-          <Link href="/library">design skills</Link>
-          <Link href="/generate">generate</Link>
+          <Link href="/library">Design skills</Link>
+          <Link href="/generate">Generate</Link>
           {TOOL_LANDINGS.map((t) => (
             <Link key={t.slug} href={`/for/${t.slug}`}>
-              for {t.name.toLowerCase()}
+              For {t.name}
             </Link>
           ))}
-          <Link href="/legal/terms">terms</Link>
-          <Link href="/legal/privacy">privacy</Link>
-          <Link href="/legal/attribution">attribution</Link>
+          <Link href="/legal/terms">Terms</Link>
+          <Link href="/legal/privacy">Privacy</Link>
+          <Link href="/legal/attribution">Attribution</Link>
         </div>
       </div>
     </footer>

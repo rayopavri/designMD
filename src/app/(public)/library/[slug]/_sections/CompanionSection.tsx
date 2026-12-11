@@ -55,8 +55,7 @@ export function CompanionSection({
         <div className="grid grid-cols-12 gap-8">
           <div className="col-span-12 lg:col-span-3">
             <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
-              Two files,{" "}
-              <span style={{ color: SUB }}>versioned together.</span>
+              Two files, versioned together
             </h2>
             <p className="mt-5 text-[13.5px] leading-[1.6]" style={{ color: SUB }}>
               Read the spec, then read the prompt that teaches the model how to use it.
@@ -164,7 +163,7 @@ function CompanionPending() {
       <div className="text-[13.5px]" style={{ color: INK }}>
         Writing the companion prompt…
       </div>
-      <div className="text-[11px] max-w-sm" style={{ color: SUB, fontFamily: MONO }}>
+      <div className="text-[12px] max-w-sm" style={{ color: SUB }}>
         This usually takes under a minute, and this page checks for it on its own for a few minutes. If it
         hasn&apos;t appeared by then, reload the page. The design.md above is complete and usable now.
       </div>
@@ -191,7 +190,7 @@ function CompanionFailed({ stuck = false, canRerun }: { stuck?: boolean; canReru
       <div className="text-[13.5px]" style={{ color: INK }}>
         Companion prompt unavailable
       </div>
-      <div className="text-[11px] max-w-sm" style={{ color: SUB, fontFamily: MONO }}>
+      <div className="text-[12px] max-w-sm" style={{ color: SUB }}>
         {stuck ? "It didn't finish. " : "It couldn't be written. "}
         The design.md is complete and usable on its own.
         {canRerun
@@ -264,7 +263,7 @@ function GatedFile({
               >
                 Sign in free
               </button>
-              <div className="mt-2 text-[10.5px]" style={{ color: MUTED, fontFamily: MONO }}>
+              <div className="mt-2 text-[12px]" style={{ color: MUTED }}>
                 Google or a one-tap email link · no password
               </div>
             </>

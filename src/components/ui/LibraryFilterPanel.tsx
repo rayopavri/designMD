@@ -47,8 +47,8 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   return (
     <div>
       <div
-        className="text-[10.5px] uppercase tracking-[0.22em] mb-3"
-        style={{ fontFamily: MONO, color: MUTED }}
+        className="text-[12px] mb-3 font-medium"
+        style={{ color: MUTED }}
       >
         {label}
       </div>

@@ -62,7 +62,7 @@ function BundleRow({ b }: { b: FavoriteBundle }) {
         >
           <span
             className="absolute inset-0 inline-flex items-center justify-center text-[13px] font-medium"
-            style={{ fontFamily: MONO }}
+
           >
             {(b.brandInitial || b.title.charAt(0) || "?").toUpperCase()}
           </span>
@@ -98,8 +98,8 @@ function BundleRow({ b }: { b: FavoriteBundle }) {
             {b.description || "—"}
           </p>
           <div
-            className="mt-1.5 text-[11px] inline-flex items-center gap-2"
-            style={{ color: MUTED, fontFamily: MONO }}
+            className="mt-1.5 text-[12px] inline-flex items-center gap-2"
+            style={{ color: MUTED }}
           >
             <span>saved {timeAgo(b.updatedAt)}</span>
             {b.primaryCategoryName ? (
@@ -193,7 +193,7 @@ function YourFavorites() {
         >
           Your favorites
           {!loading && !error && count > 0 ? (
-            <span className="text-[18px] font-normal" style={{ color: MUTED, fontFamily: MONO }}>
+            <span className="text-[18px] font-normal" style={{ color: MUTED }}>
               {count}
             </span>
           ) : null}

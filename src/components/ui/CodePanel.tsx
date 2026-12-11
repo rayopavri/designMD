@@ -121,19 +121,19 @@ export function CodePanel({
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: "#2A2A2E" }} />
           </div>
           <span
-            className="text-[11px] uppercase tracking-[0.18em] truncate"
+            className="text-[12px] truncate"
             style={{ fontFamily: MONO, color: SUB }}
           >
             {title}
           </span>
           <span
-            className="text-[9.5px] px-1.5 py-0.5 rounded uppercase tracking-[0.18em] shrink-0"
+            className="text-[12px] px-1.5 py-0.5 rounded shrink-0"
             style={{ fontFamily: MONO, color: VIOLET, border: `1px solid ${VIOLET}55` }}
           >
             {language}
           </span>
         </div>
-        <div className="flex items-center gap-4 text-[11px]" style={{ fontFamily: MONO, color: SUB }}>
+        <div className="flex items-center gap-4 text-[12px]" style={{ fontFamily: MONO, color: SUB }}>
           {rightMeta}
           <button
             className="inline-flex items-center gap-1.5 hover:text-[color:var(--ink)]"
@@ -148,7 +148,7 @@ export function CodePanel({
       </div>
       <div className="grid grid-cols-[44px_1fr] font-mono max-h-[520px] overflow-auto">
         <div
-          className="text-right text-[11.5px] leading-[1.85] py-5 pr-3 border-r select-none"
+          className="text-right text-[12px] leading-[1.85] py-5 pr-3 border-r select-none"
           style={{ borderColor: BORDER, color: "#37373C", background: "#0D0D10" }}
         >
           {lines.map((_, i) => {
@@ -196,7 +196,7 @@ export function CodePanel({
         </pre>
       </div>
       <div
-        className="flex items-center justify-between px-4 py-2 border-t text-[10.5px]"
+        className="flex items-center justify-between px-4 py-2 border-t text-[12px]"
         style={{ borderColor: BORDER, background: "#0C0C0E", fontFamily: MONO, color: MUTED }}
       >
         <div className="flex items-center gap-4">

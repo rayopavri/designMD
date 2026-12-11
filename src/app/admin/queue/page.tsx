@@ -328,7 +328,7 @@ export default function ReviewerQueuePage() {
                         ) : null}
                       </div>
                       <div
-                        className="mt-1 text-[11px] truncate"
+                        className="mt-1 text-[12px] truncate"
                         style={{ color: SUB, fontFamily: MONO }}
                       >
                         {row.sourceDomain ?? "—"}
@@ -336,7 +336,7 @@ export default function ReviewerQueuePage() {
                       <div className="mt-2 flex items-center gap-2">
                         {coverage !== null ? (
                           <span
-                            className="text-[10.5px] rounded px-1.5 py-0.5"
+                            className="text-[12px] rounded px-1.5 py-0.5"
                             style={{
                               fontFamily: MONO,
                               color: coverage >= 70 ? LIME : coverage >= 40 ? PEACH : MUTED,
@@ -456,8 +456,8 @@ function DetailView({
         {/* Left 7 cols */}
         <div className="col-span-12 lg:col-span-7">
           <div
-            className="text-[10.5px] uppercase tracking-[0.22em]"
-            style={{ color: MUTED, fontFamily: MONO }}
+            className="text-[12px] font-medium"
+            style={{ color: MUTED }}
           >
             {detail.sourceDomain ?? "—"}
           </div>
@@ -466,7 +466,6 @@ function DetailView({
             style={{ color: INK }}
           >
             {detail.title}
-            <span style={{ color: SUB }}>.</span>
           </h2>
           <p className="mt-4 text-[14px] leading-[1.65] max-w-lg" style={{ color: SUB }}>
             {detail.description}
@@ -488,7 +487,7 @@ function DetailView({
               {detail.designStyle.map((t) => (
                 <span
                   key={t}
-                  className="text-[11px] px-2.5 py-1 rounded-full"
+                  className="text-[12px] px-2.5 py-1 rounded-full"
                   style={{
                     background: SURFACE_2,
                     border: `1px solid ${BORDER}`,
@@ -502,7 +501,7 @@ function DetailView({
             </div>
           ) : null}
           <div
-            className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px]"
+            className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]"
             style={{ fontFamily: MONO, color: MUTED }}
           >
             <span>
@@ -542,10 +541,10 @@ function DetailView({
             <div className="flex items-baseline justify-between mb-5">
               <div>
                 <div
-                  className="text-[10.5px] uppercase tracking-[0.22em] mb-1.5"
-                  style={{ fontFamily: MONO, color: MUTED }}
+                  className="text-[12px] mb-1.5 font-medium"
+                  style={{ color: MUTED }}
                 >
-                  overall coverage
+                  Overall coverage
                 </div>
                 <div className="text-[32px] leading-none font-medium" style={{ color: INK }}>
                   {overall ?? "—"}
@@ -557,7 +556,7 @@ function DetailView({
                 </div>
               </div>
               <span
-                className="text-[11px] inline-flex items-center gap-1.5"
+                className="text-[12px] inline-flex items-center gap-1.5"
                 style={{ fontFamily: MONO, color: MUTED }}
               >
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: PEACH }} />
@@ -577,7 +576,7 @@ function DetailView({
               </div>
             ) : null}
             <div
-              className="flex items-center justify-between pt-4 border-t text-[11.5px]"
+              className="flex items-center justify-between pt-4 border-t text-[12px]"
               style={{ borderColor: BORDER, fontFamily: MONO, color: MUTED }}
             >
               <span>{detail.paletteColors?.length ?? 0} palette colors</span>
@@ -592,8 +591,8 @@ function DetailView({
             style={{ borderColor: BORDER, background: SURFACE }}
           >
             <div
-              className="text-[10.5px] uppercase tracking-[0.22em] mb-3"
-              style={{ fontFamily: MONO, color: MUTED }}
+              className="text-[12px] mb-3 font-medium"
+              style={{ color: MUTED }}
             >
               What you&apos;ll review
             </div>
@@ -622,13 +621,13 @@ function DetailView({
           style={{ borderColor: BORDER, background: SURFACE_2 }}
         >
           <summary
-            className="cursor-pointer text-[11.5px] uppercase tracking-[0.22em]"
-            style={{ color: SUB, fontFamily: MONO }}
+            className="cursor-pointer text-[12px] font-medium"
+            style={{ color: SUB }}
           >
             ▸ linter / wcag notes
           </summary>
           <pre
-            className="mt-3 text-[11px] whitespace-pre-wrap leading-[1.55]"
+            className="mt-3 text-[12px] whitespace-pre-wrap leading-[1.55]"
             style={{ color: SUB, fontFamily: MONO }}
           >
             {detail.reviewNotes}
@@ -709,7 +708,7 @@ function DetailView({
       >
         {actionError ? (
           <div
-            className="rounded-md border px-3 py-2 text-[11.5px]"
+            className="rounded-md border px-3 py-2 text-[12px]"
             style={{
               borderColor: PEACH,
               background: `${PEACH}10`,
@@ -724,10 +723,10 @@ function DetailView({
           <div className="flex flex-col gap-2">
             <label
               htmlFor="approve-note-input"
-              className="text-[10.5px] uppercase tracking-[0.22em]"
-              style={{ color: MUTED, fontFamily: MONO }}
+              className="text-[12px] font-medium"
+              style={{ color: MUTED }}
             >
-              approve note (optional)
+              Approve note (optional)
             </label>
             <input
               id="approve-note-input"
@@ -766,10 +765,10 @@ function DetailView({
           <div className="flex flex-col gap-2">
             <label
               htmlFor="reject-reason-input"
-              className="text-[10.5px] uppercase tracking-[0.22em]"
-              style={{ color: MUTED, fontFamily: MONO }}
+              className="text-[12px] font-medium"
+              style={{ color: MUTED }}
             >
-              reject reason (required)
+              Reject reason (required)
             </label>
             <input
               id="reject-reason-input"
@@ -811,14 +810,14 @@ function DetailView({
             before they're publish-ready. Sends coverage gap hints into the
             scraper so weak sections get extra attention this time around. */}
         <div className="flex items-center justify-between gap-3 mt-2 pt-4" style={{ borderTop: `1px solid ${BORDER_SOFT}` }}>
-          <div className="text-[11.5px]" style={{ color: MUTED, fontFamily: MONO }}>
+          <div className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
             not ready to publish but worth retrying? re-run the pipeline with coverage gap hints.
           </div>
           <button
             type="button"
             onClick={onRerun}
             disabled={actionState !== "idle"}
-            className="h-8 rounded-full px-3.5 text-[11.5px] font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="h-8 rounded-full px-3.5 text-[12px] font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
             style={{
               background: SURFACE_2,
               color: INK,
@@ -866,10 +865,10 @@ function ArtifactChip({
           {filename}
         </span>
       </div>
-      <div className="text-[11.5px] leading-[1.5]" style={{ color: SUB }}>
+      <div className="text-[12px] leading-[1.5]" style={{ color: SUB }}>
         {hint}
       </div>
-      <div className="text-[10.5px] mt-2" style={{ fontFamily: MONO, color: MUTED }}>
+      <div className="text-[12px] mt-2" style={{ fontFamily: MONO, color: MUTED }}>
         {meta}
       </div>
     </div>

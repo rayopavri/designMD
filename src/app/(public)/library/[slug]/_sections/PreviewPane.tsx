@@ -15,9 +15,8 @@ import { googleFontHrefs, fontFamilyWithFallback } from "@/lib/ui-data/google-fo
 function PreviewSectionLabel({ label, muted, isDark }: { label: string; muted: string; isDark: boolean }) {
   return (
     <div
-      className="text-[9px] uppercase tracking-[0.22em] mb-3 pb-2 border-b"
+      className="text-[12px] mb-3 pb-2 border-b font-medium"
       style={{
-        fontFamily: MONO,
         color: muted,
         borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)",
       }}
@@ -179,24 +178,23 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
 
       {/* ── Header: label + toggle ── */}
       <div className="flex items-center justify-between mb-5">
-        <div className="text-[10.5px] uppercase tracking-[0.22em]" style={{ fontFamily: MONO, color: MUTED }}>
-          rendered with {bundle.name.toLowerCase()} tokens
+        <div className="text-[12px] font-medium" style={{ color: MUTED }}>
+          Rendered with {bundle.name} tokens
         </div>
         <div className="flex gap-1">
           {(["dark", "light"] as const).map((m) => (
             <button
               key={m}
               onClick={() => setMode(m)}
-              className="px-2 py-0.5 rounded text-[10px] uppercase tracking-[0.15em]"
+              className="px-2 py-0.5 rounded text-[12px] font-medium"
               style={{
-                fontFamily: MONO,
                 background: mode === m ? VIOLET : "transparent",
                 color: mode === m ? "#fff" : MUTED,
                 border: `1px solid ${mode === m ? VIOLET : BORDER}`,
                 cursor: "pointer",
               }}
             >
-              {m}
+              {m === "dark" ? "Dark" : "Light"}
             </button>
           ))}
         </div>
@@ -209,7 +207,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
       >
 
         {/* ─── Section 1: Color Palette ─── */}
-        <PreviewSectionLabel label={`Color Palette · ${hasParsedColors ? parsed.colors.length : bundle.palette.length} tokens`} muted={mutedText} isDark={bgIsDark} />
+        <PreviewSectionLabel label={`Color palette · ${hasParsedColors ? parsed.colors.length : bundle.palette.length} tokens`} muted={mutedText} isDark={bgIsDark} />
         <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 mb-1">
           {(hasParsedColors ? parsed.colors.slice(0, 18) : bundle.palette.map((h, i) => ({ name: `color-${i}`, hex: h }))).map(c => (
             <div key={c.name} className="flex items-center gap-2 min-w-0">
@@ -218,14 +216,14 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
                 style={{ background: c.hex, borderColor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)" }}
               />
               <span
-                className="text-[10px] truncate"
+                className="text-[12px] truncate"
                 style={{ fontFamily: MONO, color: mutedText }}
                 title={c.name}
               >
                 {c.name}
               </span>
               <span
-                className="text-[10px] shrink-0 ml-auto"
+                className="text-[12px] shrink-0 ml-auto"
                 style={{ fontFamily: MONO, color: textColor, opacity: 0.7 }}
               >
                 {c.hex.toUpperCase()}
@@ -237,7 +235,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
         {/* ─── Section 2: Typography Scale ─── */}
         {hasTypo && (
           <div style={sectionDivider}>
-            <PreviewSectionLabel label={`Typography Scale · ${parsed.typography.length} levels`} muted={mutedText} isDark={bgIsDark} />
+            <PreviewSectionLabel label={`Type scale · ${parsed.typography.length} levels`} muted={mutedText} isDark={bgIsDark} />
             <div className="space-y-2">
               {typoLevels.map(t => {
                 const rawPx = parsePx(t!.fontSize);
@@ -246,8 +244,8 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
                 return (
                   <div key={t!.name} className="flex items-baseline gap-3 overflow-hidden">
                     <span
-                      className="shrink-0 text-[9px] uppercase tracking-[0.15em] w-20"
-                      style={{ fontFamily: MONO, color: mutedText }}
+                      className="shrink-0 text-[12px] w-20 font-medium"
+                      style={{ color: mutedText }}
                     >
                       {t!.name}
                     </span>
@@ -264,7 +262,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
                       {sampleText.charAt(0).toUpperCase() + sampleText.slice(1)}
                     </span>
                     <span
-                      className="shrink-0 text-[9px] ml-auto"
+                      className="shrink-0 text-[12px] ml-auto"
                       style={{ fontFamily: MONO, color: mutedText }}
                     >
                       {rawPx}px{t!.fontWeight ? ` / ${t!.fontWeight}` : ""}
@@ -341,7 +339,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
               <div className="text-[13px] font-medium mb-1" style={{ color: cardText }}>
                 {bundle.name} card
               </div>
-              <div className="text-[11.5px]" style={{ color: cardMuted }}>
+              <div className="text-[12px]" style={{ color: cardMuted }}>
                 {bundle.tokens > 0 ? `${bundle.tokens.toLocaleString()} tokens` : "design.md"} · {bundle.components > 0 ? `${bundle.components} components` : parsed.components.length > 0 ? `${parsed.components.length} components` : "live preview"}
               </div>
             </div>
@@ -369,7 +367,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
           <div style={sectionDivider}>
             {hasSpacing && (
               <>
-                <PreviewSectionLabel label="Spacing Scale" muted={mutedText} isDark={bgIsDark} />
+                <PreviewSectionLabel label="Spacing scale" muted={mutedText} isDark={bgIsDark} />
                 <div className="flex flex-wrap items-end gap-2 mb-4">
                   {parsed.spacing.map(s => {
                     const px = parsePx(s.value);
@@ -385,7 +383,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
                             opacity: 0.7,
                           }}
                         />
-                        <span className="text-[8.5px]" style={{ fontFamily: MONO, color: mutedText }}>
+                        <span className="text-[12px]" style={{ fontFamily: MONO, color: mutedText }}>
                           {s.name}
                         </span>
                       </div>
@@ -396,7 +394,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
             )}
             {hasRounded && (
               <>
-                <PreviewSectionLabel label="Border Radius Scale" muted={mutedText} isDark={bgIsDark} />
+                <PreviewSectionLabel label="Corner radius" muted={mutedText} isDark={bgIsDark} />
                 <div className="flex flex-wrap items-center gap-3">
                   {parsed.rounded.map(r => (
                     <div key={r.name} className="flex flex-col items-center gap-1">
@@ -409,7 +407,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
                           borderRadius: r.value === "9999px" ? "9999px" : r.value,
                         }}
                       />
-                      <span className="text-[8.5px]" style={{ fontFamily: MONO, color: mutedText }}>
+                      <span className="text-[12px]" style={{ fontFamily: MONO, color: mutedText }}>
                         {r.name}
                       </span>
                     </div>

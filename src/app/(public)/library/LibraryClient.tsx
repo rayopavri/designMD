@@ -136,9 +136,7 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
           <div className="grid grid-cols-12 gap-8 items-end mb-10">
             <div className="col-span-12 lg:col-span-7">
               <h1 className="text-[44px] sm:text-[54px] leading-[1.02] font-medium tracking-[-0.022em]">
-                Design systems.
-                <br />
-                <span style={{ color: SUB }}>Drop one in. Ship on-brand.</span>
+                Design systems, written for AI tools
               </h1>
               <p className="mt-5 max-w-[36rem] text-[14.5px] leading-[1.6]" style={{ color: SUB }}>
                 design.md files for real brands and design systems — drop one in and your AI tool ships on-brand UI. Use the grid below to search across design skills.
@@ -150,8 +148,8 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
                 style={{ borderColor: BORDER, background: SURFACE, color: SUB }}
               >
                 <div
-                  className="text-[10.5px] uppercase tracking-[0.22em] mb-2"
-                  style={{ fontFamily: MONO, color: MUTED }}
+                  className="text-[12px] mb-2 font-medium"
+                  style={{ color: MUTED }}
                 >
                   New here?
                 </div>
@@ -179,8 +177,7 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
             <div className="flex items-end justify-between flex-wrap gap-4 mb-8">
               <div>
                 <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
-                  {filtered.length}{" "}
-                  <span style={{ color: SUB }}>{headingNoun} in stock.</span>
+                  {filtered.length} {headingNoun}
                 </h2>
               </div>
               <div className="flex items-center gap-3">
@@ -197,7 +194,7 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
                   {query.trim() ? (
                     <>
                       No results for{" "}
-                      <span style={{ fontFamily: MONO, color: VIOLET }}>&quot;{query.trim()}&quot;</span>
+                      <span style={{ color: VIOLET }}>&quot;{query.trim()}&quot;</span>
                       {activeCount > 0 ? " with the current filters." : "."}
                     </>
                   ) : (
@@ -267,8 +264,8 @@ function RequestCard({ label, href }: { label: string; href: string }) {
 function SortSelect({ value, onChange }: { value: Sort; onChange: (s: Sort) => void }) {
   return (
     <div className="inline-flex items-center gap-2">
-      <span className="text-[11px] uppercase tracking-[0.2em]" style={{ fontFamily: MONO, color: MUTED }}>
-        sort
+      <span className="text-[12px] font-medium" style={{ color: MUTED }}>
+        Sort
       </span>
       <select
         value={value}

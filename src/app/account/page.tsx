@@ -15,8 +15,8 @@ function Account() {
     <section className="flex-1" style={{ background: BG }}>
       <div className="mx-auto max-w-3xl px-6 lg:px-8 py-16">
         <div
-          className="text-[10.5px] uppercase tracking-[0.22em] mb-4"
-          style={{ fontFamily: MONO, color: MUTED }}
+          className="text-[12px] mb-4 font-medium"
+          style={{ color: MUTED }}
         >
           Account
         </div>
@@ -42,30 +42,30 @@ function Account() {
           style={{ borderColor: BORDER_SOFT, color: SUB }}
         >
           <div>
-            <div style={{ color: MUTED, fontFamily: MONO }} className="text-[10.5px] uppercase tracking-[0.22em] mb-1">
+            <div style={{ color: MUTED }} className="text-[12px] mb-1 font-medium">
               Email
             </div>
-            <div style={{ color: INK, fontFamily: MONO }}>{user.email}</div>
+            <div style={{ color: INK }}>{user.email}</div>
           </div>
           <div>
-            <div style={{ color: MUTED, fontFamily: MONO }} className="text-[10.5px] uppercase tracking-[0.22em] mb-1">
+            <div style={{ color: MUTED }} className="text-[12px] mb-1 font-medium">
               Handle
             </div>
-            <div style={{ color: INK, fontFamily: MONO }}>
+            <div style={{ color: INK }}>
               {user.handle ? `@${user.handle}` : "—"}
             </div>
           </div>
           <div>
-            <div style={{ color: MUTED, fontFamily: MONO }} className="text-[10.5px] uppercase tracking-[0.22em] mb-1">
+            <div style={{ color: MUTED }} className="text-[12px] mb-1 font-medium">
               Sign-in method
             </div>
-            <div style={{ color: INK, fontFamily: MONO }}>{user.provider}</div>
+            <div style={{ color: INK }}>{user.provider}</div>
           </div>
           <div>
-            <div style={{ color: MUTED, fontFamily: MONO }} className="text-[10.5px] uppercase tracking-[0.22em] mb-1">
+            <div style={{ color: MUTED }} className="text-[12px] mb-1 font-medium">
               Preferred tools
             </div>
-            <div style={{ color: INK, fontFamily: MONO }}>
+            <div style={{ color: INK }}>
               {user.preferredTools.length ? user.preferredTools.join(", ") : "—"}
             </div>
           </div>
@@ -108,7 +108,7 @@ function DeleteAccount() {
           type="button"
           onClick={() => setOpen(true)}
           className="mt-4 rounded-md border px-3 py-1.5 text-[12.5px]"
-          style={{ borderColor: BORDER, color: DANGER, fontFamily: MONO }}
+          style={{ borderColor: BORDER, color: DANGER }}
         >
           Delete my account…
         </button>
@@ -124,14 +124,14 @@ function DeleteAccount() {
               onChange={(e) => setTyped(e.target.value)}
               autoComplete="off"
               className="rounded-md border px-2.5 py-1.5 text-[13px] bg-transparent"
-              style={{ borderColor: BORDER, color: INK, fontFamily: MONO }}
+              style={{ borderColor: BORDER, color: INK }}
             />
             <button
               type="button"
               onClick={confirmDelete}
               disabled={typed !== "DELETE" || busy}
               className="rounded-md border px-3 py-1.5 text-[12.5px] disabled:opacity-50"
-              style={{ borderColor: DANGER, color: DANGER, fontFamily: MONO }}
+              style={{ borderColor: DANGER, color: DANGER }}
             >
               {busy ? "Deleting…" : "Delete my account"}
             </button>
@@ -144,7 +144,7 @@ function DeleteAccount() {
               }}
               disabled={busy}
               className="px-2 py-1.5 text-[12.5px]"
-              style={{ color: SUB, fontFamily: MONO }}
+              style={{ color: SUB }}
             >
               Cancel
             </button>

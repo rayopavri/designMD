@@ -25,8 +25,7 @@ export function RelatedSkills({ slug }: { slug: string }) {
         <div className="grid grid-cols-12 gap-8">
           <div className="col-span-12 lg:col-span-3">
             <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
-              More systems{" "}
-              <span style={{ color: SUB }}>in the same vein.</span>
+              Related design skills
             </h2>
             <p className="mt-5 text-[13.5px] leading-[1.6]" style={{ color: SUB }}>
               {sourceCategoryName
@@ -46,8 +45,8 @@ export function RelatedSkills({ slug }: { slug: string }) {
             <div className="mt-5 flex justify-end">
               <Link
                 href={seeAllHref}
-                className="inline-flex items-center gap-1.5 text-[12px] uppercase tracking-[0.18em]"
-                style={{ fontFamily: MONO, color: MUTED }}
+                className="inline-flex items-center gap-1.5 text-[12px] font-medium"
+                style={{ color: MUTED }}
               >
                 See all{sourceCategoryName ? ` in ${sourceCategoryName}` : ""}
                 <ArrowUpRight className="h-3 w-3" style={{ color: VIOLET }} />

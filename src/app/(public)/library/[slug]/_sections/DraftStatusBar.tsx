@@ -150,8 +150,8 @@ export function DraftStatusBar({ slug, status }: { slug: string; status: Status 
             type="button"
             onClick={() => act("withdraw")}
             disabled={state.busy}
-            className="rounded-md border px-2.5 py-1 text-[11.5px] disabled:opacity-60"
-            style={{ borderColor: BORDER, color: SUB, fontFamily: MONO }}
+            className="rounded-md border px-2.5 py-1 text-[12px] disabled:opacity-60"
+            style={{ borderColor: BORDER, color: SUB }}
           >
             {state.busy ? "Working…" : "Withdraw from review"}
           </button>

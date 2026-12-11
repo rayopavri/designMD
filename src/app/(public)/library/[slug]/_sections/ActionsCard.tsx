@@ -49,7 +49,7 @@ function ProvenanceLine({ provenance }: { provenance: ParsedProvenance }) {
       : null;
 
   return (
-    <div className="mt-2 space-y-0.5 text-[10.5px] leading-relaxed" style={{ fontFamily: MONO, color: MUTED }}>
+    <div className="mt-2 space-y-0.5 text-[12px] leading-relaxed" style={{ color: MUTED }}>
       <div>
         Generated{date ? ` ${date}` : ""}
         {source ? ` from ${source}` : ""}
@@ -140,12 +140,12 @@ export function ActionsCard({
               {bundle.tags.map((t) => (
                 <span
                   key={t}
-                  className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full"
+                  className="inline-flex items-center gap-1 text-[12px] px-2 py-0.5 rounded-full"
                   style={{
                     background: SURFACE_2,
                     border: `1px solid ${BORDER}`,
                     color: SUB,
-                    fontFamily: MONO,
+                    
                   }}
                 >
                   <span className="h-1.5 w-1.5 rounded-full" style={{ background: VIOLET }} />
@@ -163,21 +163,21 @@ export function ActionsCard({
 
           {/* Quality score — bordered top + bottom */}
           <div
-            className="mt-3 pt-3 pb-3 border-t border-b flex items-center justify-between text-[10.5px]"
-            style={{ borderColor: BORDER, fontFamily: MONO, color: MUTED }}
+            className="mt-3 py-3 border-t border-b text-[12px]"
+            style={{ borderColor: BORDER, color: MUTED }}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: MUTED }} />
-              <span style={{ color: INK }}>{bundle.coverage}/100</span>
-              {" "}quality
-              <span
-                title="An AI reviewer checks every section of this DESIGN.md for concrete, usable guidance: components with their states and when to use them, rules tied to tokens, spacing and type roles. It scores how usable the spec is, not whether every value matches the live site. Check it against the source."
-                className="cursor-help underline decoration-dotted underline-offset-2"
-              >
-                (usability, not accuracy)
+            <div className="flex items-baseline justify-between gap-3">
+              <span>
+                <span className="tabular" style={{ color: INK }}>{bundle.coverage}/100</span> quality
               </span>
+              <span className="tabular">v{bundle.version} · {item.updatedAgo}</span>
+            </div>
+            <span
+              title="An AI reviewer checks every section of this DESIGN.md for concrete, usable guidance: components with their states and when to use them, rules tied to tokens, spacing and type roles. It scores how usable the spec is, not whether every value matches the live site. Check it against the source."
+              className="mt-1 inline-block cursor-help underline decoration-dotted underline-offset-2"
+            >
+              Scores usability, not accuracy
             </span>
-            <span>v{bundle.version} · {item.updatedAgo}</span>
           </div>
         </div>
 
@@ -185,10 +185,10 @@ export function ActionsCard({
         <div>
           <div className="mb-3">
             <div
-              className="text-[9.5px] uppercase tracking-[0.18em] mb-2"
-              style={{ fontFamily: MONO, color: MUTED }}
+              className="text-[12px] mb-2 font-medium"
+              style={{ color: MUTED }}
             >
-              pick your tool
+              Pick your tool
             </div>
             <div
               className="inline-flex items-center rounded-full border p-1"
@@ -200,7 +200,7 @@ export function ActionsCard({
                   <button
                     key={t.id}
                     onClick={() => setTool(t.id)}
-                    className="h-6 px-2.5 rounded-full text-[11px] font-medium transition-colors"
+                    className="h-6 px-2.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors"
                     style={{
                       background: active ? INK : "transparent",
                       color: active ? INK_ON_LIGHT : SUB,
@@ -229,7 +229,7 @@ export function ActionsCard({
             <button
               onClick={onZip}
               disabled={zipping}
-              className="h-8 rounded-full border inline-flex items-center justify-center gap-1.5 px-4 text-[11.5px] transition-opacity hover:opacity-80"
+              className="h-8 rounded-full border inline-flex items-center justify-center gap-1.5 px-4 text-[12px] transition-opacity hover:opacity-80"
               style={{
                 borderColor: BORDER,
                 color: SUB,
@@ -247,7 +247,7 @@ export function ActionsCard({
               onClick={toggleFavorite}
               disabled={savePending}
               title={signedIn ? (isSaved ? "Remove from favorites" : "Save to favorites") : "Sign in to save"}
-              className="inline-flex items-center gap-1.5 text-[11.5px] transition-colors"
+              className="inline-flex items-center gap-1.5 text-[12px] transition-colors"
               style={{ color: isSaved ? LIME : SUB, opacity: savePending ? 0.6 : 1 }}
             >
               <Heart

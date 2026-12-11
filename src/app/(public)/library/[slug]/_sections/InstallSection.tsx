@@ -42,8 +42,7 @@ export function InstallSection({
         <div className="grid grid-cols-12 gap-8">
           <div className="col-span-12 lg:col-span-3">
             <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
-              Four steps,{" "}
-              <span style={{ color: SUB }}>then you&apos;re shipping.</span>
+              Install in four steps
             </h2>
             <p className="mt-5 text-[13.5px] leading-[1.6]" style={{ color: SUB }}>
               Copy each file as you go. Switch tools above to see the steps for a different surface.
@@ -72,7 +71,7 @@ export function InstallSection({
                     </div>
                     {s.cmd ? (
                       <div
-                        className="mt-2 inline-block rounded-md px-2 py-1 text-[11.5px]"
+                        className="mt-2 inline-block rounded-md px-2 py-1 text-[12px]"
                         style={{
                           background: SURFACE_2,
                           border: `1px solid ${BORDER}`,
@@ -96,10 +95,10 @@ export function InstallSection({
               >
                 <div className="flex items-center justify-between mb-2">
                   <span
-                    className="text-[10.5px] uppercase tracking-[0.22em]"
-                    style={{ fontFamily: MONO, color: MUTED }}
+                    className="text-[12px] font-medium"
+                    style={{ color: MUTED }}
                   >
-                    spec
+                    Spec
                   </span>
                   {copiedSpec ? (
                     <Check className="h-4 w-4" style={{ color: LIME }} />
@@ -110,7 +109,7 @@ export function InstallSection({
                 <div className="text-[14px] font-medium" style={{ color: INK }}>
                   {copiedSpec ? "Copied ✓" : "Copy design.md"}
                 </div>
-                <div className="text-[11.5px] mt-1" style={{ color: SUB }}>
+                <div className="text-[12px] mt-1" style={{ color: SUB }}>
                   {designLines} lines · {bundle.tokens.toLocaleString()} tokens
                 </div>
               </button>
@@ -122,10 +121,10 @@ export function InstallSection({
               >
                 <div className="flex items-center justify-between mb-2">
                   <span
-                    className="text-[10.5px] uppercase tracking-[0.22em]"
-                    style={{ fontFamily: MONO, color: MUTED }}
+                    className="text-[12px] font-medium"
+                    style={{ color: MUTED }}
                   >
-                    prompt
+                    Prompt
                   </span>
                   {copiedPrompt ? (
                     <Check className="h-4 w-4" style={{ color: LIME }} />
@@ -136,7 +135,7 @@ export function InstallSection({
                 <div className="text-[14px] font-medium" style={{ color: INK }}>
                   {copiedPrompt ? "Copied ✓" : companionReady ? "Copy companion prompt" : "Companion prompt not ready"}
                 </div>
-                <div className="text-[11.5px] mt-1" style={{ color: SUB }}>
+                <div className="text-[12px] mt-1" style={{ color: SUB }}>
                   {companionReady
                     ? `for ${bundle.worksWith.join(" · ")}`
                     : bundle.companionStatus === "failed"

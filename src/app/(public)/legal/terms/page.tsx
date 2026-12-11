@@ -88,12 +88,12 @@ export default function TermsPage() {
             <a
               href="mailto:uiuxofai@gmail.com"
               className="underline"
-              style={{ color: INK, fontFamily: MONO }}
+              style={{ color: INK }}
             >
               uiuxofai@gmail.com
             </a>
           </p>
-          <p className="mt-2 text-[11px]" style={{ color: MUTED, fontFamily: MONO }}>
+          <p className="mt-2 text-[12px]" style={{ color: MUTED }}>
             Last updated: May 2026
           </p>
         </div>

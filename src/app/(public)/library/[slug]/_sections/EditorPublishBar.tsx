@@ -72,7 +72,7 @@ export function EditorPublishBar({ slug, status }: { slug: string; status: Statu
         ) : null}
       </div>
       {state === "published" ? (
-        <span style={{ color: LIME, fontFamily: MONO }}>Published</span>
+        <span style={{ color: LIME }}>Published</span>
       ) : (
         <button
           type="button"

@@ -6,9 +6,8 @@ export function StatusPill({ status }: { status: BundleStatus }) {
   const color = statusColor(status);
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-[0.18em]"
+      className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium"
       style={{
-        fontFamily: MONO,
         background: `${color}1A`,
         border: `1px solid ${color}55`,
         color,

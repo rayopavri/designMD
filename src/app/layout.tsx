@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { sans, mono } from './fonts';
 import { Shell } from '@/components/ui/Shell';
 import { SiteAnalytics } from '@/components/analytics/SiteAnalytics';
 
@@ -42,7 +43,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className={`h-full antialiased ${sans.variable} ${mono.variable}`}>
       <body className="min-h-full">
         <Shell>{children}</Shell>
         <SiteAnalytics />

@@ -139,13 +139,13 @@ export function BulkActionBar({
           <div className="flex items-center gap-2">
             <X className="h-3.5 w-3.5" style={{ color: PEACH }} />
             <span
-              className="text-[10.5px] uppercase tracking-[0.22em]"
-              style={{ color: PEACH, fontFamily: MONO }}
+              className="text-[12px] font-medium"
+              style={{ color: PEACH }}
             >
-              reject {selectedCount} selected bundle{selectedCount !== 1 ? "s" : ""}
+              Reject {selectedCount} selected bundle{selectedCount !== 1 ? "s" : ""}
             </span>
           </div>
-          <p className="text-[11.5px] leading-[1.55]" style={{ color: SUB }}>
+          <p className="text-[12px] leading-[1.55]" style={{ color: SUB }}>
             Each bundle leaves the public library and search but stays in the creator&apos;s
             account. Give a reason the creators can act on.
           </p>
@@ -204,13 +204,13 @@ export function BulkActionBar({
                 <Check className="h-3.5 w-3.5 shrink-0" style={{ color: LIME }} />
               )}
               <span
-                className="text-[11.5px]"
+                className="text-[12px]"
                 style={{ color: bulkRerunSince !== null ? CYAN : LIME, fontFamily: MONO }}
               >
                 {bulkRerunSince !== null ? "bulk re-run in progress" : "bulk re-run complete"}
               </span>
               {bulkRerunCounts !== null ? (
-                <div className="flex items-center gap-2 text-[11px]" style={{ fontFamily: MONO }}>
+                <div className="flex items-center gap-2 text-[12px]" style={{ fontFamily: MONO }}>
                   {bulkRerunCounts.queued > 0 && (
                     <span style={{ color: SUB }}>queued: {bulkRerunCounts.queued}</span>
                   )}
@@ -223,7 +223,7 @@ export function BulkActionBar({
                   )}
                 </div>
               ) : (
-                <span className="text-[11px]" style={{ color: MUTED, fontFamily: MONO }}>
+                <span className="text-[12px]" style={{ color: MUTED, fontFamily: MONO }}>
                   checking status…
                 </span>
               )}
@@ -244,8 +244,8 @@ export function BulkActionBar({
           {bulkRerunFailures.length > 0 && (
             <details className="mt-2.5">
               <summary
-                className="cursor-pointer text-[10.5px] uppercase tracking-[0.18em] list-none flex items-center gap-1.5"
-                style={{ color: PEACH, fontFamily: MONO }}
+                className="cursor-pointer text-[12px] list-none flex items-center gap-1.5 font-medium"
+                style={{ color: PEACH }}
               >
                 <span>▸</span>
                 {bulkRerunFailures.length} failure{bulkRerunFailures.length !== 1 ? "s" : ""}
@@ -254,7 +254,7 @@ export function BulkActionBar({
                 {bulkRerunFailures.map((f) => (
                   <li
                     key={f.jobId}
-                    className="text-[11px] leading-tight"
+                    className="text-[12px] leading-tight"
                     style={{ fontFamily: MONO }}
                   >
                     <span style={{ color: INK }}>{f.slug ?? f.jobId}</span>

@@ -155,20 +155,20 @@ export default function BackfillScreenshotsPage() {
       {result && result.storage && !result.storage.ok ? (
         <div className="mt-6 rounded-lg border p-5" style={{ borderColor: PEACH, background: SURFACE }}>
           <div
-            className="text-[10.5px] uppercase tracking-[0.22em] mb-2"
-            style={{ fontFamily: MONO, color: PEACH }}
+            className="text-[12px] mb-2 font-medium"
+            style={{ color: PEACH }}
           >
-            storage not ready — no jobs enqueued
+            Storage not ready — no jobs enqueued
           </div>
           <div className="text-[13.5px] leading-[1.6]" style={{ color: INK }}>
             {storageHint(result.storage)}
           </div>
           {result.storage.host ? (
-            <div className="mt-2 text-[11.5px]" style={{ fontFamily: MONO, color: SUB }}>
+            <div className="mt-2 text-[12px]" style={{ fontFamily: MONO, color: SUB }}>
               app is connected to: <strong>{result.storage.host}</strong>
             </div>
           ) : null}
-          <div className="mt-2 text-[11.5px] leading-[1.5]" style={{ fontFamily: MONO, color: MUTED }}>
+          <div className="mt-2 text-[12px] leading-[1.5]" style={{ fontFamily: MONO, color: MUTED }}>
             After fixing it in Vercel, <strong>redeploy</strong> (env changes don&apos;t apply to the
             running build), then click the button again.
             {result.storage.status ? ` · storage test returned HTTP ${result.storage.status}` : ""}
@@ -177,10 +177,10 @@ export default function BackfillScreenshotsPage() {
       ) : result ? (
         <div className="mt-6 rounded-lg border p-5" style={{ borderColor: BORDER, background: SURFACE }}>
           <div
-            className="text-[10.5px] uppercase tracking-[0.22em] mb-2"
-            style={{ fontFamily: MONO, color: MUTED }}
+            className="text-[12px] mb-2 font-medium"
+            style={{ color: MUTED }}
           >
-            result
+            Result
           </div>
           {result.enqueued > 0 ? (
             <>

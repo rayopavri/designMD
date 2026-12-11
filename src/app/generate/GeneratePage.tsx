@@ -493,9 +493,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
         <div className="mx-auto max-w-3xl px-6 lg:px-8 pt-20 pb-12 text-center">
           <h1 className="text-[44px] sm:text-[56px] leading-[1.02] font-medium tracking-[-0.022em]">
-            Paste any URL —
-            <br />
-            <span style={{ color: SUB }}>get a design.md in about a minute.</span>
+            Paste a URL, get a DESIGN.md in about a minute
           </h1>
           <p className="mt-6 text-[15px] leading-[1.65] max-w-[34rem] mx-auto" style={{ color: SUB }}>
             Point us at a brand site, or upload a screenshot. We extract the palette, type, and
@@ -583,8 +581,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                       <button
                         type="button"
                         onClick={stopWatching}
-                        className="h-10 rounded-full px-3 text-[11.5px]"
-                        style={{ color: SUB, fontFamily: MONO }}
+                        className="h-10 rounded-full px-3 text-[12px]"
+                        style={{ color: SUB }}
                         aria-label="Stop watching this run. It keeps running in the background."
                         title="The run keeps going in the background"
                       >
@@ -619,7 +617,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                   }}
                   placeholder="Paste a brand URL — e.g. stripe.com, linear.app"
                   className="flex-1 h-9 bg-transparent text-[13.5px] px-1 min-w-0"
-                  style={{ color: INK, fontFamily: MONO }}
+                  style={{ color: INK }}
                   disabled={status === "running"}
                 />
                 {status === "idle" ? (
@@ -629,7 +627,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                     className="h-9 rounded-full px-5 text-[12.5px] font-medium inline-flex items-center gap-2 disabled:opacity-50"
                     style={{ background: INK, color: INK_ON_LIGHT }}
                   >
-                    Generate <span style={{ fontFamily: MONO, color: MUTED }}>⏎</span>
+                    Generate <span style={{ color: MUTED }}>⏎</span>
                   </button>
                 ) : status === "running" ? (
               <div className="inline-flex items-center gap-2">
@@ -645,8 +643,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                 <button
                   type="button"
                   onClick={stopWatching}
-                  className="h-9 rounded-full px-3 text-[11.5px]"
-                  style={{ color: SUB, fontFamily: MONO }}
+                  className="h-9 rounded-full px-3 text-[12px]"
+                  style={{ color: SUB }}
                   aria-label="Stop watching this run. It keeps running in the background."
                   title="The run keeps going in the background"
                 >
@@ -670,8 +668,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
           {validation ? (
             <div
               role="alert"
-              className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[11.5px]"
-              style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
+              className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[12px]"
+              style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK }}
             >
               {validation}
             </div>
@@ -680,8 +678,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
           {status === "running" && unreachable ? (
             <div
               role="status"
-              className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[11.5px] max-w-2xl text-left"
-              style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
+              className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[12px] max-w-2xl text-left"
+              style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK }}
             >
               Can&apos;t reach UIUXskills right now, still trying. Your run keeps going on our side.
             </div>
@@ -690,8 +688,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
           {status === "failed" && errorMsg ? (
             <div
               role="alert"
-              className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[11.5px] max-w-2xl text-left"
-              style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
+              className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[12px] max-w-2xl text-left"
+              style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK }}
             >
               <span className="shrink-0 whitespace-nowrap" style={{ color: PEACH }}>
                 {jobErrorCopy(errorCode).label}
@@ -725,7 +723,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
           </div>
 
           {backgroundMsg ? (
-            <div role="status" className="mt-4 text-[11.5px] leading-[1.6]" style={{ fontFamily: MONO, color: SUB }}>
+            <div role="status" className="mt-4 text-[12px] leading-[1.6]" style={{ color: SUB }}>
               {backgroundMsg}{" "}
               {user ? (
                 <a href="/account/bundles" className="underline underline-offset-4" style={{ color: INK }}>
@@ -736,7 +734,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
           ) : null}
 
           {existingSlug ? (
-            <div className="mt-4 inline-flex items-center gap-2 text-[11.5px]" style={{ fontFamily: MONO, color: SUB }}>
+            <div className="mt-4 inline-flex items-center gap-2 text-[12px]" style={{ color: SUB }}>
               {noticeMsg ?? "already a design skill —"}
               <a
                 href={`/library/${existingSlug}`}
@@ -748,7 +746,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
             </div>
           ) : null}
 
-          <div className="mt-4 text-[11px]" style={{ fontFamily: MONO, color: MUTED }}>
+          <div className="mt-4 text-[12px]" style={{ color: MUTED }}>
             {status === "idle"
               ? `${ANON_FREE_RUNS} free run · preview without an account · sign in free to read and download the files · ${SIGNED_IN_RUNS_PER_HOUR} runs an hour signed in`
               : status === "running"
@@ -811,8 +809,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                         <Loader2 className="h-3 w-3 animate-spin" style={{ color: meta.accent }} />
                       ) : (
                         <span
-                          className="text-[10px]"
-                          style={{ fontFamily: MONO, color: MUTED }}
+                          className="text-[12px]"
+                          style={{ color: MUTED }}
                         >
                           {i + 1}
                         </span>
@@ -830,9 +828,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                           {s.label}
                         </span>
                         <span
-                          className="text-[10.5px] px-1.5 py-0.5 rounded uppercase tracking-[0.18em]"
+                          className="text-[12px] px-1.5 py-0.5 rounded font-medium"
                           style={{
-                            fontFamily: MONO,
                             color: meta.accent,
                             border: `1px solid ${meta.accent}55`,
                             background: `${meta.accent}10`,
@@ -842,14 +839,14 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                         </span>
                       </div>
                       <div
-                        className="text-[11px] mt-1"
-                        style={{ fontFamily: MONO, color: state === "pending" ? MUTED : SUB }}
+                        className="text-[12px] mt-1"
+                        style={{ color: state === "pending" ? MUTED : SUB }}
                       >
                         {s.detail}
                       </div>
                     </div>
                     <span
-                      className="text-[10.5px] shrink-0 mt-1.5 tabular-nums"
+                      className="text-[12px] shrink-0 mt-1.5 tabular-nums"
                       style={{
                         fontFamily: MONO,
                         color: state === "done" ? LIME : state === "active" ? meta.accent : MUTED,

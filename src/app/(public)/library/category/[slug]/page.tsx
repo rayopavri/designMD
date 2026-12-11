@@ -111,8 +111,7 @@ export default async function CategoryLandingPage({ params }: Props) {
       />
       <LandingView
         kicker={category.name}
-        heading={`${category.name} design systems.`}
-        headingAccent="Drop one in. Ship on-brand."
+        heading={`${category.name} design systems`}
         intro={description}
         items={items}
         crossLinksLabel="Browse by category & tool"

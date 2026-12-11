@@ -15,7 +15,7 @@ export default function Error({ retry }: { error: unknown; retry: () => void }) 
         <p className="mt-3 text-[14px] leading-[1.6]" style={{ color: SUB }}>
           This page hit an error. Try again, or come back in a few minutes.
         </p>
-        <div className="mt-6 inline-flex items-center gap-4 text-[13px]" style={{ fontFamily: MONO }}>
+        <div className="mt-6 inline-flex items-center gap-4 text-[13px]">
           <button
             type="button"
             onClick={() => retry()}

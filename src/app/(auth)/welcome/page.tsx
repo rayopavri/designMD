@@ -118,8 +118,7 @@ function Welcome() {
           className="text-[36px] leading-[1.06] font-medium tracking-[-0.022em] mb-3"
           style={{ color: INK }}
         >
-          Welcome.{" "}
-          <span style={{ color: SUB }}>A few optional details.</span>
+          Welcome. A few optional details.
         </h1>
         <p className="text-[14px] leading-[1.6]" style={{ color: SUB }}>
           These power your byline when you submit a design skill, and they tune your
@@ -139,8 +138,8 @@ function Welcome() {
           {/* Display name */}
           <label className="block">
             <span
-              className="text-[10.5px] uppercase tracking-[0.22em] block mb-2"
-              style={{ fontFamily: MONO, color: MUTED }}
+              className="text-[12px] block mb-2 font-medium"
+              style={{ color: MUTED }}
             >
               Display name
             </span>
@@ -158,8 +157,8 @@ function Welcome() {
           {/* Handle */}
           <label className="block">
             <span
-              className="text-[10.5px] uppercase tracking-[0.22em] block mb-2 inline-flex items-center gap-2"
-              style={{ fontFamily: MONO, color: MUTED }}
+              className="text-[12px] block mb-2 inline-flex items-center gap-2 font-medium"
+              style={{ color: MUTED }}
             >
               Handle <span style={{ color: SUB }}>· uiuxskills.com/@</span>
             </span>
@@ -174,12 +173,12 @@ function Welcome() {
                 background: SURFACE_2,
                 borderColor: handleValid ? BORDER : "#4A2226",
                 color: INK,
-                fontFamily: MONO,
+                
               }}
               aria-invalid={!handleValid}
             />
             {!handleValid && (
-              <span className="block mt-1.5 text-[11.5px]" style={{ color: "#E89B9F" }}>
+              <span className="block mt-1.5 text-[12px]" style={{ color: "#E89B9F" }}>
                 3–30 characters, letters/numbers/hyphens only.
               </span>
             )}
@@ -188,8 +187,8 @@ function Welcome() {
           {/* Preferred tools */}
           <div>
             <div
-              className="text-[10.5px] uppercase tracking-[0.22em] mb-2 flex items-center justify-between"
-              style={{ fontFamily: MONO, color: MUTED }}
+              className="text-[12px] mb-2 flex items-center justify-between font-medium"
+              style={{ color: MUTED }}
             >
               <span>Tools you use · pick up to 3</span>
               <span style={{ color: tools.length === 3 ? VIOLET : SUB }}>{tools.length}/3</span>
@@ -228,7 +227,7 @@ function Welcome() {
               type="button"
               onClick={() => void persistAndGo(false)}
               className="text-[12.5px]"
-              style={{ color: SUB, fontFamily: MONO }}
+              style={{ color: SUB }}
             >
               Skip for now
             </button>

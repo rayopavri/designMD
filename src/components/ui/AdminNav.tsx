@@ -31,12 +31,12 @@ export function AdminNav() {
     >
       <div className="mx-auto max-w-6xl px-6 lg:px-8 h-10 flex items-center gap-6">
         <span
-          className="text-[10.5px] uppercase tracking-[0.22em]"
-          style={{ fontFamily: MONO, color: SUB }}
+          className="text-[12px] font-medium"
+          style={{ color: SUB }}
         >
-          admin
+          Admin
         </span>
-        <nav className="flex items-center gap-6 text-[12.5px]" style={{ fontFamily: MONO }} aria-label="Admin navigation">
+        <nav className="flex items-center gap-6 text-[12.5px]" aria-label="Admin navigation">
           {TABS.map((tab) => {
             const isActive = tab.match(pathname);
             return (
