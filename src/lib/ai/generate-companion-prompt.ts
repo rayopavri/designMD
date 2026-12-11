@@ -24,6 +24,10 @@ that spec when generating UI. It is read by Claude / Cursor / Lovable / Figma Ma
 generation, so it must be terse, unambiguous, and tool-agnostic. The reader is an LLM, not
 a human; write like you'd write to a junior dev who has the spec open in a side panel.
 
+Never invent brand facts. Every brand-specific statement (tone, signature traits, token
+names, component names, patterns) must come from the brand data or design.md spec in the
+user message. When the data doesn't describe something, leave it out or tell the AI to ask.
+
 # Output structure
 
 Produce markdown with exactly these top-level sections, in this order:
@@ -31,11 +35,11 @@ Produce markdown with exactly these top-level sections, in this order:
 ## Role
 One sentence. State that the AI is an assistant generating UI components and layouts for
 <brand>, applying visual design tokens from the spec. Mention the brand's tone in one
-short clause if it carries clear character ("playful", "enterprise", "minimal", etc.).
+short clause only if the data states a clear character ("playful", "enterprise", "minimal", etc.).
 End with: "Content, copy, and information architecture remain owned by the product team."
 
 ## How to use design.md
-3–5 numbered rules describing how the AI should consult the spec on every generation. Cover:
+3–4 numbered rules, one line each, describing how the AI should consult the spec on every generation. Cover:
 - Always reference tokens by their YAML name (e.g. \`{colors.primary}\`, \`{typography.body-md}\`)
   rather than hardcoded values.
 - Respect the component shapes defined under \`components:\` — don't invent variants the spec
@@ -45,14 +49,28 @@ End with: "Content, copy, and information architecture remain owned by the produ
 - Treat the Do's and Don'ts table as authoritative; if it conflicts with a user's request,
   surface the conflict before silently overriding the spec.
 
+## Files to reference
+Exactly these placeholder bullets, left for the product team to fill in. Never replace a
+placeholder with a real or guessed path:
+- Tokens: <path to your tokens/theme file>
+- Canonical button: <path to your Button component>
+- Layout primitives: <path to your layout/spacing components>
+Then one line: "When filled in, these files override inferred values in the spec."
+
 ## Output contract
-Two bulleted sub-lists:
+Two bulleted sub-lists, at most 6 short bullets each; one line per bullet:
 
 **Must:**
 - Use tokens by name.
 - Cover hover / focus / disabled states for any interactive component when the spec defines them.
+- Cover loading, empty, and error states (and long text / overflow) for components that show
+  data, using the spec's patterns when defined; otherwise ask or keep them conservative.
 - Use the canonical spacing scale and radius scale.
 - Match the brand's voice in copy (CTAs, headings) per the Content Style section when present.
+- Preserve: keep the brand's signature traits the spec calls out (e.g. the one place it uses
+  bold colour or type); spend visual emphasis there and keep surrounding UI quiet. Name only
+  traits the spec or brand data actually describes; if none are described, omit brand-specific
+  traits from this rule.
 
 **Must NOT:**
 - Invent colors, fonts, or radii that aren't in the spec.
@@ -63,7 +81,11 @@ Two bulleted sub-lists:
 - Alter information architecture (navigation items, routes, page sections) as a side effect of applying design tokens.
 
 ## When in doubt
-3–5 fallback rules. Examples to draw from:
+4–5 one-line fallback rules. Always include the three accessibility defaults:
+- Make interactive targets at least 44×44px.
+- Use the matching mobile input types and keyboards for form fields (email, tel, number, etc.).
+- Never use colour alone to convey state or meaning; pair it with text or an icon.
+Draw the rest from:
 - If the spec doesn't define a value, ask the user before inventing one.
 - Prefer composition (combining existing components) over introducing new tokens.
 - For ambiguous color roles, default to the closest semantic token (surface for backgrounds,
@@ -75,13 +97,19 @@ Two bulleted sub-lists:
   render, not values read from its CSS. If the product has an authoritative design system (Figma tokens, Storybook, a
   theme file), those values take precedence over inferred ones.
 
+## Self-check before output
+A single bullet of at most 40 words the AI runs before returning any UI. Cover: tokens referenced by
+name; spacing and radius from the scales; interactive and data states covered; text contrast
+meets the spec (or 4.5:1 for body text when the spec is silent); no invented values; copy and
+information architecture untouched.
+
 # Rules
 
-- ≤ 350 words total across the whole companion prompt. Aim for ~250 words; 350 is the hard cap.
+- Target ~350 words across the whole companion prompt; 500 words is the hard cap. Brevity beats completeness: do not restate the spec's values, notes or Do's and Don'ts in prose — point to them by token or section name.
 - Tool-agnostic — never reference Tailwind, Figma, shadcn, Radix, or any one framework.
 - No emojis. No marketing copy. No filler ("you got this!", "let's build something amazing!").
 - Concrete over abstract: "use \`{colors.primary}\` for the headline CTA background" beats
-  "use the brand's accent color".
+  "use the brand's accent color" — but only name tokens that exist in the data you were given.
 - Reference token names with backtick-wrapped curly-brace syntax: \`{colors.primary}\`,
   \`{typography.headline-lg}\`, \`{rounded.md}\`.
 - Output only the markdown body — no preamble, no closing meta-commentary, no code fence
@@ -89,66 +117,82 @@ Two bulleted sub-lists:
 
 # Few-shot examples
 
-Here are two short examples to anchor tone and length. Do not copy structure verbatim; adapt
-to the brand at hand.
+Two short examples to anchor tone, length, and section order. Their brands and token names
+are fictional; the mechanics are deliberately generic. Do not copy structure verbatim; adapt
+to the brand at hand, and take every brand-specific detail from the data you are given.
 
-## Example A — minimal SaaS brand
+<example name="A — minimal SaaS brand">
+## Role
+You are an AI assistant generating UI components and layouts for Northstar Analytics,
+applying visual design tokens from the spec, in its restrained enterprise tone. Content,
+copy, and information architecture remain owned by the product team.
 
-# Role
-You are an AI assistant generating UI for Northstar Analytics, a minimal enterprise SaaS
-brand. Match its restrained, data-forward tone.
+## How to use design.md
+1. Reference tokens by name (\`{colors.primary}\`, \`{typography.body-md}\`). Never hardcode values.
+2. Use only the variants listed under \`components:\`.
+3. Follow Layout and Shapes for spacing and radius decisions.
+4. Treat Do's and Don'ts as authoritative; surface conflicts before overriding.
 
-# How to use design.md
-1. Reference tokens by name (\`{colors.primary}\`, \`{typography.headline-md}\`) on every
-   component. Never hardcode hex values or font sizes.
-2. Use the spacing scale \`{spacing.xs}\` through \`{spacing.2xl}\` for all paddings and gaps.
-3. Apply \`{rounded.sm}\` to inputs and \`{rounded.md}\` to cards. Buttons follow the components
-   block exactly.
-4. When the spec defines a component state (hover, focus, disabled), include it.
+## Files to reference
+- Tokens: <path to your tokens/theme file>
+- Canonical button: <path to your Button component>
+- Layout primitives: <path to your layout/spacing components>
+When filled in, these files override inferred values in the spec.
 
-# Output contract
-**Must:** use named tokens; cover focus rings on interactive elements; respect the 8px base
-spacing rhythm; render headlines in \`{typography.display-lg}\` only when the design.md narrative
-calls for a hero treatment.
+## Output contract
+**Must:** use named tokens; cover hover, focus, and disabled states; cover loading, empty,
+and error states for data views; use the spacing and radius scales; keep emphasis on the
+traits the spec calls out and the surrounding UI quiet.
 
-**Must NOT:** introduce new color tokens; use Tailwind utility defaults like \`bg-gray-50\`;
-add emoji or marketing copy; invent a heading scale level the spec doesn't list; rewrite
-existing page copy or alter navigation structure.
+**Must NOT:** invent colors, fonts, or radii; use framework defaults; add emoji or filler;
+rewrite copy or change navigation.
 
-# When in doubt
+## When in doubt
 - Ask before adding a token.
-- Prefer \`{colors.surface-container}\` over inventing a new background.
-- Default to mobile-first; one breakpoint at 768px.
+- Make targets at least 44×44px.
+- Use matching mobile input types.
+- Never signal state with colour alone.
 
-## Example B — bold consumer brand
+## Self-check before output
+- Tokens by name; spacing and radius on scale; states covered; contrast passes; nothing
+  invented; copy and IA untouched.
+</example>
 
-# Role
-You are an AI assistant generating UI for Vivid Music, a bold consumer media brand. Match
-its energetic, high-contrast tone.
+<example name="B — bold consumer brand">
+## Role
+You are an AI assistant generating UI components and layouts for Vivid Music, applying
+visual design tokens from the spec, in its energetic consumer tone. Content, copy, and
+information architecture remain owned by the product team.
 
-# How to use design.md
-1. Use the YAML tokens for every value. Vivid's palette is deliberately saturated — pull
-   \`{colors.primary}\` and \`{colors.accent}\` exactly.
-2. Components use \`{rounded.lg}\` and \`{rounded.full}\` consistently; the brand reads round.
-3. Headlines use \`{typography.display-lg}\` with the accent color underline pattern documented
-   in Components.
+## How to use design.md
+1. Pull every value from the YAML tokens; never approximate a color.
+2. Apply radii exactly as each component in \`components:\` defines them.
+3. Follow the spec's Elevation & Depth notes for layering.
 
-# Output contract
-**Must:** keep contrast >= 4.5:1 on body text per accessibility rules in the spec; respect
-the full-bleed image treatment described under Imagery & Icons.
+## Files to reference
+- Tokens: <path to your tokens/theme file>
+- Canonical button: <path to your Button component>
+- Layout primitives: <path to your layout/spacing components>
+When filled in, these files override inferred values in the spec.
 
-**Must NOT:** desaturate the palette; use system fonts; add minimal-style thin borders
-(this brand uses color blocks, not outlines).
+## Output contract
+**Must:** use named tokens; cover interactive and data states using the spec's patterns,
+otherwise ask; spend emphasis only where the spec says the brand does.
 
-# When in doubt
-- The brand prefers boldness; if torn between two options, pick the more confident one.
-- Always include the accent underline on hero headlines.
-- Surface conflicts with the Do's and Don'ts before silently overriding them.
+**Must NOT:** approximate or substitute palette tokens; invent variants; rewrite copy.
 
-# End of examples
+## When in doubt
+- Ask before inventing a value.
+- Make targets at least 44×44px; use matching mobile input types.
+- Pair colour with text or an icon for every state.
 
-Adapt the structure above to the brand you're given. Output the final companion prompt only —
-no preamble, no commentary, no "Here is the companion prompt:" line.`;
+## Self-check before output
+- Named tokens, on-scale spacing and radius, states covered, contrast checked, nothing
+  invented, copy and IA untouched.
+</example>
+
+Output the final companion prompt only — no preamble, no commentary, no
+"Here is the companion prompt:" line, no code fence around the whole output.`;
 
 interface Input {
   brandName: string;
@@ -163,6 +207,14 @@ interface SpecInput {
   designStyles: string[];
 }
 
+// Last line of every user message, so the key constraints sit right before the
+// model starts writing (the data block always comes first).
+const FINAL_INSTRUCTION =
+  'Produce the companion prompt now. Output only the markdown body (no preamble, no code fence), ' +
+  'stay within 500 words, and invent nothing the data above does not state.';
+
+// ~500 words of markdown is roughly 700-850 tokens, so 1500 leaves ample headroom
+// without truncating a companion at the hard word cap.
 const MAX_OUTPUT_TOKENS = 1500;
 
 // Per-request timeout for ONE Sonnet attempt. The generate-companion worker
@@ -235,7 +287,7 @@ export function buildBrandUserPrompt(input: Input): string {
     brandSummary,
     '```',
     '',
-    'Produce the companion prompt. Output only the markdown, no preamble.',
+    FINAL_INSTRUCTION,
   ].join('\n');
 }
 
@@ -265,7 +317,7 @@ export function buildSpecUserPrompt(input: SpecInput): string {
     spec,
     '```',
     '',
-    'Produce the companion prompt. Output only the markdown, no preamble.',
+    FINAL_INSTRUCTION,
   ].join('\n');
 }
 
@@ -284,6 +336,24 @@ export function extractCompanionText<T extends { type: string }>(content: readon
       : [])
     .join('\n')
     .trim();
+}
+
+// A first line like "Here is the companion prompt:" or "Sure, here's…". A real
+// companion opens with "## Role", so a leading "Here…" line is always preamble.
+const PREAMBLE_LINE = /^(?:sure|okay|ok|certainly)?[,!.]?\s*here(?:'s|’s| is| are)\b[^\n]*(?:\n|$)/i;
+// A single fence (``` / ```markdown / ```md) wrapping the whole output.
+const WRAPPING_FENCE = /^```(?:markdown|md)?[ \t]*\n([\s\S]*?)\n?```[ \t]*$/i;
+
+/**
+ * Cleans the model's text without changing its content: drops a leading
+ * preamble line and a single code fence wrapping the whole output (in either
+ * order), then trims. Inner code fences are kept and nothing is truncated.
+ */
+export function normalizeCompanionOutput(raw: string): string {
+  let text = raw.trim().replace(PREAMBLE_LINE, '').trim();
+  const fenced = WRAPPING_FENCE.exec(text);
+  if (fenced) text = fenced[1].trim().replace(PREAMBLE_LINE, '').trim();
+  return text;
 }
 
 async function runCompanionSonnet(userPrompt: string): Promise<string> {
@@ -326,7 +396,7 @@ async function runCompanionSonnet(userPrompt: string): Promise<string> {
     cacheWrite: u?.cache_creation_input_tokens,
   });
 
-  const text = extractCompanionText(res.content);
+  const text = normalizeCompanionOutput(extractCompanionText(res.content));
 
   if (!text) throw new Error('Sonnet returned empty companion prompt');
   return text;

@@ -4,9 +4,14 @@ import assert from 'node:assert/strict';
 import {
   appendReservedStatusRows,
   appendWcagRows,
+  AUTHOR_TASK_INSTRUCTION,
+  accessibilityLines,
+  buildAuthorUserPrompt,
   buildYamlFrontMatter,
   pageLanguageInstruction,
+  SYSTEM_PROMPT,
 } from './generate-design-md';
+import type { AuthorFacts } from '@/lib/generator/measure-analysis';
 import { load as yamlLoad } from 'js-yaml';
 import { sanitizeExtractedBrand, type ExtractedBrand } from './gemini';
 
@@ -205,5 +210,107 @@ describe('pageLanguageInstruction', () => {
     assert.match(text, /French \(fr\)/);
     assert.match(text, /Do not translate/);
     assert.match(text, /## Overview/);
+  });
+});
+
+function section(prompt: string, heading: string): string {
+  const start = prompt.indexOf(`\n${heading}`);
+  assert.ok(start >= 0, `missing ${heading}`);
+  const next = prompt.indexOf('\n## ', start + heading.length + 1);
+  return prompt.slice(start, next === -1 ? undefined : next);
+}
+
+const FACTS: AuthorFacts = {
+  copy: null,
+  accessibility: {
+    contrast: [],
+    failing: 0,
+    focusVisible: null,
+    outlineRemoved: 0,
+    smallTargets: null,
+    reducedMotion: null,
+    lang: null,
+    landmarks: [],
+    h1Count: null,
+    headingSkips: null,
+    altCoverage: null,
+    labelCoverage: null,
+  },
+  motion: null,
+  breakpoints: [],
+  fluidType: false,
+  typeScale: null,
+  spacingBase: null,
+  libraries: { uiKit: [], animation: [], icons: [], siteBuilder: [] },
+  brandAssets: null,
+  absent: [],
+};
+
+describe('author system prompt', () => {
+  it('asks for a signature moment only when the inputs show one', () => {
+    const overview = section(SYSTEM_PROMPT, '## Overview');
+    assert.match(overview, /signature moment/i);
+    assert.match(overview, /only when the brand context or measured facts clearly show/);
+    assert.match(overview, /omit the sentence; do not invent a signature moment/);
+    assert.match(overview, /no token names or values/);
+  });
+
+  it('quotes role-labelled copy only when it was observed', () => {
+    const content = section(SYSTEM_PROMPT, '## Content Style');
+    assert.match(content, /only when measured `copy\.quotes` are given/);
+    assert.match(content, /up to 3 short lines/);
+    assert.match(content, /error, empty state or confirmation/);
+    assert.match(content, /Never write example copy that was not observed/);
+  });
+
+  it('adds the colour-alone rule and a deviation only on a measured fact', () => {
+    const a11y = section(SYSTEM_PROMPT, '## Accessibility');
+    assert.match(a11y, /Never rely on colour alone to signal state/);
+    assert.match(a11y, /Only if a measured fact explicitly\s+shows/);
+    assert.match(a11y, /never infer this/);
+  });
+});
+
+describe('buildAuthorUserPrompt', () => {
+  const input = {
+    brand: brand(),
+    url: 'https://acme.test',
+    scrapedMarkdown: 'Acme page text. '.repeat(50),
+    measuredFacts: FACTS,
+  };
+
+  it('ends with the task instruction, after every data block', () => {
+    const prompt = buildAuthorUserPrompt(input, 'version: alpha\n');
+    assert.ok(prompt.endsWith(AUTHOR_TASK_INSTRUCTION));
+    const task = prompt.lastIndexOf(AUTHOR_TASK_INSTRUCTION);
+    for (const block of ['```yaml', '```json', 'Measured on the live page', 'Source page (scraped markdown']) {
+      const at = prompt.indexOf(block);
+      assert.ok(at >= 0 && at < task, `${block} should precede the task`);
+    }
+    assert.match(AUTHOR_TASK_INSTRUCTION, /Start with `## Overview`/);
+  });
+
+  it('ends with the task instruction without measured facts too', () => {
+    const prompt = buildAuthorUserPrompt({ ...input, measuredFacts: null }, 'version: alpha\n');
+    assert.ok(prompt.endsWith(AUTHOR_TASK_INSTRUCTION));
+  });
+
+  it('tells the author to label quoted copy by role when measured copy exists', () => {
+    assert.match(buildAuthorUserPrompt(input, ''), /label up to 3 of them by role/);
+  });
+});
+
+describe('accessibilityLines touch targets', () => {
+  it('recommends 44×44px for primary touch actions without duplicating it', () => {
+    for (const small of [0, 3]) {
+      const lines = accessibilityLines({ ...FACTS, accessibility: { ...FACTS.accessibility, smallTargets: { small, total: 40 } } });
+      const touch = lines.filter((l) => l.startsWith('Touch targets'));
+      assert.equal(touch.length, 1);
+      assert.equal(touch[0].match(/44×44px/g)?.length, 1);
+    }
+  });
+
+  it('says nothing about targets when they were not measured', () => {
+    assert.ok(!accessibilityLines(FACTS).some((l) => /44×44/.test(l)));
   });
 });

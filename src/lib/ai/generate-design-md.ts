@@ -43,7 +43,7 @@ import {
   type Provenance,
 } from './provenance';
 
-const SYSTEM_PROMPT = `You write the markdown body of canonical Google DESIGN.md files.
+export const SYSTEM_PROMPT = `You write the markdown body of canonical Google DESIGN.md files.
 
 The reader is an AI coding agent (Claude, Cursor, Lovable, Figma Make) that uses the
 DESIGN.md to apply a brand's design language to every component it generates. The reader
@@ -71,6 +71,14 @@ the product (from audience) and what the UI must do for them (from primaryJob), 
 the fields that are given. If both are null, skip the brief — do not invent an audience.
 Then 2 sentences on visual vibe, brand tone, emotional response. Plain English, designer
 voice. No tokens here.>
+
+<Signature moment (optional): only when the brand context or measured facts clearly show
+the one place the brand spends its visual boldness (e.g. pagePatterns.heroPattern describes
+a saturated hero, a display typography level is reserved for oversized hero type, or one
+colour's boundary keeps a distinctive accent to a single element), add one sentence naming
+that element, e.g. "The signature moment is <the element>; everything around it stays
+restrained." Name the element only — no token names or values. If nothing in the inputs clearly
+shows one, omit the sentence; do not invent a signature moment.>
 
 ## Colors
 
@@ -172,8 +180,12 @@ fluid type when fluidType is true.>
 ## Accessibility  (optional — only when listed)
 
 <Code adds the contrast, focus and touch-target bullets after you write, from the
-measurements. Write only 1-3 bullets on the rest: landmarks, heading structure, alt text
+measurements. Write only 1-4 bullets on the rest: landmarks, heading structure, alt text
 and form labels, using the measured accessibility facts, and say what the brand does well.
+Always include the rule: "Never rely on colour alone to signal state (errors, success,
+selection, links): pair the colour with text or an icon." Only if a measured fact explicitly
+shows the source site signals state by colour alone, add a "Deviation:" bullet naming where
+it does and what to pair the colour with; never infer this from the palette or the prose.
 Do not write contrast ratios, focus or touch-target rules yourself.>
 
 ## Content Style
@@ -183,7 +195,12 @@ Do not write contrast ratios, focus or touch-target rules yourself.>
 3 short paragraphs OR bullets covering:
 - CTA style — how button labels read (verb form, casing, length).
 - Heading tone — how headlines are phrased (benefit-led, declarative, etc.).
-- Copy density — paragraph rhythm, bullet usage, whitespace.>
+- Copy density — paragraph rhythm, bullet usage, whitespace.
+- Observed examples — only when measured \`copy.quotes\` are given: quote up to 3 short lines
+  exactly as written, each labelled by role, e.g. CTA: "<exact text>". CTA lines come from
+  \`copy.quotes.ctas\`; label a line as an error, empty state or confirmation only if the quoted
+  text plainly is one. Skip any role with no observed line, and skip this bullet entirely
+  without measured copy. Never write example copy that was not observed.>
 
 ## Imagery & Icons
 
@@ -233,7 +250,7 @@ If voiceAndContent or imageryStyle are provided in the brand context, ALSO inclu
 The "## Do's and Don'ts" section MUST include a markdown table with at least
 8 rows of concrete, specific guidance (not abstract preferences).`;
 
-interface Input {
+export interface DesignMdInput {
   brand: ExtractedBrand;
   url: string;
   scrapedMarkdown: string;
@@ -260,7 +277,7 @@ export interface GeneratedDesignMd {
   yamlFrontMatter: string;
 }
 
-export async function generateDesignMd(input: Input): Promise<GeneratedDesignMd> {
+export async function generateDesignMd(input: DesignMdInput): Promise<GeneratedDesignMd> {
   const yaml = buildYamlFrontMatter(input.brand);
   const body = insertAccessibilityFacts(
     appendReservedStatusRows(await generateMarkdownBody(input, yaml), input.brand.colors),
@@ -440,7 +457,26 @@ export function specValue(v: string | number | null | undefined, unitlessOk: boo
 
 // ─── Markdown body generation (Sonnet) ──────────────────────
 
-async function generateMarkdownBody(input: Input, yaml: string): Promise<string> {
+async function generateMarkdownBody(input: DesignMdInput, yaml: string): Promise<string> {
+  const text = await callAuthorModel(buildAuthorUserPrompt(input, yaml));
+
+  // Strip any accidental leading YAML or H1 the model may have emitted, plus
+  // any Markdown code-fence wrapper (e.g. ```markdown ... ```) that Gemini
+  // sometimes wraps responses in.
+  return text
+    .replace(/^```(?:markdown|md)?\s*\n/i, '')
+    .replace(/\n```\s*$/i, '')
+    .replace(/^---[\s\S]*?---\s*/m, '')
+    .replace(/^#\s+[^\n]+\n+/m, '')
+    .trim();
+}
+
+/**
+ * The author user prompt: data blocks first (YAML, brand JSON, measured facts,
+ * scraped page), then the task instruction last, so the model reads the
+ * instruction right before it writes.
+ */
+export function buildAuthorUserPrompt(input: DesignMdInput, yaml: string): string {
   const { brand } = input;
 
   // Compact JSON: indentation is pure token cost.
@@ -480,7 +516,7 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
     },
   );
 
-  const userPrompt = [
+  return [
     `URL: ${input.url}`,
     `Brand: ${brand.name}`,
     '',
@@ -509,23 +545,16 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
     input.scrapedMarkdown.slice(0, input.measuredFacts?.copy ? MEASURED_MARKDOWN_CHARS : 10_000),
     '```',
     '',
-    'Produce the markdown body only — no YAML, no --- delimiters, no preamble. Start with `## Overview`.',
+    AUTHOR_TASK_INSTRUCTION,
   ]
     .filter(Boolean)
     .join('\n');
-
-  const text = await callAuthorModel(userPrompt);
-
-  // Strip any accidental leading YAML or H1 the model may have emitted, plus
-  // any Markdown code-fence wrapper (e.g. ```markdown ... ```) that Gemini
-  // sometimes wraps responses in.
-  return text
-    .replace(/^```(?:markdown|md)?\s*\n/i, '')
-    .replace(/\n```\s*$/i, '')
-    .replace(/^---[\s\S]*?---\s*/m, '')
-    .replace(/^#\s+[^\n]+\n+/m, '')
-    .trim();
 }
+
+/** The closing task instruction; always the last line of the author user prompt. */
+export const AUTHOR_TASK_INSTRUCTION =
+  'TASK: using the data above, write the DESIGN.md markdown body in the section order and rules of the system prompt. ' +
+  'Produce the markdown body only — no YAML, no --- delimiters, no preamble. Start with `## Overview`.';
 
 /** Page text kept for context when measured copy facts are present. */
 const MEASURED_MARKDOWN_CHARS = 3_000;
@@ -544,7 +573,8 @@ export function measuredFactsBlock(facts: AuthorFacts): string[] {
       : 'Write no optional sections (no Motion, Responsive, Accessibility or Brand Assets & Channels).',
     'How to use the measured facts:',
     '- ## Content Style: base casing, CTA verbs, sentence length and person on `copy`, and quote',
-    '  2–4 of `copy.quotes` exactly as written. Do not invent example copy.',
+    '  2–4 of `copy.quotes` exactly as written; label up to 3 of them by role (CTA, error, empty',
+    '  state, confirmation) only where the line plainly is one. Do not invent example copy.',
     '- ## Layout: name the spacing base unit and content width when given.',
     '- ## Typography: name the typeScale ratio (e.g. "Major Third, 1.25"), the display tracking and',
     '  each family\'s source from `fonts`.',
@@ -751,7 +781,7 @@ export function accessibilityLines(facts: AuthorFacts): string[] {
     lines.push(
       small > 0
         ? `Touch targets: ${small} of ${total} interactive elements are under 24×24px on the source site; make every target at least 24×24px (44×44px for primary touch actions).`
-        : `Touch targets: all ${total} measured interactive elements are at least 24×24px.`,
+        : `Touch targets: all ${total} measured interactive elements are at least 24×24px; keep primary touch actions at 44×44px or larger.`,
     );
   }
   return lines;

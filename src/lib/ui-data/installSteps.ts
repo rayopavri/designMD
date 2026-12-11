@@ -7,12 +7,16 @@ export const INSTALL_STEPS: Record<ToolId, InstallStep[]> = {
     { n: "1", t: "Create a new Project in Claude and open Project Instructions", cmd: "Projects → New project → Instructions" },
     { n: "2", t: "Paste the design.md spec as project knowledge" },
     { n: "3", t: "Paste the companion prompt as the project's custom instructions" },
-    { n: "4", t: "Start designing — Claude will treat the spec as truth" },
+    {
+      n: "4",
+      t: "Using Claude Code? Unzip the bundle into your project root: CLAUDE.md loads AGENTS.md, which points Claude at design.md",
+      cmd: "For the skill, move skills/<name>/ to .claude/skills/<name>/",
+    },
   ],
   cursor: [
-    { n: "1", t: "Open .cursorrules in your project root (create if missing)" },
-    { n: "2", t: "Paste the companion prompt at the top of the rules file" },
-    { n: "3", t: "Drop design.md into the repo at /docs/design.md and reference it" },
+    { n: "1", t: "Download the zip and unzip it into your project root", cmd: ".cursor/rules/design-system.mdc + design.md" },
+    { n: "2", t: "Cursor applies .cursor/rules/design-system.mdc to every request: it points the agent at design.md" },
+    { n: "3", t: "Check it's listed under Cursor Settings → Rules", cmd: "Settings → Rules → Project rules" },
     { n: "4", t: "Use @design.md in Cursor chat to anchor every generation" },
   ],
   lovable: [
