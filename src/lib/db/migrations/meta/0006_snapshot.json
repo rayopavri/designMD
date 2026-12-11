@@ -1,5 +1,5 @@
 {
-  "id": "f2e81cef-70f6-4f39-a9c5-9e85b9143275",
+  "id": "2a739c03-849d-4294-946a-dceab36ec72a",
   "prevId": "c6bc66f8-b597-41dc-9fc4-da15ab50298f",
   "version": "7",
   "dialect": "postgresql",
@@ -694,6 +694,12 @@
         },
         "preview_image_url": {
           "name": "preview_image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_image_path": {
+          "name": "source_image_path",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2611,7 +2617,7 @@
       "checkConstraints": {
         "chk_auth_provider": {
           "name": "chk_auth_provider",
-          "value": "\"users\".\"auth_provider\" IN ('google','github','email')"
+          "value": "\"users\".\"auth_provider\" IN ('google','email')"
         },
         "chk_preferred_tools": {
           "name": "chk_preferred_tools",

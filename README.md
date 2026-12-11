@@ -74,7 +74,6 @@ variables needed for the features you run locally:
 |---|---|
 | `DATABASE_URL` | Supabase → Project Settings → Database → Transaction pooler URL (port 6543) |
 | `FIREBASE_ADMIN_CREDENTIALS_B64` + Firebase `NEXT_PUBLIC_*` values | Firebase Console → Project Settings / service account |
-| `NEXT_PUBLIC_GITHUB_SIGNIN` | Optional: `true` shows "Continue with GitHub". Set it only after the GitHub provider is enabled in Firebase and migration 0006 has run (see AGENTS.md → Auth) |
 | `ANTHROPIC_API_KEY` | console.anthropic.com |
 | `GEMINI_API_KEY` | Google AI Studio |
 | `TYPESAFE_API_KEY` | Optional: TypeSafe console. Turns on the Jev quality score, the screenshot token check and the background rewrite loop (`TYPESAFE_MODEL` defaults to `jev-1.14.0`) |

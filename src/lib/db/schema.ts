@@ -134,7 +134,7 @@ export const users = pgTable(
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (table) => [
-    check('chk_auth_provider', sql`${table.authProvider} IN ('google','github','email')`),
+    check('chk_auth_provider', sql`${table.authProvider} IN ('google','email')`),
     check('chk_preferred_tools', sql`all_valid_tools(${table.preferredTools})`),
     check('chk_preferred_style', sql`all_valid_design_styles(${table.preferredStyle})`),
     index('idx_users_email').on(table.email),
