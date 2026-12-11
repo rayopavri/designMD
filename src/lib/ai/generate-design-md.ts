@@ -171,10 +171,10 @@ fluid type when fluidType is true.>
 
 ## Accessibility  (optional — only when listed)
 
-<3-6 bullets: focus-visible styles present or not, touch-target size, landmarks/headings,
-and the contrast result. For each entry in contrastFixes write a deviation, never a copy of
-the failing pair: "Deviation: #8A8F98 on #FFFFFF is 3.3:1 on the source site; use #6E737B
-(4.6:1) for small text." State what the brand does well too, from the measured facts.>
+<Code adds the contrast, focus and touch-target bullets after you write, from the
+measurements. Write only 1-3 bullets on the rest: landmarks, heading structure, alt text
+and form labels, using the measured accessibility facts, and say what the brand does well.
+Do not write contrast ratios, focus or touch-target rules yourself.>
 
 ## Content Style
 
@@ -262,7 +262,10 @@ export interface GeneratedDesignMd {
 
 export async function generateDesignMd(input: Input): Promise<GeneratedDesignMd> {
   const yaml = buildYamlFrontMatter(input.brand);
-  const body = appendReservedStatusRows(await generateMarkdownBody(input, yaml), input.brand.colors);
+  const body = insertAccessibilityFacts(
+    appendReservedStatusRows(await generateMarkdownBody(input, yaml), input.brand.colors),
+    input.measuredFacts ?? null,
+  );
 
   const header = input.provenance
     ? buildProvenanceHeader({ ...input.provenance, ...tokenCounts(input.brand), measured: Boolean(input.measuredFacts) })
@@ -411,9 +414,28 @@ function buildTypographyEntry(t: ExtractedTypography): Record<string, unknown> {
     fontSize: t.fontSize,
   };
   if (t.fontWeight) out.fontWeight = t.fontWeight;
-  if (t.lineHeight) out.lineHeight = t.lineHeight;
-  if (t.letterSpacing) out.letterSpacing = t.letterSpacing;
+  const lineHeight = specValue(t.lineHeight, true);
+  if (lineHeight) out.lineHeight = lineHeight;
+  const letterSpacing = specValue(t.letterSpacing, false);
+  if (letterSpacing) out.letterSpacing = letterSpacing;
   return out;
+}
+
+/**
+ * Keeps a typography value only if the DESIGN.md spec accepts it: CSS
+ * keywords such as "normal" (which the computed styles report) are lint
+ * errors, so they are dropped; a bare 0 becomes 0px. lineHeight may also be a
+ * unitless multiplier.
+ */
+export function specValue(v: string | number | null | undefined, unitlessOk: boolean): string | number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const text = String(v).trim();
+  if (/^-?(\d+\.?\d*|\.\d+)(px|em|rem|%)$/i.test(text)) return typeof v === 'number' ? v : text;
+  if (/^-?(\d+\.?\d*|\.\d+)$/.test(text)) {
+    if (unitlessOk) return typeof v === 'number' ? v : text;
+    return Number(text) === 0 ? '0px' : null;
+  }
+  return null;
 }
 
 // ─── Markdown body generation (Sonnet) ──────────────────────
@@ -530,8 +552,7 @@ export function measuredFactsBlock(facts: AuthorFacts): string[] {
     '- ## Components: build each state table from `states` (selector, state, changes).',
     '- Motion, breakpoints and accessibility go in their own sections when listed above;',
     '  otherwise mention them in one line under Components or Layout.',
-    '- Accessibility: never copy a failing contrast pair into a rule. Use `contrastFixes`: each is',
-    '  the brand\'s failing pair plus the nearest passing colour; record it as a deviation.',
+    '- Accessibility: never copy a failing contrast pair into any rule elsewhere in the document.',
     '- Every sentence in `absent` was checked and not found: state it plainly where it belongs',
     '  (e.g. Elevation & Depth: "No shadows: depth comes from borders.") and never describe the',
     '  missing thing as if it existed.',
@@ -690,4 +711,59 @@ export function pageLanguageInstruction(language: string | null | undefined): st
     `- In ## Content Style, describe how the voice works in ${name} (casing, formality, typical length) and quote any example labels or headings exactly as they appear on the page, in ${name}. Do not translate them or describe the copy as English.`,
     `- Typography advice must keep the characters ${name} needs (accents, scripts) in mind.`,
   ].join('\n');
+}
+
+/**
+ * The measured accessibility results as DESIGN.md bullets. Written in code,
+ * not by the model, so a failing pair is never copied as a rule and every
+ * failure comes with what to use instead.
+ */
+export function accessibilityLines(facts: AuthorFacts): string[] {
+  const a = facts.accessibility;
+  const lines: string[] = [];
+  const pairs = a.contrast;
+  if (pairs.length > 0) {
+    const passing = pairs.filter((p) => p.passes).length;
+    // Pairs arrive most frequent first.
+    const main = pairs[0];
+    lines.push(
+      `Contrast: ${passing} of ${pairs.length} measured text colour pairs pass WCAG AA; the most common, \`${main.fg}\` on \`${main.bg}\`, is ${main.ratio}:1.`,
+    );
+  }
+  for (const f of facts.contrastFixes ?? []) {
+    const size = f.large ? 'large text' : 'text under 24px';
+    lines.push(
+      f.fixedFg
+        ? `Deviation: \`${f.fg}\` on \`${f.bg}\` is ${f.ratio}:1 on the source site and fails AA for ${size}; use \`${f.fixedFg}\` (${f.fixedRatio}:1) instead.`
+        : `Deviation: \`${f.fg}\` on \`${f.bg}\` is ${f.ratio}:1 on the source site and fails AA for ${size}; use the main text colour on this background instead.`,
+    );
+  }
+  if (a.focusVisible === true) {
+    lines.push('Focus: the CSS defines :focus-visible styles; keep a visible focus ring on every interactive element.');
+  } else if (a.focusVisible === false) {
+    lines.push('Deviation: the source CSS has no :focus-visible styles; add a 2px outline in the primary colour, offset 2px, on every interactive element.');
+  }
+  if (a.outlineRemoved > 0 && a.focusVisible !== true) {
+    lines.push(`Deviation: ${a.outlineRemoved} CSS rule(s) remove the focus outline; do not copy \`outline: none\` without a replacement ring.`);
+  }
+  if (a.smallTargets && a.smallTargets.total > 0) {
+    const { small, total } = a.smallTargets;
+    lines.push(
+      small > 0
+        ? `Touch targets: ${small} of ${total} interactive elements are under 24×24px on the source site; make every target at least 24×24px (44×44px for primary touch actions).`
+        : `Touch targets: all ${total} measured interactive elements are at least 24×24px.`,
+    );
+  }
+  return lines;
+}
+
+/** Puts the measured accessibility bullets at the top of the Accessibility section. */
+export function insertAccessibilityFacts(markdown: string, facts: AuthorFacts | null): string {
+  if (!facts) return markdown;
+  const m = /^## Accessibility[^\n]*\n/m.exec(markdown);
+  if (!m) return markdown;
+  const lines = accessibilityLines(facts);
+  if (lines.length === 0) return markdown;
+  const at = m.index + m[0].length;
+  return `${markdown.slice(0, at)}\n${lines.map((l) => `- ${l}`).join('\n')}\n${markdown.slice(at)}`;
 }
