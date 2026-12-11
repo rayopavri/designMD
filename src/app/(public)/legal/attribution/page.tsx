@@ -11,7 +11,6 @@ export const metadata: Metadata = {
   },
 };
 
-import { SectionLabel } from "@/components/ui/Shell";
 import { BORDER_SOFT, INK, MUTED, MONO, SUB } from "@/lib/ui-data/tokens";
 
 const CREDITS = [
@@ -62,7 +61,6 @@ export default function AttributionPage() {
     <>
       <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
         <div className="mx-auto max-w-3xl px-6 lg:px-8 pt-16 pb-12">
-          <SectionLabel t="Legal" />
           <h1
             className="mt-4 text-[44px] sm:text-[54px] leading-[1.02] font-medium tracking-[-0.022em]"
             style={{ color: INK }}

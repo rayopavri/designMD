@@ -8,7 +8,7 @@ import {
   SUB,
   SURFACE_2,
 } from "@/lib/ui-data/tokens";
-import { TYPE_META, type Item } from "@/lib/ui-data/items";
+import { type Item } from "@/lib/ui-data/items";
 import { BrandLogo } from "./BrandLogo";
 
 function hostnameFromUrl(maybeUrl: string | undefined): string | null {
@@ -21,7 +21,6 @@ function hostnameFromUrl(maybeUrl: string | undefined): string | null {
 }
 
 export function ItemCard({ item }: { item: Item }) {
-  const meta = TYPE_META[item.type];
   return (
     <Link
       href={`/library/${item.id}`}
@@ -53,17 +52,6 @@ export function ItemCard({ item }: { item: Item }) {
             fallbackDomain={hostnameFromUrl(item.bundle.brandLogoUrl)}
           />
         )}
-      </div>
-
-      <div className="flex items-center justify-between mb-4">
-        <span
-          className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em]"
-          style={{ fontFamily: MONO, color: MUTED }}
-        >
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: meta.accent }} />
-          <span style={{ color: meta.accent, fontSize: 11, lineHeight: 1 }}>{meta.icon}</span>
-          {meta.label}
-        </span>
       </div>
 
       <div className="flex items-center justify-between">

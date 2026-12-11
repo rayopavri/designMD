@@ -148,12 +148,6 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
     <div className="w-full">
       {/* Heading */}
       <div className={variant === "full" ? "text-center" : "text-left"}>
-        <div
-          className="text-[10.5px] uppercase tracking-[0.22em] mb-3"
-          style={{ fontFamily: MONO, color: MUTED }}
-        >
-          {step === "sent" ? "magic link sent" : "sign in to continue"}
-        </div>
         <h2 className={`${titleSize} leading-[1.08] font-medium tracking-[-0.018em]`} style={{ color: INK }}>
           {step === "providers" &&
             (title ?? (variant === "full" ? "Sign in to UIUXskills" : "Sign in"))}

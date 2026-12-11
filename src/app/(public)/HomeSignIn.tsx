@@ -64,12 +64,6 @@ export function HomeSignIn() {
 
           {/* Left: copy */}
           <div>
-            <div
-              className="text-[10.5px] uppercase tracking-[0.22em] mb-6"
-              style={{ fontFamily: MONO, color: MUTED }}
-            >
-              Join the community
-            </div>
             <h2
               className="text-[40px] sm:text-[52px] leading-[1.05] font-medium tracking-[-0.022em] mb-6"
               style={{ color: INK }}

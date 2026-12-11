@@ -156,9 +156,10 @@ async function main() {
       paletteColors: ui.palette,
       brandInitial: ui.name.charAt(0).toUpperCase(),
       brandColor: ui.palette[0] ?? null,
-      voteCount: ui.voteCount,
-      positiveVoteCount: Math.round((ui.voteCount * ui.voteRate) / 100),
-      positiveVoteRate: ui.voteRate.toFixed(2),
+      // Votes start at zero: seeded bundles must not show invented social proof.
+      voteCount: 0,
+      positiveVoteCount: 0,
+      positiveVoteRate: '0.00',
       verifiedAt: sql`now()`,
       submittedAt: sql`now()`,
       reviewedBy: systemUserId,

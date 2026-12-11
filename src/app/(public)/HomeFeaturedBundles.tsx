@@ -35,12 +35,9 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
 
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
-          <div
-            className="text-[10.5px] uppercase tracking-[0.22em]"
-            style={{ fontFamily: MONO, color: MUTED }}
-          >
+          <h2 className="text-[20px] font-medium tracking-[-0.01em]" style={{ color: INK }}>
             Most complete design skills
-          </div>
+          </h2>
           {!loading && top20.length > 0 && (
             <span className="text-[10.5px]" style={{ fontFamily: MONO, color: MUTED }}>
               {top20.length} of {items.filter((i) => i.type === 'bundle').length}

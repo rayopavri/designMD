@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
-import { SectionLabel } from "@/components/ui/Shell";
 import {
   BORDER,
   INK,
@@ -78,8 +77,7 @@ export default function BackfillScreenshotsPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 lg:px-8 py-16">
-      <SectionLabel n="◆" t="Admin · Screenshots" />
-      <h1 className="mt-4 text-[32px] font-medium tracking-[-0.02em]">Backfill screenshots</h1>
+      <h1 className="text-[32px] font-medium tracking-[-0.02em]">Backfill screenshots</h1>
       <p className="mt-3 text-[14px] leading-[1.6]" style={{ color: SUB }}>
         Captures a real website screenshot and shows it as the detail-page hero. Each source is
         re-scraped in the background (staggered so we stay gentle on Firecrawl), so screenshots

@@ -247,11 +247,7 @@ export function Footer() {
             width={38}
             style={{ height: '25px', width: 'auto', filter: 'invert(1)', opacity: 0.75 }}
           />
-          <span>v0.42 · 2026 · uiuxskills.com</span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
-            <span style={{ color: SUB }}>all systems operational</span>
-          </span>
+          <span>© 2026 UIUXskills</span>
         </div>
         <div className="flex items-center gap-5 flex-wrap">
           <Link href="/library">design skills</Link>
@@ -287,18 +283,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <main id="main-content" className="flex-1">{children}</main>
       <Footer />
       <AuthModal />
-    </div>
-  );
-}
-
-export function SectionLabel({ t }: { n?: string; t: string }) {
-  return (
-    <div
-      className="inline-flex items-center gap-2.5 text-[10.5px] uppercase tracking-[0.22em]"
-      style={{ fontFamily: MONO, color: MUTED }}
-    >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: VIOLET }} />
-      <span style={{ color: SUB }}>{t}</span>
     </div>
   );
 }

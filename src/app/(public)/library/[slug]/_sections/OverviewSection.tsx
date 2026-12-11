@@ -1,6 +1,5 @@
 "use client";
 
-import { SectionLabel } from "@/components/ui/Shell";
 import { SectionCoverage } from "@/components/ui/SectionCoverage";
 import {
   BORDER,
@@ -20,14 +19,13 @@ import { type Bundle } from "@/lib/ui-data/bundles";
  * section also carries the live token-rendered PreviewPane; when the hero is
  * already the PreviewPane (no screenshot yet) we skip it to avoid duplication.
  */
-export function OverviewSection({ bundle, n }: { bundle: Bundle; n: string }) {
+export function OverviewSection({ bundle }: { bundle: Bundle }) {
   return (
     <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
       <div className="mx-auto max-w-6xl px-6 lg:px-8 py-16">
         <div className="grid grid-cols-12 gap-8">
           <div className="col-span-12 lg:col-span-3">
-            <SectionLabel n={n} t="Completeness & preview" />
-            <h2 className="mt-3 text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
+            <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
               What&apos;s{" "}
               <span style={{ color: SUB }}>actually defined.</span>
             </h2>

@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Search } from "lucide-react";
-import { SectionLabel } from "@/components/ui/Shell";
 import { BG, BORDER, INK, MONO, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
 
 export default function NotFound() {
@@ -20,8 +19,7 @@ export default function NotFound() {
 
   return (
     <div className="mx-auto max-w-3xl px-6 lg:px-8 py-32 text-center">
-      <SectionLabel n="404" t="Off the index" />
-      <h1 className="mt-6 text-[56px] leading-[1.02] font-medium tracking-[-0.022em]">
+      <h1 className="text-[56px] leading-[1.02] font-medium tracking-[-0.022em]">
         That route isn&apos;t
         <br />
         <span style={{ color: SUB }}>in the catalog.</span>

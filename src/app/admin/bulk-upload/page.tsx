@@ -16,7 +16,6 @@ import {
   Upload,
   XCircle,
 } from "lucide-react";
-import { SectionLabel } from "@/components/ui/Shell";
 import {
   BG,
   BORDER,
@@ -387,8 +386,7 @@ function BulkUploadPageInner() {
         </button>
 
         <div className="mb-6">
-          <SectionLabel t="Batch status" />
-          <h1 className="mt-3 text-[28px] font-medium tracking-[-0.018em]">
+          <h1 className="text-[28px] font-medium tracking-[-0.018em]">
             {batchStatus.completed + batchStatus.failed}/{batchStatus.total} processed
           </h1>
           <p className="mt-1 text-[11.5px]" style={{ color: MUTED, fontFamily: MONO }}>
@@ -410,8 +408,7 @@ function BulkUploadPageInner() {
   return (
     <div className="mx-auto max-w-4xl px-6 lg:px-8 py-12">
       <div className="mb-8">
-        <SectionLabel t="Admin" />
-        <h1 className="mt-3 text-[32px] font-medium tracking-[-0.018em]">Bulk upload</h1>
+        <h1 className="text-[32px] font-medium tracking-[-0.018em]">Bulk upload</h1>
         <p className="mt-2 text-[13px] leading-[1.65]" style={{ color: SUB }}>
           Paste a URL list or a markdown table. URLs run one at a time with a 10 s gap. Bundles
           scoring ≥ 50 publish automatically; lower scores land in the reviewer queue.

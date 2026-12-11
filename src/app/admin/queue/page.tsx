@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, ExternalLink, Loader2, RefreshCw, ShieldCheck, X } from "lucide-react";
-import { SectionLabel } from "@/components/ui/Shell";
 import { SectionCoverage } from "@/components/ui/SectionCoverage";
 import { CodePanel } from "@/components/ui/CodePanel";
 import {
@@ -270,8 +269,7 @@ export default function ReviewerQueuePage() {
     <div className="mx-auto max-w-7xl px-6 lg:px-8 py-12">
       <div className="flex items-center justify-between gap-4 mb-8">
         <div>
-          <SectionLabel t="Reviewer queue" />
-          <h1 className="mt-3 text-[32px] font-medium tracking-[-0.018em]">
+          <h1 className="text-[32px] font-medium tracking-[-0.018em]">
             Pending bundles · {rows.length}
           </h1>
           <p className="mt-2 text-[13px]" style={{ color: SUB }}>

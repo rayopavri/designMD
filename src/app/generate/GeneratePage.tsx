@@ -3,7 +3,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Globe, Image as ImageIcon, Loader2, RefreshCw } from "lucide-react";
-import { SectionLabel } from "@/components/ui/Shell";
 import {
   saveActiveGenJob,
   clearActiveGenJob,
@@ -493,8 +492,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     <>
       <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
         <div className="mx-auto max-w-3xl px-6 lg:px-8 pt-20 pb-12 text-center">
-          <SectionLabel n="01" t="From any URL" />
-          <h1 className="mt-5 text-[44px] sm:text-[56px] leading-[1.02] font-medium tracking-[-0.022em]">
+          <h1 className="text-[44px] sm:text-[56px] leading-[1.02] font-medium tracking-[-0.022em]">
             Paste any URL —
             <br />
             <span style={{ color: SUB }}>get a design.md in about a minute.</span>
@@ -763,13 +761,13 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       </section>
 
       {/* Pipeline + Preview */}
-      <section>
+      <section className="mx-auto max-w-6xl px-6 lg:px-8 py-16">
         <div
-          className="mx-auto max-w-6xl px-6 lg:px-8 py-16 grid grid-cols-1 lg:grid-cols-2 gap-px rounded-xl overflow-hidden"
-          style={{ background: BORDER }}
+          className="grid grid-cols-1 lg:grid-cols-2 gap-px rounded-xl overflow-hidden border"
+          style={{ background: BORDER, borderColor: BORDER }}
         >
           <div className="p-8" style={{ background: BG }}>
-            <SectionLabel n="02" t={`${meta.label} pipeline`} />
+            <h2 className="text-[15px] font-medium" style={{ color: INK }}>{meta.label} pipeline</h2>
             <div className="mt-6 space-y-1.5">
               {steps.map((s, i) => {
                 const isCompanion = s.id === "companion";
@@ -866,11 +864,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
           </div>
 
           <div className="p-8" style={{ background: BG }}>
-            <SectionLabel n="03" t="What you'll get" />
-            <div
-              className="mt-6 rounded-lg border p-6"
-              style={{ borderColor: BORDER, background: SURFACE }}
-            >
+            <h2 className="text-[15px] font-medium" style={{ color: INK }}>What you&apos;ll get</h2>
+            <div className="mt-6">
               <ul className="space-y-2.5 text-[13px] leading-[1.55]" style={{ color: INK }}>
                 <li>
                   <strong className="font-semibold">DESIGN.md</strong>
@@ -890,9 +885,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                 style={{ color: SUB }}
               >
                 <Field label="source" value={host || "—"} />
-                <Field label="type" value={meta.label} accent={meta.accent} />
                 <Field label="status" value={status === "done" ? "private draft ready" : status === "running" ? "running" : status === "failed" ? "stopped" : "not started"} accent={status === "done" ? LIME : undefined} />
-                <Field label="use" value="reference only" />
               </div>
             </div>
           </div>

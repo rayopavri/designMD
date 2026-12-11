@@ -5,7 +5,6 @@ import { useSearchParams, useParams } from "next/navigation";
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
-import { SectionLabel } from "@/components/ui/Shell";
 import { LegalDisclaimer } from "@/components/ui/LegalDisclaimer";
 import { BORDER_SOFT, INK, MONO, MUTED, SUB, VIOLET } from "@/lib/ui-data/tokens";
 import { type BundleItem } from "@/lib/ui-data/items";
@@ -18,7 +17,7 @@ import { HeroScreenshot } from "./_sections/HeroScreenshot";
 import { EditorPublishBar } from "./_sections/EditorPublishBar";
 import { DraftStatusBar } from "./_sections/DraftStatusBar";
 import { ActionsCard } from "./_sections/ActionsCard";
-import { CompanionSection, type CompanionTab } from "./_sections/CompanionSection";
+import { CompanionSection, companionTabs, type CompanionTab } from "./_sections/CompanionSection";
 import { InstallSection } from "./_sections/InstallSection";
 import { OverviewSection } from "./_sections/OverviewSection";
 import { RelatedSkills } from "./_sections/RelatedSkills";
@@ -37,8 +36,7 @@ function BundleDetail({ initialItem }: { initialItem?: BundleItem | null }) {
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl px-6 lg:px-8 py-32 text-center">
-        <SectionLabel n="·" t="Loading" />
-        <h1 className="mt-4 text-[28px] font-medium" style={{ color: SUB }}>
+        <h1 className="text-[28px] font-medium" style={{ color: SUB }}>
           Fetching design skill…
         </h1>
       </div>
@@ -48,8 +46,7 @@ function BundleDetail({ initialItem }: { initialItem?: BundleItem | null }) {
   if (error) {
     return (
       <div className="mx-auto max-w-3xl px-6 lg:px-8 py-32 text-center">
-        <SectionLabel n="!" t="Error" />
-        <h1 className="mt-4 text-[28px] font-medium">Something went wrong.</h1>
+        <h1 className="text-[28px] font-medium">Something went wrong.</h1>
         <p className="mt-3 text-[13.5px]" style={{ color: SUB }}>
           We couldn&apos;t load this design skill just now. Refresh the page in a minute to try again.
         </p>
@@ -68,8 +65,7 @@ function BundleDetail({ initialItem }: { initialItem?: BundleItem | null }) {
   if (notFound || !dbBundle) {
     return (
       <div className="mx-auto max-w-3xl px-6 lg:px-8 py-32 text-center">
-        <SectionLabel n="404" t="Not found" />
-        <h1 className="mt-4 text-[28px] font-medium">No item with that slug.</h1>
+        <h1 className="text-[28px] font-medium">No item with that slug.</h1>
         <Link
           href="/library"
           className="mt-6 inline-flex items-center gap-1.5 text-[13px]"
@@ -93,7 +89,7 @@ function BundleView({ item }: { item: BundleItem }) {
   const bundle = item.bundle;
   const routeParams = useParams<{ slug: string }>();
   const slug = routeParams?.slug ?? "";
-  const [tab, setTab] = useState<CompanionTab>("preview");
+  const [tab, setTab] = useState<CompanionTab>(() => companionTabs(bundle)[0]);
   const [tool, setTool] = useToolPref();
   const search = useSearchParams().toString();
   const [showInstall, setShowInstall] = useState<boolean>(() => {
@@ -209,13 +205,6 @@ function BundleView({ item }: { item: BundleItem }) {
     }
   }
 
-  // Section numbering adapts to whether the (gated) install section is shown.
-  const pad = (x: number) => String(x).padStart(2, "0");
-  let counter = 0;
-  const companionN = pad(++counter);
-  const installN = showInstall && !gated ? pad(++counter) : null;
-  const overviewN = pad(++counter);
-  const relatedN = pad(++counter);
 
   return (
     <>
@@ -252,7 +241,6 @@ function BundleView({ item }: { item: BundleItem }) {
         bundle={bundle}
         tab={tab}
         setTab={setTab}
-        n={companionN}
         signedIn={!!user}
         onCopied={() => trackBundleEvent(slug, "copy")}
       />
@@ -265,13 +253,12 @@ function BundleView({ item }: { item: BundleItem }) {
           copyText={copyText}
           copiedSpec={copiedSpec}
           copiedPrompt={copiedPrompt}
-          n={installN!}
         />
       ) : null}
 
-      <OverviewSection bundle={bundle} n={overviewN} />
+      <OverviewSection bundle={bundle} />
 
-      <RelatedSkills slug={slug} n={relatedN} />
+      <RelatedSkills slug={slug} />
 
       <LegalDisclaimer name={bundle.name} />
     </>

@@ -72,19 +72,6 @@ export function HomeHero() {
       <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
         <div className="mx-auto max-w-6xl px-6 lg:px-8 pt-20 pb-12 text-center">
 
-          {/* Eyebrow */}
-          <div
-            className="inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] mb-9"
-            style={{ fontFamily: MONO, color: MUTED }}
-          >
-            <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ background: LIME, boxShadow: `0 0 8px ${LIME}88` }}
-              aria-hidden
-            />
-            For designers who actually ship
-          </div>
-
           {/* Headline — each phrase is its own line; lg:whitespace-nowrap locks
               each to a single line on desktop, smaller viewports wrap freely */}
           <h1

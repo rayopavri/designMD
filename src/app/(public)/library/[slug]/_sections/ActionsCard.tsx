@@ -122,18 +122,9 @@ export function ActionsCard({
 
         {/* ── Top: identity + meta ── */}
         <div>
-          <div
-            className="text-[9.5px] uppercase tracking-[0.18em] mb-2 inline-flex items-center gap-1.5 flex-wrap"
-            style={{ fontFamily: MONO, color: MUTED }}
-          >
-            <span>design skill</span>
-            <span style={{ color: BORDER }}>·</span>
-            <span>v{bundle.version}</span>
-          </div>
           <div className="flex items-start justify-between gap-3">
             <h1 className="text-[24px] leading-[1.05] font-medium tracking-[-0.018em] min-w-0">
               {bundle.name}
-              <span style={{ color: SUB }}>.</span>
             </h1>
             {bundle.brandLogoUrl && (
               <BrandLogo
@@ -186,7 +177,7 @@ export function ActionsCard({
                 (usability, not accuracy)
               </span>
             </span>
-            <span>{item.updatedAgo}</span>
+            <span>v{bundle.version} · {item.updatedAgo}</span>
           </div>
         </div>
 

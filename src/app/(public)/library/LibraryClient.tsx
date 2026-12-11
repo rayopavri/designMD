@@ -135,12 +135,6 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
         <div className="mx-auto max-w-7xl px-6 lg:px-8 pt-12 pb-14">
           <div className="grid grid-cols-12 gap-8 items-end mb-10">
             <div className="col-span-12 lg:col-span-7">
-              <div
-                className="text-[10.5px] uppercase tracking-[0.22em] mb-3"
-                style={{ fontFamily: MONO, color: MUTED }}
-              >
-                Design Skills
-              </div>
               <h1 className="text-[44px] sm:text-[54px] leading-[1.02] font-medium tracking-[-0.022em]">
                 Design systems.
                 <br />
@@ -184,13 +178,7 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
           <section className="col-span-12 md:col-span-9">
             <div className="flex items-end justify-between flex-wrap gap-4 mb-8">
               <div>
-                <div
-                  className="text-[10.5px] uppercase tracking-[0.22em]"
-                  style={{ fontFamily: MONO, color: MUTED }}
-                >
-                  Browse everything
-                </div>
-                <h2 className="mt-3 text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
+                <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
                   {filtered.length}{" "}
                   <span style={{ color: SUB }}>{headingNoun} in stock.</span>
                 </h2>
@@ -256,35 +244,21 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
 }
 
 function RequestCard({ label, href }: { label: string; href: string }) {
-  const accent = VIOLET;
   return (
     <Link
       href={href}
-      className="p-5 group transition-colors hover:bg-[var(--hover-card)] block"
-      style={{ background: BG, border: `1px dashed ${accent}55`, borderRadius: 0 }}
+      className="p-5 group transition-colors hover:bg-[var(--hover-card)] flex flex-col"
+      style={{ background: BG, border: `1px dashed ${BORDER}` }}
     >
-      <div className="flex h-1.5 mb-5 items-center gap-1.5">
-        <span className="h-1.5 flex-1 rounded-sm" style={{ background: `${accent}55` }} />
-      </div>
-      <div
-        className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] mb-4"
-        style={{ fontFamily: MONO, color: MUTED }}
-      >
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent }} />
-        request · open slot
-      </div>
       <div className="text-[16px] font-medium mb-1" style={{ color: INK }}>
-        Request a {label}
+        Missing a brand?
       </div>
-      <div className="text-[12.5px] mb-5" style={{ color: SUB }}>
-        Can&apos;t find what you need? Paste a source URL — we&apos;ll draft it and route to the curation desk.
+      <div className="text-[13px] leading-[1.55] mb-5" style={{ color: SUB }}>
+        Paste its URL and generate a {label.toLowerCase()} in about a minute.
       </div>
-      <div
-        className="inline-flex items-center gap-1.5 text-[11.5px]"
-        style={{ color: accent, fontFamily: MONO }}
-      >
-        generate from URL
-        <ArrowUpRight className="h-3 w-3" />
+      <div className="mt-auto inline-flex items-center gap-1.5 text-[13px]" style={{ color: VIOLET }}>
+        Generate from a URL
+        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
       </div>
     </Link>
   );

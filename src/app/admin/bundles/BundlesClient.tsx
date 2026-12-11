@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
-import { SectionLabel } from "@/components/ui/Shell";
 import {
   BG,
   BORDER,
@@ -894,8 +893,7 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
     <div className="mx-auto max-w-[1400px] px-6 lg:px-8 py-10">
       <div className="flex items-start justify-between gap-4 mb-6 flex-wrap">
         <div>
-          <SectionLabel t="Library management" />
-          <h1 className="mt-3 text-[28px] font-medium tracking-[-0.018em]">
+          <h1 className="text-[28px] font-medium tracking-[-0.018em]">
             Bundles · {rows.length}
           </h1>
           <p className="mt-2 text-[12.5px]" style={{ color: SUB }}>

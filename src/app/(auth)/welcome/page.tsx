@@ -114,15 +114,6 @@ function Welcome() {
   return (
     <section className="flex-1" style={{ background: BG }}>
       <div className="mx-auto max-w-xl px-6 lg:px-8 py-16">
-        <div
-          className="text-[10.5px] uppercase tracking-[0.22em] mb-4"
-          style={{ fontFamily: MONO, color: MUTED }}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
-            <span style={{ color: SUB }}>signed in as {user.email}</span>
-          </span>
-        </div>
         <h1
           className="text-[36px] leading-[1.06] font-medium tracking-[-0.022em] mb-3"
           style={{ color: INK }}
@@ -133,6 +124,9 @@ function Welcome() {
         <p className="text-[14px] leading-[1.6]" style={{ color: SUB }}>
           These power your byline when you submit a design skill, and they tune your
           recommendations. Everything here is optional — you can skip and add it later.
+        </p>
+        <p className="mt-2 text-[13px]" style={{ color: MUTED }}>
+          Signed in as {user.email}
         </p>
 
         <form

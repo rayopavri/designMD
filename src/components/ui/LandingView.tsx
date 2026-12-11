@@ -51,12 +51,6 @@ export function LandingView({
             <span>/</span>
             <span style={{ color: INK }}>{kicker.toLowerCase()}</span>
           </nav>
-          <div
-            className="text-[10.5px] uppercase tracking-[0.22em] mb-3"
-            style={{ fontFamily: MONO, color: MUTED }}
-          >
-            {kicker}
-          </div>
           <h1 className="text-[40px] sm:text-[50px] leading-[1.04] font-medium tracking-[-0.022em]">
             {heading}
             {headingAccent ? (

@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { BUNDLES_CLAIMED_EVENT } from "@/hooks/useBundleDetail";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { SectionLabel } from "@/components/ui/Shell";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import {
   BG,
@@ -437,7 +436,6 @@ function YourBundles() {
   return (
     <section className="flex-1" style={{ background: BG }}>
       <div className="mx-auto max-w-3xl px-6 lg:px-8 py-16">
-        <SectionLabel t="Account" />
         <h1
           className="mt-4 text-[36px] leading-[1.06] font-medium tracking-[-0.022em] inline-flex items-baseline gap-3"
           style={{ color: INK }}

@@ -1,6 +1,5 @@
 "use client";
 
-import { SectionLabel } from "@/components/ui/Shell";
 import { CodePanel } from "@/components/ui/CodePanel";
 import {
   BORDER,
@@ -27,18 +26,22 @@ export type CompanionTab = "preview" | "design.md" | "companion";
  * prompt, behind a tab toggle. Preview leads as the default tab; design.md and
  * the companion prompt are the underlying source files.
  */
+/** The tabs the reader offers. Without a stored screenshot the hero above is
+ * already the token preview, so the reader skips it rather than repeat it. */
+export function companionTabs(bundle: Bundle): CompanionTab[] {
+  return bundle.previewImageUrl ? ["preview", "design.md", "companion"] : ["design.md", "companion"];
+}
+
 export function CompanionSection({
   bundle,
   tab,
   setTab,
-  n,
   signedIn,
   onCopied,
 }: {
   bundle: Bundle;
   tab: CompanionTab;
   setTab: (t: CompanionTab) => void;
-  n: string;
   signedIn: boolean;
   /** A file was copied from a reader panel (usage tracking). */
   onCopied?: () => void;
@@ -51,8 +54,7 @@ export function CompanionSection({
       <div className="mx-auto max-w-6xl px-6 lg:px-8 py-16">
         <div className="grid grid-cols-12 gap-8">
           <div className="col-span-12 lg:col-span-3">
-            <SectionLabel n={n} t="The design system" />
-            <h2 className="mt-3 text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
+            <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
               Two files,{" "}
               <span style={{ color: SUB }}>versioned together.</span>
             </h2>
@@ -62,16 +64,10 @@ export function CompanionSection({
           </div>
           <div className="col-span-12 lg:col-span-9">
             <div
-              className="text-[10.5px] uppercase tracking-[0.22em] mb-2"
-              style={{ fontFamily: MONO, color: MUTED }}
-            >
-              explore the bundle
-            </div>
-            <div
               className="inline-flex items-center gap-1 rounded-full border p-1 mb-6"
               style={{ borderColor: BORDER, background: SURFACE_2 }}
             >
-              {(["preview", "design.md", "companion"] as CompanionTab[]).map((t) => {
+              {companionTabs(bundle).map((t) => {
                 const isActive = tab === t;
                 const label = t === "design.md" ? "design.md" : t === "companion" ? "companion prompt" : "preview";
                 return (

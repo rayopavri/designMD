@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { SectionLabel } from "@/components/ui/Shell";
 import { PulseRow } from "@/components/ui/PulseRow";
 import {
   BORDER,
@@ -26,7 +25,6 @@ export function InstallSection({
   copyText,
   copiedSpec,
   copiedPrompt,
-  n,
 }: {
   bundle: Bundle;
   tool: ToolId;
@@ -34,7 +32,6 @@ export function InstallSection({
   copyText: (text: string, kind: "spec" | "prompt") => void;
   copiedSpec: boolean;
   copiedPrompt: boolean;
-  n: string;
 }) {
   const designLines = bundle.designMd.split("\n").length;
   const companionReady = bundle.companionStatus === "ready";
@@ -44,8 +41,7 @@ export function InstallSection({
       <div className="mx-auto max-w-6xl px-6 lg:px-8 py-14">
         <div className="grid grid-cols-12 gap-8">
           <div className="col-span-12 lg:col-span-3">
-            <SectionLabel n={n} t={`Install in ${toolLabel(tool)}`} />
-            <h2 className="mt-3 text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
+            <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
               Four steps,{" "}
               <span style={{ color: SUB }}>then you&apos;re shipping.</span>
             </h2>
