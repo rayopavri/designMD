@@ -5,6 +5,9 @@
  * format using the official @google/design.md emitters where available;
  * we emit Tailwind v4 CSS ourselves (the library ships only the v3 + DTCG
  * emitters publicly).
+ *
+ * Needs sign-in: the export is the full spec in another format (see
+ * `@/lib/bundles/gate`).
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { and, eq } from 'drizzle-orm';
@@ -12,6 +15,7 @@ import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
+import { requireAuth } from '@/lib/auth/session';
 
 export const runtime = 'nodejs';
 
@@ -24,6 +28,12 @@ const QuerySchema = z.object({
 });
 
 export async function GET(req: NextRequest, ctx: RouteContext) {
+  try {
+    await requireAuth();
+  } catch (res) {
+    if (res instanceof Response) return NextResponse.json({ error: 'Sign in to export' }, { status: 401 });
+    throw res;
+  }
   const rl = await rateLimitByIp(req, { limit: 20, window: '1 m', prefix: 'rl:export' });
   if (!rl.ok) return tooManyRequests(rl);
 

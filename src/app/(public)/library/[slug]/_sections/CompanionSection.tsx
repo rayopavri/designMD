@@ -17,6 +17,8 @@ import {
 import { type Bundle } from "@/lib/ui-data/bundles";
 import { PreviewPane } from "./PreviewPane";
 import { COMPANION_GIVE_UP_MS } from "@/lib/generator/run-timing";
+import { openAuthModal } from "@/lib/ui-data/mockAuth";
+import { Lock } from "lucide-react";
 
 export type CompanionTab = "preview" | "design.md" | "companion";
 
@@ -30,12 +32,15 @@ export function CompanionSection({
   tab,
   setTab,
   n,
+  signedIn,
 }: {
   bundle: Bundle;
   tab: CompanionTab;
   setTab: (t: CompanionTab) => void;
   n: string;
+  signedIn: boolean;
 }) {
+  const gated = bundle.gated === true;
   // Only private drafts made from a URL can be re-run (owner-actions.ts).
   const canRerun = Boolean(bundle.url) && bundle.lifecycleStatus === "personal";
   return (
@@ -83,8 +88,26 @@ export function CompanionSection({
               })}
             </div>
 
+            {gated ? (
+              <p className="gated-content -mt-3 mb-5 text-[12px] inline-flex items-center gap-1.5" style={{ color: SUB }}>
+                <Lock className="h-3 w-3" aria-hidden />
+                The full design.md and companion prompt are free with an account.
+                {!signedIn ? (
+                  <button
+                    onClick={() => promptSignIn("Sign in free to read the full DESIGN.md and companion prompt.")}
+                    className="underline underline-offset-2"
+                    style={{ color: VIOLET }}
+                  >
+                    Sign in
+                  </button>
+                ) : null}
+              </p>
+            ) : null}
+
             {tab === "preview" ? (
               <PreviewPane bundle={bundle} />
+            ) : gated ? (
+              <GatedFile bundle={bundle} kind={tab} signedIn={signedIn} />
             ) : tab === "design.md" ? (
               <CodePanel
                 title={`${bundle.name.toLowerCase()} / design.md`}
@@ -173,6 +196,79 @@ function CompanionFailed({ stuck = false, canRerun }: { stuck?: boolean; canReru
         {canRerun
           ? " If this design skill is yours, re-run it from Your design skills to try again."
           : " You can still give the DESIGN.md to your AI tool directly."}
+      </div>
+    </div>
+  );
+}
+
+function promptSignIn(intent: string) {
+  openAuthModal(null, intent);
+}
+
+/**
+ * What a signed-out visitor sees on the design.md and companion tabs: the
+ * opening lines of the DESIGN.md fading out under a sign-in card. The server
+ * never sent the rest (see `@/lib/bundles/gate`).
+ */
+function GatedFile({
+  bundle,
+  kind,
+  signedIn,
+}: {
+  bundle: Bundle;
+  kind: "design.md" | "companion";
+  signedIn: boolean;
+}) {
+  const lines = bundle.designMdLineCount;
+  const intent =
+    kind === "design.md"
+      ? "Sign in free to read the full DESIGN.md and companion prompt."
+      : "Sign in free to read the companion prompt.";
+  return (
+    <div className="relative">
+      {kind === "design.md" && bundle.designMd ? (
+        <div aria-hidden className="pointer-events-none select-none">
+          <CodePanel
+            title={`${bundle.name.toLowerCase()} / design.md`}
+            language="yaml"
+            source={bundle.designMd}
+            onCopyOverride={() => promptSignIn(intent)}
+          />
+        </div>
+      ) : (
+        <div className="h-64 rounded-xl border" style={{ borderColor: BORDER, background: SURFACE }} />
+      )}
+      <div
+        className="absolute inset-x-0 bottom-0 h-[70%] rounded-b-xl flex items-end justify-center pb-8"
+        style={{ background: `linear-gradient(to bottom, transparent, ${SURFACE} 55%)` }}
+      >
+        <div
+          className="gated-content rounded-xl border px-6 py-5 text-center max-w-sm"
+          style={{ borderColor: BORDER, background: SURFACE_2 }}
+        >
+          <div className="text-[14px] font-medium" style={{ color: INK }}>
+            {signedIn ? "Loading the full files…" : "Free with an account"}
+          </div>
+          {!signedIn ? (
+            <>
+              <p className="mt-2 text-[12.5px] leading-[1.55]" style={{ color: SUB }}>
+                {kind === "design.md"
+                  ? `Sign in to read all ${lines ? `${lines} lines of ` : ""}this DESIGN.md, its companion prompt, and to copy or download them.`
+                  : "Sign in to read the companion prompt that teaches your AI tool to use this spec."}
+              </p>
+              <button
+                onClick={() => promptSignIn(intent)}
+                className="mt-4 h-9 rounded-full px-5 text-[12.5px] font-medium"
+                style={{ background: INK, color: INK_ON_LIGHT }}
+              >
+                Sign in free
+              </button>
+              <div className="mt-2 text-[10.5px]" style={{ color: MUTED, fontFamily: MONO }}>
+                Google or a one-tap email link · no password
+              </div>
+            </>
+          ) : null}
+        </div>
       </div>
     </div>
   );

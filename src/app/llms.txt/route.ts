@@ -33,7 +33,7 @@ export async function GET() {
     '',
     '> Design skills paired with companion Claude prompts. Each design skill is a DESIGN.md spec plus a companion system prompt that makes AI coding tools (Claude, Cursor, Lovable, Figma Make) generate on-brand UI for a specific brand or design system.',
     '',
-    'Browse a searchable library of design skills, or generate a new one from any URL. Every skill has a clean-markdown version — append `/raw` to any library URL (already done in the links below).',
+    'Browse a searchable library of design skills, or generate a new one from any URL. Every skill has a clean-markdown summary — append `/raw` to any library URL (already done in the links below). It holds the metadata and the opening of the DESIGN.md; the full spec and companion prompt need a free account on the site.',
     '',
     '## Design skills',
     '',

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams, useParams } from "next/navigation";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { SectionLabel } from "@/components/ui/Shell";
 import { LegalDisclaimer } from "@/components/ui/LegalDisclaimer";
@@ -102,8 +102,31 @@ function BundleView({ item }: { item: BundleItem }) {
   const [copiedSpec, setCopiedSpec] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [zipping, setZipping] = useState(false);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [isSaved, setIsSaved] = useState(false);
+  // Signed out: the server sent only a DESIGN.md teaser (see @/lib/bundles/gate).
+  const gated = bundle.gated === true;
+
+  function promptSignIn(intent: string) {
+    openAuthModal(null, intent);
+  }
+
+  // A shared "?install=1" link opened while signed out asks for sign-in; the
+  // install steps then open once the full files arrive.
+  const promptedInstallRef = useRef(false);
+  useEffect(() => {
+    if (!showInstall || !gated || authLoading || user || promptedInstallRef.current) return;
+    promptedInstallRef.current = true;
+    promptSignIn("Sign in free to get the install steps and files for this design skill.");
+  }, [showInstall, gated, authLoading, user]);
+
+  function onUse() {
+    if (gated && !user) {
+      promptSignIn("Sign in free to use this design skill in your AI tool.");
+      return;
+    }
+    setShowInstall(true);
+  }
   const [savePending, setSavePending] = useState(false);
 
   useEffect(() => {
@@ -163,6 +186,11 @@ function BundleView({ item }: { item: BundleItem }) {
   }
 
   async function onZip() {
+    if (gated) {
+      // Signed in but the full files are still loading: nothing to zip yet.
+      if (!user) promptSignIn("Sign in free to download this design skill.");
+      return;
+    }
     setZipping(true);
     try {
       await downloadBundleZip({
@@ -182,7 +210,7 @@ function BundleView({ item }: { item: BundleItem }) {
   const pad = (x: number) => String(x).padStart(2, "0");
   let counter = 0;
   const companionN = pad(++counter);
-  const installN = showInstall ? pad(++counter) : null;
+  const installN = showInstall && !gated ? pad(++counter) : null;
   const overviewN = pad(++counter);
   const relatedN = pad(++counter);
 
@@ -205,20 +233,21 @@ function BundleView({ item }: { item: BundleItem }) {
             slug={slug}
             tool={tool}
             setTool={setTool}
-            onUse={() => setShowInstall(true)}
+            onUse={onUse}
             onZip={onZip}
             zipping={zipping}
             isSaved={isSaved}
             savePending={savePending}
             toggleFavorite={toggleFavorite}
             signedIn={!!user}
+            gated={gated}
           />
         </div>
       </section>
 
-      <CompanionSection bundle={bundle} tab={tab} setTab={setTab} n={companionN} />
+      <CompanionSection bundle={bundle} tab={tab} setTab={setTab} n={companionN} signedIn={!!user} />
 
-      {showInstall ? (
+      {showInstall && !gated ? (
         <InstallSection
           bundle={bundle}
           tool={tool}

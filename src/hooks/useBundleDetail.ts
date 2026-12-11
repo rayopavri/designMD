@@ -6,9 +6,9 @@
  * The row → UI conversion lives in `@/lib/ui-data/bundleDetailAdapter` (a
  * server-safe module) so the detail Server Component can pre-convert the
  * bundle and pass it here as `initialItem`. When seeded, the hook renders the
- * full spec immediately (no loading spinner) — which is what lands in the SSR
- * HTML for Google and non-JS AI crawlers — and skips the redundant initial
- * fetch. The polling leg still runs to upgrade a freshly-generated bundle
+ * seed immediately (no loading spinner) and skips the initial fetch. The seed
+ * is the signed-out (gated) version; once the viewer is known to be signed in
+ * the hook fetches the full spec from the session-aware API. The polling leg still runs to upgrade a freshly-generated bundle
  * whose companion prompt / screenshot land after first paint.
  */
 'use client';
@@ -56,9 +56,19 @@ export function useBundleDetail(
   const [reloadTick, setReloadTick] = useState(0);
   const loadedSlugRef = useRef<string | undefined>(undefined);
   const settledViewerRef = useRef<string | undefined>(undefined);
+  // The SSR seed is always the signed-out (gated) version, because the server
+  // page is cached and shared. A viewer who turns out to be signed in must
+  // fetch the full spec straight away, not only after a later sign-in.
+  const gatedRef = useRef(initialItem?.type === 'bundle' && initialItem.bundle.gated === true);
+  useEffect(() => {
+    gatedRef.current = item?.type === 'bundle' && item.bundle.gated === true;
+  }, [item]);
   useEffect(() => {
     if (viewer === undefined) return;
-    if (settledViewerRef.current !== undefined && settledViewerRef.current !== viewer) {
+    const firstSettle = settledViewerRef.current === undefined;
+    if (!firstSettle && settledViewerRef.current !== viewer) {
+      setReloadTick((t) => t + 1);
+    } else if (firstSettle && viewer !== 'anon' && gatedRef.current) {
       setReloadTick((t) => t + 1);
     }
     settledViewerRef.current = viewer;

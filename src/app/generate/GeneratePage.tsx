@@ -752,7 +752,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
 
           <div className="mt-4 text-[11px]" style={{ fontFamily: MONO, color: MUTED }}>
             {status === "idle"
-              ? `${ANON_FREE_RUNS} free run · sign in for ${SIGNED_IN_RUNS_PER_HOUR} an hour · results start as private drafts`
+              ? `${ANON_FREE_RUNS} free run · preview without an account · sign in free to read and download the files · ${SIGNED_IN_RUNS_PER_HOUR} runs an hour signed in`
               : status === "running"
               ? `${(elapsedMs / 1000).toFixed(1)}s · step ${stepIdx + 1} of ${steps.length} · ${steps[Math.max(0, Math.min(stepIdx, steps.length - 1))]?.label ?? "starting"}`
               : status === "failed"

@@ -34,7 +34,9 @@ function PreviewSectionLabel({ label, muted, isDark }: { label: string; muted: s
  * (when no stored screenshot exists) and inside the Overview section.
  */
 export function PreviewPane({ bundle }: { bundle: Bundle }) {
-  const parsed: ParsedTokens = parseDesignMd(bundle.designMd ?? "");
+  // A gated bundle carries only a DESIGN.md teaser, so it also carries the
+  // tokens the server parsed from the full spec.
+  const parsed: ParsedTokens = bundle.previewTokens ?? parseDesignMd(bundle.designMd ?? "");
 
   // Web-font <link> hrefs for every family the type scale uses. React 19 hoists
   // these to <head>; keyed on designMd so they're stable across re-renders.

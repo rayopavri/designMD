@@ -6,7 +6,7 @@ This is the source for [uiuxskills.com](https://uiuxskills.com): a platform for 
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -94,6 +94,8 @@ Supabase Postgres 17 via Drizzle ORM. Schema at `src/lib/db/schema.ts` — 16 ta
 ## Auth
 
 Firebase Auth. Server-side token verification via Admin SDK (`src/lib/auth/`); client-side sign-in via Firebase JS SDK. Authorization is via **boolean flags on the `users` table**, not a role enum: `is_editor` (privileged actions — unlimited rate limit, and a one-click Publish button on their generated result after checking the captured screenshot; generations never publish themselves, except admin bulk uploads) and `is_verified_creator`. The editor gate is enforced in `src/lib/auth/session.ts`.
+
+**Content gate:** signed-out visitors can generate, browse and see the token preview, but the full DESIGN.md, companion prompt, copy, zip and export need an account. `src/lib/bundles/gate.ts` (`redactBundleForViewer`) is the single place that decides this. The ISR detail page always renders the gated version; `GET /api/bundles/[slug]` (session-aware, `private, no-store`) serves the full one to signed-in viewers; `/library/[slug]/raw` is always teaser-only; `/export` requires auth. Any new endpoint that returns `designMd` or `companionPrompt` must go through the gate.
 
 Google sign-in uses `signInWithRedirect` (not popup — see the comment in `src/lib/ui-data/mockAuth.ts`) against the custom auth domain `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=uiuxskills.com`. That requires `next.config.ts` to proxy **both** `/__/auth/:path*` and `/__/firebase/:path*` to `designmd-2ff95.firebaseapp.com` — see the gotcha below and `TECH-STACK.md` for the full failure mode.
 

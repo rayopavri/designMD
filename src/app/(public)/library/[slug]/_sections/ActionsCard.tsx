@@ -98,6 +98,7 @@ export function ActionsCard({
   savePending,
   toggleFavorite,
   signedIn,
+  gated,
 }: {
   item: BundleItem;
   slug: string;
@@ -110,6 +111,8 @@ export function ActionsCard({
   savePending: boolean;
   toggleFavorite: () => void;
   signedIn: boolean;
+  /** Signed out: the buttons ask for sign-in instead of copying/downloading. */
+  gated: boolean;
 }) {
   const bundle = item.bundle;
 
@@ -229,7 +232,7 @@ export function ActionsCard({
                 boxShadow: `0 0 0 1px ${VIOLET}55, 0 10px 36px -10px ${VIOLET}88`,
               }}
             >
-              Use in {toolLabel(tool)}
+              {gated && !signedIn ? `Sign in to use in ${toolLabel(tool)}` : `Use in ${toolLabel(tool)}`}
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
             <button
@@ -244,7 +247,7 @@ export function ActionsCard({
               }}
             >
               <Download className="h-3 w-3" />
-              {zipping ? "preparing…" : "Download .zip"}
+              {zipping ? "preparing…" : gated && !signedIn ? "Sign in to download .zip" : "Download .zip"}
             </button>
           </div>
 

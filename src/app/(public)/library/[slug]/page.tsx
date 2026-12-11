@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getVisibleBundleBySlug } from '@/lib/db/queries/bundles';
+import { redactBundleForViewer } from '@/lib/bundles/gate';
 import type { BundleDetail } from '@/lib/db/queries/bundles';
 import { serializeJsonForHtml } from '@/lib/security/safe-json';
 import { detailToBundleItem, serializeDetail } from '@/lib/ui-data/bundleDetailAdapter';
@@ -95,10 +96,12 @@ export default async function Page({ params }: Props) {
   if (!bundle) notFound();
 
   // Pre-convert the bundle to the UI shape on the server and hand it to the
-  // client component so the DESIGN.md, companion prompt, palette, and coverage
-  // are in the first HTML payload — the content Google indexes and non-JS AI
-  // crawlers (GPTBot, ClaudeBot, PerplexityBot, …) actually see.
-  const initialItem = detailToBundleItem(serializeDetail(bundle));
+  // client component so metadata, palette, coverage and the DESIGN.md teaser
+  // are in the first HTML payload. This page is ISR-cached and identical for
+  // every visitor, so it ALWAYS gets the signed-out (gated) version: the full
+  // spec and companion prompt are fetched client-side from the session-aware
+  // /api/bundles/[slug] once the viewer is known to be signed in.
+  const initialItem = detailToBundleItem(serializeDetail(redactBundleForViewer(bundle, false)));
 
   // Genuine user-vote ratings → star rich-results in Google. positiveVoteRate
   // is a 0–100 percentage; map it onto a 0–5 scale. Only emit when there are
@@ -142,6 +145,14 @@ export default async function Page({ params }: Props) {
         description: `Design skill for ${bundle.title}. Brand tokens, color palette, typography, and component specs for Claude, Cursor, and Lovable.`,
         url: `https://uiuxskills.com/library/${slug}`,
         encodingFormat: 'text/markdown',
+        // The full spec needs a free account; tell Google which part of the
+        // page is gated so the teaser-only HTML isn't read as cloaking.
+        isAccessibleForFree: false,
+        hasPart: {
+          '@type': 'WebPageElement',
+          isAccessibleForFree: false,
+          cssSelector: '.gated-content',
+        },
         keywords: buildKeywords(bundle),
         datePublished: bundle.publishedAt?.toISOString(),
         dateModified: bundle.updatedAt.toISOString(),
