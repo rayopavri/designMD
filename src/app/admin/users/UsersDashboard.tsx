@@ -2,7 +2,8 @@
 
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, Search } from "lucide-react";
+import { dashboardCsv } from "./dashboard-csv";
 import type { AdminDashboardData, AdminUserRow } from "@/lib/db/queries/admin-dashboard";
 import {
   BG,
@@ -83,6 +84,16 @@ export function UsersDashboard({ data }: { data: AdminDashboardData }) {
     return sortUsers(filtered, sort);
   }, [data.users, query, sort]);
 
+  const exportCsv = () => {
+    const blob = new Blob([dashboardCsv(rows, window.location.origin)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `uiuxskills-users-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const rowKey = (u: AdminUserRow) => u.id ?? "anonymous";
   const toggle = (key: string) =>
     setOpen((prev) => {
@@ -136,6 +147,17 @@ export function UsersDashboard({ data }: { data: AdminDashboardData }) {
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          onClick={exportCsv}
+          disabled={rows.length === 0}
+          className="inline-flex items-center gap-1.5 h-9 rounded-md border px-3 text-[12.5px] disabled:opacity-40"
+          style={{ borderColor: BORDER, background: SURFACE, color: INK }}
+          title={query.trim() ? "Download the users matching your search as CSV" : "Download every user as CSV"}
+        >
+          <Download className="h-3.5 w-3.5" style={{ color: SUB }} />
+          {query.trim() ? `Export ${rows.length} as CSV` : "Export CSV"}
+        </button>
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-lg border" style={{ borderColor: BORDER }}>
