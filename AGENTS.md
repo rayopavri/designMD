@@ -61,7 +61,7 @@ Every `db:*` command except `db:generate` hits the pooler on port 6543 — block
 
 Three QStash task workers run the generation pipeline, plus a fourth background quality worker:
 
-1. `POST /api/internal/tasks/scrape-and-extract` — Firecrawl scrapes the URL + fixed 1440×900 screenshot; Gemini 3.1 Flash-Lite extracts brand tokens (palette, typography, components, design styles, category).
+1. `POST /api/internal/tasks/scrape-and-extract` — Firecrawl scrapes the URL + fixed 1440×900 screenshot, and an `executeJavascript` action measures the rendered page (`src/lib/generator/measure-page.ts`: computed styles, CSS rules, head, copy samples). `measure-analysis.ts` turns that into facts (colour roles, type scale, spacing base, shadows, motion, breakpoints, contrast, copy, absences) for the prompts; Gemini 3.1 Flash-Lite extracts brand tokens (palette, typography, components, design styles, category), and `verify-confidence.ts` re-labels each token observed/inferred against the measurement. Check the script on a real site with `pnpm tsx scripts/check-measure-page.ts <url>`.
 2. `POST /api/internal/tasks/author-design-md` — Gemini 3.1 Flash-Lite writes the DESIGN.md; `@google/design.md` lints it.
 3. `POST /api/internal/tasks/generate-companion` — Claude Sonnet 4.6 writes the companion system prompt.
 4. `POST /api/internal/tasks/refine-design-md` — background quality loop, enqueued by author-design-md *after* the job has completed (the user never waits on it): TypeSafe Jev scores each section, Gemini rewrites only the failing ones, and a rewrite is kept only if the score rises and no lint errors are added. Writes only if the DESIGN.md is unchanged since it started.

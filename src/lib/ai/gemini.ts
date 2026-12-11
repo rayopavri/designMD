@@ -645,6 +645,14 @@ Prose sections — be terse, factual, designer-focused. No marketing copy.
 
 GENERAL RULES:
 - Be conservative. Don't invent tokens. Trust the provided data sources in this order:
+  0. Measured facts (when present) — computed styles read from the rendered page.
+     Use their exact values: colours with a role become the token with that role
+     (background, surface, on-surface, primary, outline…); typography styles, radiusByElement,
+     spacing, elevation levels, motion and component specs are the real values. Name
+     tokens yourself, but never change a measured value. interactionStates give the
+     hover/focus/active variants. Anything listed in "absent" was looked for and not
+     found: say so in the prose (e.g. elevationNotes: "flat, no shadows") and mark any
+     token you still add for it confidence "inferred".
   1. Firecrawl branding data (when present) — CSS-parsed by a live browser renderer.
      Prefer its colorScheme, font families, font sizes, borderRadius, and primary colors
      over any other source. Additionally map these sub-fields directly:
@@ -831,6 +839,9 @@ export interface GeminiExtractionInput {
    *  screenshotUrl so the worker downloads it once for every consumer. */
   screenshotImage?: ScreenshotImage | null;
   computed: ComputedStyleSnapshot;
+  /** Facts measured in the live browser (measure-analysis.ts factsForExtraction).
+   *  The highest-confidence source when present. */
+  measuredFacts?: Record<string, unknown> | null;
   /** Firecrawl CSS-parsed branding data. When present, treat as higher confidence
    *  than computed-style snapshot for colorScheme, font families, and primary colors. */
   branding?: FirecrawlBranding | null;
@@ -876,6 +887,15 @@ export async function extractBrandFromMarkdown(
     input.title ? `Title: ${input.title}` : '',
     input.description ? `Meta description: ${input.description}` : '',
     '',
+    ...(input.measuredFacts
+      ? [
+          'Measured in the live browser (computed styles of the rendered page — HIGHEST CONFIDENCE; use these exact values):',
+          '```json',
+          JSON.stringify(input.measuredFacts),
+          '```',
+          '',
+        ]
+      : []),
     ...(brandingBlock
       ? [
           'Firecrawl branding data (CSS-parsed from live browser render — HIGHEST CONFIDENCE):',

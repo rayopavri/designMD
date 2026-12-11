@@ -113,6 +113,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
       scrapedMarkdown,
       userFeedback,
       language: source?.language ?? null,
+      measuredFacts: hydrated.measuredFacts ?? null,
       provenance: {
         kind: source?.kind ?? (url?.startsWith('http') ? 'url' : 'upload'),
         sourceUrl: url?.startsWith('http') ? url : null,

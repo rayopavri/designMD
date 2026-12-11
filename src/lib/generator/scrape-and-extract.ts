@@ -36,6 +36,13 @@ import {
   type ComputedStyleSnapshot,
 } from '@/lib/generator/extract-computed-styles';
 import { resolveOrphans } from '@/lib/generator/resolve-orphans';
+import {
+  analyzeMeasurement,
+  factsForAuthor,
+  factsForExtraction,
+  type MeasuredFacts,
+} from '@/lib/generator/measure-analysis';
+import { collectEvidence, verifyConfidence } from '@/lib/generator/verify-confidence';
 import { extractDomain } from '@/lib/generator/url';
 import { draftSlug } from '@/lib/generator/slug';
 import type { AuthorPhasePayload, RerunBundleFields } from '@/lib/generator/phase-payload';
@@ -138,6 +145,9 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   let pageHexes: string[] = [];
   // Downloaded once and shared by the extraction call and the screenshot check.
   let screenshotImage: ScreenshotImage | null = null;
+  // Facts from the in-browser measurement; null for uploads or when it failed.
+  let facts: MeasuredFacts | null = null;
+  let computedForEvidence: ComputedStyleSnapshot | null = null;
 
   if (isUpload) {
     // ─── 1u. Process uploaded image ────────────────────
@@ -165,6 +175,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
       statusCode: null,
       branding: null,
       designExtract: null,
+      measured: null,
     };
 
     // ─── 2u. Gemini image-only extraction ──────────────
@@ -224,6 +235,22 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     } catch (err) {
       return failJob(jobId, 'parsing-computed', err, job.batchId);
     }
+    computedForEvidence = computed;
+    // Never fatal: without facts the run continues on branding + static CSS.
+    if (scrape.measured) {
+      const t0 = Date.now();
+      try {
+        facts = analyzeMeasurement(scrape.measured);
+        perf('extract.facts', 'ok', Date.now() - t0, {
+          jobId,
+          colors: facts.colors.length,
+          styles: facts.typography.styles.length,
+          absent: facts.absent.length,
+        });
+      } catch (err) {
+        perf('extract.facts', 'err', Date.now() - t0, { jobId, error: safeGenerationErrorDetail(err) });
+      }
+    }
 
     // ─── 3. Gemini extraction ────────────────────────
     await setJobStep(jobId, 'extracting');
@@ -242,6 +269,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
         screenshotUrl: scrape.screenshotUrl,
         screenshotImage,
         computed,
+        measuredFacts: facts ? factsForExtraction(facts) : null,
         branding: scrape.branding,
         designExtract: scrape.designExtract,
         gapHints,
@@ -261,6 +289,22 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     brand = resolveOrphans(brand);
   } catch (err) {
     return failJob(jobId, 'resolving-orphans', err, job.batchId);
+  }
+
+  // ─── 3b1. Check confidence labels against the measurement ──
+  // A value the page shows becomes `observed`; an `observed` claim the page
+  // doesn't show becomes `inferred`. Skipped without a measurement.
+  if (scrape.measured) {
+    try {
+      const checked = verifyConfidence(
+        brand,
+        collectEvidence({ measurement: scrape.measured, computed: computedForEvidence, branding: scrape.branding }),
+      );
+      brand = checked.brand;
+      perf('extract.confidence', 'ok', 0, { jobId, upgraded: checked.upgraded, downgraded: checked.downgraded });
+    } catch (err) {
+      perf('extract.confidence', 'err', 0, { jobId, error: safeGenerationErrorDetail(err) });
+    }
   }
 
   // ─── 3b2. Screenshot check (Jev) ─────────────────────
@@ -334,6 +378,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
         },
     ...(rerunBundleFields ? { rerunBundleFields } : {}),
     ...(tokenCheck ? { tokenCheck } : {}),
+    ...(facts ? { measuredFacts: factsForAuthor(facts) } : {}),
   };
   try {
     const saved = await db

@@ -14,6 +14,7 @@
 import { z } from 'zod';
 import type { ExtractedBrand } from '@/lib/ai/gemini';
 import type { TokenChange } from '@/lib/quality/verify-tokens';
+import type { AuthorFacts } from '@/lib/generator/measure-analysis';
 
 export interface AuthorPhasePayload {
   /** Draft bundle written by Phase 1 (new insert, or the re-run target). */
@@ -36,6 +37,9 @@ export interface AuthorPhasePayload {
   /** Gate 1: tokens Jev corrected against the screenshot (already applied to
    *  `brand`), kept for the reviewer-facing quality report. */
   tokenCheck?: { model: string; changes: TokenChange[] };
+  /** Facts measured in the live browser for the author (copy, accessibility,
+   *  motion, breakpoints, absences). Absent for uploads and failed measurements. */
+  measuredFacts?: AuthorFacts;
 }
 
 export interface RerunBundleFields {
@@ -85,6 +89,8 @@ const AuthorPhasePayloadSchema = z.object({
   tokenCheck: z
     .object({ model: z.string(), changes: z.array(z.object({ kind: z.string() }).passthrough()) })
     .optional(),
+  // Our own computed object; only the envelope is checked, like `brand`.
+  measuredFacts: z.object({ absent: z.array(z.string()) }).passthrough().optional(),
 });
 
 /**
@@ -106,5 +112,6 @@ export function parseAuthorPhasePayload(value: unknown): AuthorPhasePayload {
     source: parsed.source,
     rerunBundleFields: parsed.rerunBundleFields,
     tokenCheck: parsed.tokenCheck as AuthorPhasePayload['tokenCheck'],
+    ...(parsed.measuredFacts ? { measuredFacts: parsed.measuredFacts as unknown as AuthorFacts } : {}),
   };
 }

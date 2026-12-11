@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head>
+<meta name="theme-color" content="#FF5900">
+<meta property="og:image" content="https://acme.test/og.png">
+<script type="application/ld+json">{"@type":"Organization","name":"Acme","logo":"https://acme.test/logo.svg","sameAs":["https://x.com/acme","https://github.com/acme"]}</script>
+<style>
+:root{--brand:#FF5900;--radius:12px}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0B0B0F;color:#E6E6E6;font-size:16px;line-height:1.5}
+header,main,footer{display:block}
+.container{max-width:1200px;margin:0 auto;padding:24px 32px}
+h1{font-size:56px;font-weight:700;letter-spacing:-0.02em;line-height:1.1;margin:0 0 16px}
+h2{font-size:40px;font-weight:600;margin:48px 0 16px}
+h3{font-size:24px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 16px;color:#A0A0A8}
+.btn{display:inline-block;padding:12px 20px;border-radius:12px;font-weight:600;transition:background-color 150ms cubic-bezier(0.16,1,0.3,1),transform 200ms ease-out;text-decoration:none}
+.btn-primary{background:var(--brand);color:#0B0B0F}
+.btn-primary:hover{background:#FF7A33;transform:translateY(-1px)}
+.btn-ghost{border:1px solid #2A2A33;color:#E6E6E6}
+.btn:focus-visible{outline:2px solid #FF5900;outline-offset:2px}
+.card{background:#15151B;border:1px solid #2A2A33;border-radius:16px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+input{background:#15151B;border:1px solid #2A2A33;border-radius:8px;padding:10px 12px;color:#E6E6E6;font-size:14px}
+.badge{display:inline-block;background:#2A1A10;color:#FF9A66;border-radius:999px;padding:2px 8px;font-size:12px}
+@media (min-width:768px){.grid{gap:32px}}
+@media (max-width:1023px){h1{font-size:40px}}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}
+@keyframes fade-up{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
+.reveal{animation:fade-up 600ms ease-out both}
+</style></head><body>
+<header><nav class="container"><a href="/">Home</a> <a href="/pricing">Pricing</a> <a href="/docs">Docs</a></nav></header>
+<main class="container">
+<span class="badge">New</span>
+<h1 class="reveal">Ship faster with Acme</h1>
+<p>Acme helps your team build, test and deploy in one place. You keep full control of your data.</p>
+<a class="btn btn-primary" href="/signup">Start for free</a> <a class="btn btn-ghost" href="/demo">Book a demo</a>
+<h2>Everything you need</h2>
+<div class="grid">
+ <div class="card"><h3>Fast builds</h3><p>Cache everything automatically across every branch.</p></div>
+ <div class="card"><h3>Previews</h3><p>Every pull request gets its own live URL to share.</p></div>
+ <div class="card"><h3>Analytics</h3><p>See real user performance without extra scripts.</p></div>
+</div>
+<form><label for="email">Work email</label> <input id="email" type="email" placeholder="you@company.com"> <button class="btn btn-primary" type="submit">Get started</button></form>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="320" height="180" alt="Dashboard" style="border-radius:12px;object-fit:cover">
+<a href="#" style="font-size:11px">x</a>
+</main>
+<footer class="container"><p>© 2026 Acme Inc. All rights reserved.</p></footer>
+</body></html>

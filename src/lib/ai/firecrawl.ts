@@ -18,6 +18,7 @@ import Firecrawl, {
 import { env } from '@/lib/env';
 
 import { extractBrandLogoUrl } from './logo-extract';
+import { MEASURE_PAGE_SCRIPT, parseMeasurement, type PageMeasurement } from '@/lib/generator/measure-page';
 import { perf } from '@/lib/generator/perf-log';
 import { safeDiagnosticErrorDetail, safeDiagnosticUrl } from '@/lib/security/diagnostics';
 
@@ -102,6 +103,9 @@ export interface ScrapeResult {
   branding: BrandingProfile | null;
   /** Firecrawl LLM-extracted design tokens (requires FIRECRAWL_EXTRACT_ENABLED=true). */
   designExtract: FirecrawlDesignExtract | null;
+  /** In-browser measurement (measure-page.ts). Null when the capture ran without
+   *  actions (timeout/plain fallbacks) or the script returned nothing usable. */
+  measured?: PageMeasurement | null;
 }
 
 const MAX_MARKDOWN_CHARS = 80_000; // ~20k tokens; Gemini Flash handles plenty more, but we cap for cost/safety
@@ -459,6 +463,13 @@ const PREP_ACTIONS: ActionOption[] = [
   { type: 'wait', milliseconds: 600 },
 ];
 
+// The rich capture also measures the settled page (measure-page.ts). Not used
+// by the screenshot-only recapture, which needs no measurement.
+const CAPTURE_ACTIONS: ActionOption[] = [
+  ...PREP_ACTIONS,
+  { type: 'executeJavascript', script: MEASURE_PAGE_SCRIPT },
+];
+
 // ─── Soft-block / anti-bot detection ─────────────────────────
 //
 // Cloudflare / Turnstile / DataDome challenge pages frequently return HTTP 200
@@ -602,7 +613,7 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
     formats: primaryFormats,
     waitFor: 1_000,
     timeout: 30_000,
-    actions: PREP_ACTIONS,
+    actions: CAPTURE_ACTIONS,
   };
 
   let result: ScrapeResult;
@@ -762,6 +773,7 @@ async function scrapeUrlOnce(
   const branding = doc.branding ?? null;
   const designExtract =
     doc.json != null ? (doc.json as FirecrawlDesignExtract) : null;
+  const measured = opts.actions ? readMeasurement(doc) : null;
 
   const ogImageUrl = typeof metadata.ogImage === 'string' ? metadata.ogImage : null;
   const extractedLogo = extractBrandLogoUrl(html, url);
@@ -785,5 +797,23 @@ async function scrapeUrlOnce(
     finalUrl: typeof metadata.url === 'string' ? metadata.url : null,
     branding,
     designExtract,
+    measured,
   };
+}
+
+/** The measurement from the action returns, with one perf line either way. */
+function readMeasurement(doc: Document): PageMeasurement | null {
+  const actions = (doc as { actions?: { javascriptReturns?: Array<{ type?: string; value?: unknown }> } }).actions;
+  const measured = parseMeasurement(actions?.javascriptReturns);
+  if (measured) {
+    perf('scrape.measure', 'ok', measured.ms ?? 0, {
+      visible: measured.sampled?.visible,
+      truncated: measured.sampled?.truncated,
+      errors: measured.errors?.length ?? 0,
+      chars: JSON.stringify(measured).length,
+    });
+  } else {
+    perf('scrape.measure', 'skip', 0, { returns: actions?.javascriptReturns?.length ?? 0 });
+  }
+  return measured;
 }

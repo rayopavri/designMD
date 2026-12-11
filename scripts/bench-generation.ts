@@ -80,6 +80,7 @@ interface SiteResult {
     authorOutput?: number;
   };
   scrape?: { markdownChars: number; htmlChars: number; subpages: number; hasScreenshot: boolean; hasBranding: boolean };
+  measured?: { present: boolean; ms?: number; chars?: number; absent?: number; upgraded?: number; downgraded?: number };
   brand?: { colors: number; typography: number; components: number; spacing: number; rounded: number; motion: number };
   designMd?: { chars: number; sections: number };
   lint?: { errors: number; warnings: number };
@@ -148,6 +149,9 @@ async function runSite(url: string): Promise<SiteResult> {
   const scrapeModule = (await import('../src/lib/generator/scrape-and-extract')) as {
     FRESH_RUN_SEARCH_QUERY?: string;
   };
+  // Phase 2 modules: absent when this script runs on an older checkout.
+  const analysis = await import('../src/lib/generator/measure-analysis').catch(() => null);
+  const confidence = await import('../src/lib/generator/verify-confidence').catch(() => null);
 
   const perfLines: PerfLine[] = [];
   activeCollectors.push(perfLines);
@@ -170,6 +174,11 @@ async function runSite(url: string): Promise<SiteResult> {
     step = 'extract';
     t = Date.now();
     const computed = extractComputedStyles(scrape.html ?? '');
+    const measured = (scrape as { measured?: import('../src/lib/generator/measure-page').PageMeasurement | null }).measured ?? null;
+    const facts = measured && analysis ? analysis.analyzeMeasurement(measured) : null;
+    result.measured = measured
+      ? { present: true, ms: measured.ms, chars: JSON.stringify(measured).length, absent: facts?.absent.length }
+      : { present: false };
     const extracted = await extractBrandFromMarkdown({
       url,
       title: scrape.title,
@@ -177,10 +186,19 @@ async function runSite(url: string): Promise<SiteResult> {
       markdown: scrape.markdown,
       screenshotUrl: scrape.screenshotUrl,
       computed,
+      ...(facts && analysis ? { measuredFacts: analysis.factsForExtraction(facts) } : {}),
       branding: scrape.branding,
       designExtract: scrape.designExtract,
     });
-    const brand = resolveOrphans(extracted);
+    let brand = resolveOrphans(extracted);
+    if (measured && confidence) {
+      const checked = confidence.verifyConfidence(
+        brand,
+        confidence.collectEvidence({ measurement: measured, computed, branding: scrape.branding }),
+      );
+      brand = checked.brand;
+      result.measured = { ...result.measured, upgraded: checked.upgraded, downgraded: checked.downgraded };
+    }
     result.ms.extract = Date.now() - t;
     result.brand = {
       colors: brand.colors.length,
@@ -199,6 +217,7 @@ async function runSite(url: string): Promise<SiteResult> {
       // Same cap the scrape worker applies before handing off (PHASE_2_MARKDOWN_CAP).
       scrapedMarkdown: scrape.markdown.slice(0, 40_000),
       language: scrape.language,
+      ...(facts && analysis ? { measuredFacts: analysis.factsForAuthor(facts) } : {}),
     });
     result.ms.author = Date.now() - t;
     const md = generated.content;
@@ -285,6 +304,10 @@ const METRICS: Array<[string, MetricFn]> = [
   ['author thinking tok', (r) => r.tokens.authorThoughts],
   ['author output tok', (r) => r.tokens.authorOutput],
   ['subpages scraped', (r) => r.scrape?.subpages],
+  ['measured (1=yes)', (r) => (r.measured ? Number(r.measured.present) : undefined)],
+  ['measure ms', (r) => r.measured?.ms],
+  ['labels → observed', (r) => r.measured?.upgraded],
+  ['labels → inferred', (r) => r.measured?.downgraded],
   ['colors', (r) => r.brand?.colors],
   ['typography', (r) => r.brand?.typography],
   ['components', (r) => r.brand?.components],

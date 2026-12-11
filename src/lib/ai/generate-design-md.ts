@@ -32,6 +32,7 @@ import {
   type ExtractedElevation,
 } from './gemini';
 import { safePerfDiagnosticValue } from '@/lib/security/diagnostics';
+import type { AuthorFacts } from '@/lib/generator/measure-analysis';
 import { findDosAndDontsTable } from './dos-and-donts';
 import {
   buildProvenanceHeader,
@@ -200,6 +201,9 @@ interface Input {
   userFeedback?: string | null;
   /** The page's declared language tag (e.g. "fr"), when known. */
   language?: string | null;
+  /** Facts measured in the live browser (copy, accessibility, motion,
+   *  breakpoints, absences). When present, replaces most of the raw page text. */
+  measuredFacts?: AuthorFacts | null;
   /** Where the tokens came from; written as comments atop the front matter. */
   provenance?: Omit<Provenance, 'tokensObserved' | 'tokensRated'>;
 }
@@ -431,13 +435,13 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
     input.userFeedback
       ? `\nUSER-REPORTED ISSUE FROM THE PREVIOUS RUN (address this directly in the prose and token rationale):\n${input.userFeedback}`
       : '',
+    ...(input.measuredFacts ? measuredFactsBlock(input.measuredFacts) : []),
     '',
     'Source page (scraped markdown, truncated):',
     '```',
-    // Trimmed to keep author latency and prompt cost bounded — ~10k chars
-    // (~2.5k tokens) is enough grounding for voice/structure without inflating
-    // time-to-first-token on content-heavy pages.
-    input.scrapedMarkdown.slice(0, 10_000),
+    // With measured copy facts the page text is only for context, so a short
+    // excerpt does; without them ~10k chars (~2.5k tokens) grounds the voice.
+    input.scrapedMarkdown.slice(0, input.measuredFacts?.copy ? MEASURED_MARKDOWN_CHARS : 10_000),
     '```',
     '',
     'Produce the markdown body only — no YAML, no --- delimiters, no preamble. Start with `## Overview`.',
@@ -456,6 +460,33 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
     .replace(/^---[\s\S]*?---\s*/m, '')
     .replace(/^#\s+[^\n]+\n+/m, '')
     .trim();
+}
+
+/** Page text kept for context when measured copy facts are present. */
+const MEASURED_MARKDOWN_CHARS = 3_000;
+
+/** Measured facts for the author prompt, with how to use them. */
+export function measuredFactsBlock(facts: AuthorFacts): string[] {
+  return [
+    '',
+    'Measured on the live page (facts, not guesses — never contradict them):',
+    '```json',
+    JSON.stringify(facts),
+    '```',
+    'How to use the measured facts:',
+    '- ## Content Style: base casing, CTA verbs, sentence length and person on `copy`, and quote',
+    '  2–4 of `copy.quotes` exactly as written. Do not invent example copy.',
+    '- ## Layout: name the breakpoints and the spacing base unit when given; if fluidType is true,',
+    '  say headings scale with the viewport.',
+    '- ## Typography: if typeScale is given, name the ratio (e.g. "Major Third, 1.25").',
+    '- Motion, when given, belongs in Components (hover/press behaviour) or Layout; say whether',
+    '  only transform/opacity animate and whether prefers-reduced-motion is respected.',
+    '- Accessibility: never copy a failing contrast pair into a rule. If `accessibility.contrast`',
+    '  has failing pairs involving a brand colour, add a Don\'t that keeps that colour off small text.',
+    '- Every sentence in `absent` was checked and not found: state it plainly where it belongs',
+    '  (e.g. Elevation & Depth: "No shadows: depth comes from borders.") and never describe the',
+    '  missing thing as if it existed.',
+  ];
 }
 
 /**
