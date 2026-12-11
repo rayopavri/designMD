@@ -451,7 +451,7 @@ function DetailView({
     <div className="flex flex-col gap-8">
 
       {/* ── Hero: same 12-col grid as library detail page ─────── */}
-      <div className="grid grid-cols-12 gap-8">
+      <div className="grid grid-cols-12 gap-y-8 lg:gap-x-8">
 
         {/* Left 7 cols */}
         <div className="col-span-12 lg:col-span-7">

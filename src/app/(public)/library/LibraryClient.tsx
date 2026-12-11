@@ -133,7 +133,7 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
       {/* Hub intro + three shelves */}
       <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
         <div className="mx-auto max-w-7xl px-6 lg:px-8 pt-12 pb-14">
-          <div className="grid grid-cols-12 gap-8 items-end mb-10">
+          <div className="grid grid-cols-12 gap-y-8 lg:gap-x-8 items-end mb-10">
             <div className="col-span-12 lg:col-span-7">
               <h1 className="text-[44px] sm:text-[54px] leading-[1.02] font-medium tracking-[-0.022em]">
                 Design systems, written for AI tools
@@ -168,7 +168,7 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
 
       {/* Unified grid + filters */}
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-12 gap-y-8 md:gap-x-8 items-start">
           <aside className="col-span-12 md:col-span-3 md:sticky md:top-20 md:max-h-[calc(100vh-6rem)] md:overflow-y-auto">
             <LibraryFilterPanel query={query} onQueryChange={setQuery} />
           </aside>

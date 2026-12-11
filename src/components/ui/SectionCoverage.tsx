@@ -28,7 +28,7 @@ export function SectionCoverage({ coverage }: { coverage: Coverage }) {
       >
         What&apos;s covered
       </div>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
         {SECTIONS.map(({ key, label }) => {
           const n = coverage[key];
           const s = status(n);

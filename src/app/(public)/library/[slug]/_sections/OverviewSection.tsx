@@ -23,7 +23,7 @@ export function OverviewSection({ bundle }: { bundle: Bundle }) {
   return (
     <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
       <div className="mx-auto max-w-6xl px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-12 gap-8">
+        <div className="grid grid-cols-12 gap-y-8 lg:gap-x-8">
           <div className="col-span-12 lg:col-span-3">
             <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
               What the spec covers
