@@ -58,3 +58,6 @@ next-env.d.ts
 
 # generation benchmark output (scripts/bench-generation.ts)
 /bench-results/
+
+# impeccable design-hook local cache
+.impeccable/hook.cache.json

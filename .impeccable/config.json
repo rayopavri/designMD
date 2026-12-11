@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "src/lib/generator/__fixtures__/measure-copy.html"
+        ],
+        "createdAt": "2026-12-11T18:18:09.263Z",
+        "reason": "Test fixture for MEASURE_PAGE_SCRIPT copy extraction, not a rendered design; type sizes are intentionally default"
+      }
+    ]
+  }
+}
