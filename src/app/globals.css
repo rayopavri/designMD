@@ -92,6 +92,22 @@ label:has(.sr-only:focus-visible) {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+
+  /* Loading states keep their feedback without moving anything: skeleton and
+     progress pulses are opacity-only, so they keep running, and spinners
+     stop turning and breathe instead of freezing mid-rotation. */
+  .animate-pulse {
+    animation-duration: 2s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .animate-spin {
+    animation: reduced-motion-breathe 1.6s ease-in-out infinite !important;
+  }
+}
+
+@keyframes reduced-motion-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 
 h1, h2, h3 {
