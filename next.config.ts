@@ -47,12 +47,15 @@ const nextConfig: NextConfig = {
     // image loading must permit HTTPS origins.
     const csp = [
       "default-src 'self'",
-      // Next.js injects inline bootstrap scripts; Firebase auth loads apis.google.com.
-      "script-src 'self' 'unsafe-inline' https://apis.google.com",
+      // Next.js injects inline bootstrap scripts; Firebase auth loads apis.google.com;
+      // Firebase Analytics (getAnalytics in firebase-client.ts) loads Google's gtag.js.
+      "script-src 'self' 'unsafe-inline' https://apis.google.com https://www.googletagmanager.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
-      "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://*.supabase.co",
+      // Google Analytics hits go to www./regionN.google-analytics.com and
+      // *.analytics.google.com (Google's documented GA4 CSP hosts).
+      "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
       "frame-src 'self' https://*.firebaseapp.com https://apis.google.com",
       "object-src 'none'",
       "base-uri 'self'",
