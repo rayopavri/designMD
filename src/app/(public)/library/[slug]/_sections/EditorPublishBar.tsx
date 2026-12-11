@@ -33,9 +33,10 @@ export function EditorPublishBar({ slug, status }: { slug: string; status: Statu
     };
   }, [user]);
 
-  // Only drafts submitted for review. Someone's private draft is theirs to
-  // submit; editors publish their own drafts from the admin area.
-  if (!isEditor || status !== "pending_review") return null;
+  // Drafts submitted for review and private drafts, anyone's: editors can
+  // publish over the owner. The creator stays the author either way; only
+  // the reviewer is recorded as the editor.
+  if (!isEditor || (status !== "pending_review" && status !== "personal")) return null;
 
   async function publish() {
     setState("publishing");
@@ -66,6 +67,9 @@ export function EditorPublishBar({ slug, status }: { slug: string; status: Statu
       <div className="flex-1 min-w-[220px]" style={{ color: SUB }}>
         <span style={{ color: INK }}>Editor check.</span> Is the captured page above the right site, and
         does the design skill match it? Publishing lists it in the library for everyone.
+        {status === "personal" ? (
+          <> This is still a private draft; its creator stays credited as the author.</>
+        ) : null}
       </div>
       {state === "published" ? (
         <span style={{ color: LIME, fontFamily: MONO }}>Published</span>
