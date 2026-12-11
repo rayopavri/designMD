@@ -3,9 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Heart, LayoutList, LogOut, User as UserIcon } from "lucide-react";
+import { ChevronDown, Heart, LayoutDashboard, LayoutList, LogOut, ShieldCheck, Upload, User as UserIcon } from "lucide-react";
 import { BORDER, INK, MONO, MUTED, SUB, SURFACE, SURFACE_2 } from "@/lib/ui-data/tokens";
 import { signOut, useAuth } from "@/lib/ui-data/mockAuth";
+
+const ADMIN_LINKS = [
+  { href: "/admin/users", label: "Admin dashboard", Icon: LayoutDashboard },
+  { href: "/admin/bundles", label: "Manage bundles", Icon: LayoutList },
+  { href: "/admin/queue", label: "Reviewer queue", Icon: ShieldCheck },
+  { href: "/admin/bulk-upload", label: "Bulk upload", Icon: Upload },
+] as const;
 
 export function UserMenu() {
   const { user } = useAuth();
@@ -100,6 +107,29 @@ export function UserMenu() {
             <Heart className="h-3.5 w-3.5" style={{ color: SUB }} />
             Your favorites
           </Link>
+          {user.isEditor ? (
+            <div className="border-t" style={{ borderColor: BORDER }}>
+              <div
+                className="px-3 pt-2.5 pb-1 text-[10px] uppercase tracking-[0.18em]"
+                style={{ color: MUTED, fontFamily: MONO }}
+              >
+                Admin
+              </div>
+              {ADMIN_LINKS.map(({ href, label, Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setOpen(false)}
+                  role="menuitem"
+                  className="flex items-center gap-2.5 px-3 py-2.5 text-[12.5px] hover:bg-[var(--hover-row)]"
+                  style={{ color: INK }}
+                >
+                  <Icon className="h-3.5 w-3.5" style={{ color: SUB }} />
+                  {label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
           <button
             type="button"
             role="menuitem"

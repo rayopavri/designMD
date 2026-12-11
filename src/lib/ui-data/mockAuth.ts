@@ -44,6 +44,8 @@ export interface AuthUser {
   preferredTools: string[];
   provider: AuthProvider;
   createdAt: string;
+  /** Editor (admin) flag from the server. UI hint only: every admin page and API checks it server-side. */
+  isEditor: boolean;
 }
 
 interface State {
@@ -102,6 +104,7 @@ interface ServerUserRow {
   preferredTools: string[];
   authProvider: string;
   createdAt: string;
+  isEditor?: boolean;
 }
 
 function mapServerUser(row: ServerUserRow): AuthUser {
@@ -114,6 +117,7 @@ function mapServerUser(row: ServerUserRow): AuthUser {
     preferredTools: row.preferredTools ?? [],
     provider: row.authProvider === 'google' ? 'google' : 'email',
     createdAt: row.createdAt,
+    isEditor: row.isEditor === true,
   };
 }
 
