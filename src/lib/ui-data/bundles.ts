@@ -842,5 +842,3 @@ export function getBundle(id: string): Bundle | undefined {
 }
 
 export const CATEGORIES = ["All", "Devtools", "Enterprise", "Editorial", "Marketing", "Finance", "Consumer"] as const;
-export const FEELS = ["All", "Dark", "Light", "Editorial", "Bold", "Playful", "Corporate"] as const;
-export const MODELS = ["Claude", "Cursor", "Lovable", "Figma Make"] as const;

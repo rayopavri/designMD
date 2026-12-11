@@ -30,6 +30,7 @@ import { enqueueTask } from '@/lib/queue';
 import { liveBundleWhere } from '@/lib/generator/bundle-guards';
 import { publishedSlug } from '@/lib/generator/slug';
 import { revalidateBundlePages } from '@/lib/generator/revalidate-bundle';
+import type { TerminalStep } from '@/lib/generator/terminal-steps';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generator/phase-payload';
 import { scoreFromLint } from '@/lib/generator/coverage';
@@ -39,7 +40,11 @@ import {
   renderLintSummary,
   type LintSummary,
 } from '@/lib/generator/lint-design-md';
-import { CHECKS_DID_NOT_RUN_NOTE, SUBMIT_MIN_COVERAGE } from '@/lib/generator/owner-actions';
+import {
+  AUTO_PUBLISH_MIN_COVERAGE,
+  CHECKS_DID_NOT_RUN_NOTE,
+  SUBMIT_MIN_COVERAGE,
+} from '@/lib/generator/owner-actions';
 import { failGenerationJob, jobIsLive, RunNotLiveError, setJobStep as setJobStepShared } from '@/lib/generator/job-steps';
 const TAG = 'author-design-md';
 const setJobStep = (jobId: string, step: string, stamps?: Partial<typeof generationJobs.$inferInsert>) =>
@@ -177,14 +182,10 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
   // submitted) vs "held_as_draft". Re-runs (preserveStatus) keep the status.
   const shouldPromote = lintSummary.counts.errors === 0 && coverage.overall >= SUBMIT_MIN_COVERAGE;
 
-  // Auto-publish jobs (bulk-upload and editor-initiated generations) publish
-  // directly when they clear this coverage bar. Below it they land in
-  // pending_review for editorial review.
-  const AUTO_PUBLISH_COVERAGE_THRESHOLD = 60;
+  // Auto-publish jobs publish at once when they clear AUTO_PUBLISH_MIN_COVERAGE;
+  // below it they land in pending_review for an editor.
   const meetsAutoPublishBar =
-    autoPublish &&
-    lintSummary.counts.errors === 0 &&
-    coverage.overall >= AUTO_PUBLISH_COVERAGE_THRESHOLD;
+    autoPublish && lintSummary.counts.errors === 0 && coverage.overall >= AUTO_PUBLISH_MIN_COVERAGE;
 
   try {
     // Auto-published design skills move from their unguessable draft address
@@ -266,7 +267,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
     return finishJob('done_unchecked');
   }
 
-  async function finishJob(finalStep: string): Promise<void> {
+  async function finishJob(finalStep: TerminalStep): Promise<void> {
     await db
       .update(generationJobs)
       .set({

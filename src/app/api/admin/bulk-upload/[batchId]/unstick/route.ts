@@ -25,11 +25,7 @@ import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 
-// Four minutes without a DB heartbeat is beyond every individual provider
-// substage timeout and intentionally offers a manual escape before the
-// supervisor's 7-minute stale lease. The 300s scrape/author platform budgets
-// are last-resort caps; live workers advance updatedAt between phases.
-// Same as the supervisor's lease: anything quieter than this is still alive.
+// Same as the supervisor's lease: a run quieter than this is dead.
 const UNSTUCK_THRESHOLD_MS = RUN_LEASE_MS;
 
 export async function POST(
@@ -70,17 +66,29 @@ export async function POST(
     return NextResponse.json({ unstuck: 0, advanced: false, jobs: [] });
   }
 
+  const unstuck: typeof stuck = [];
   for (const job of stuck) {
-    await db
+    const changed = await db
       .update(generationJobs)
       .set({
         status: 'failed',
         errorStep: 'manual-unstick',
         errorMessage: `Manually unstuck — was stuck at currentStep='${job.currentStep ?? 'unknown'}' since ${job.updatedAt.toISOString()}`,
         phasePayload: null,
+        imageData: null,
         updatedAt: new Date(),
       })
-      .where(eq(generationJobs.id, job.id));
+      // Only if it is still the stuck run we saw: a worker that woke up and
+      // moved on (or finished) in the meantime is left alone.
+      .where(
+        and(
+          eq(generationJobs.id, job.id),
+          eq(generationJobs.status, 'running'),
+          lt(generationJobs.updatedAt, cutoff),
+        ),
+      )
+      .returning({ id: generationJobs.id });
+    if (changed.length > 0) unstuck.push(job);
   }
 
   // Refill the concurrency slots the unstuck jobs just freed. dispatchReady
@@ -95,8 +103,8 @@ export async function POST(
   }
 
   return NextResponse.json({
-    unstuck: stuck.length,
+    unstuck: unstuck.length,
     advanced,
-    jobs: stuck.map((j) => ({ id: j.id, url: j.url, currentStep: j.currentStep })),
+    jobs: unstuck.map((j) => ({ id: j.id, url: j.url, currentStep: j.currentStep })),
   });
 }

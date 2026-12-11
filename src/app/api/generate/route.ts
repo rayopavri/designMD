@@ -22,7 +22,7 @@
  */
 import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
@@ -43,6 +43,7 @@ import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 import {
   linkFreeGenerationToJob,
   rateLimitGenerate,
+  hourlyLimitMessage,
   refundSignedInRun,
   releaseDailyRun,
   releaseFreeGeneration,
@@ -67,6 +68,14 @@ const UrlBodySchema = z.object({
 });
 
 const BRAND_NAME_MAX = 120;
+
+// What the "already running" checks hand back. Never the full row: an upload
+// job carries the multi-MB image.
+const INFLIGHT_COLUMNS = {
+  id: generationJobs.id,
+  status: generationJobs.status,
+  currentStep: generationJobs.currentStep,
+};
 
 export async function POST(req: NextRequest) {
   const contentType = req.headers.get('content-type') ?? '';
@@ -208,8 +217,10 @@ async function handleUrl(
       : null;
   if (viewerJobs) {
     try {
+      // Lease filtered in SQL, newest first: a dead row can never hide a
+      // live one. Only the columns the answer needs (not the uploaded image).
       const [inflight] = await db
-        .select()
+        .select(INFLIGHT_COLUMNS)
         .from(generationJobs)
         .where(
           and(
@@ -217,14 +228,12 @@ async function handleUrl(
             eq(generationJobs.normalizedUrl, normalized),
             isNull(generationJobs.targetBundleId),
             inArray(generationJobs.status, ['queued', 'running']),
+            gt(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
           ),
         )
+        .orderBy(desc(generationJobs.updatedAt))
         .limit(1);
-      const isStale =
-        inflight &&
-        inflight.updatedAt != null &&
-        Date.now() - new Date(inflight.updatedAt).getTime() > RUN_LEASE_MS;
-      if (inflight && !isStale) {
+      if (inflight) {
         return NextResponse.json(
           { jobId: inflight.id, status: inflight.status, currentStep: inflight.currentStep ?? null },
           { status: 202 },
@@ -386,7 +395,7 @@ async function handleUpload(
   if (userId) {
     try {
       const [inflight] = await db
-        .select()
+        .select(INFLIGHT_COLUMNS)
         .from(generationJobs)
         .where(
           and(
@@ -397,6 +406,7 @@ async function handleUpload(
             gt(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
           ),
         )
+        .orderBy(desc(generationJobs.updatedAt))
         .limit(1);
       if (inflight) {
         return NextResponse.json(
@@ -535,7 +545,7 @@ function rateLimitMessage(
   const minutes = Math.max(1, Math.ceil(rl.retryAfter / 60));
   switch (rateLimitReason(rl, userId)) {
     case 'user_hourly':
-      return `You've hit the generation limit (${rl.limit} per hour). Try again in about ${minutes} min.`;
+      return hourlyLimitMessage(rl.limit, rl.retryAfter);
     case 'network_hourly':
       return `Too many design skills have been generated from your network in the last hour. Sign in, or try again in about ${minutes} min.`;
     case 'free_used':

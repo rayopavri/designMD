@@ -49,7 +49,6 @@ runtime changes.
 | `pnpm db:check` | Database integration checks (`scripts/db-checks/`). Throwaway DB only: it writes rows. CI runs `db:migrate` twice plus this on a fresh Postgres; use `MIGRATE_SSL=disable` for a local one. |
 | `pnpm db:push` | Applies schema without a migration file — avoid on shared/prod DBs; it causes snapshot drift. |
 | `pnpm db:studio` / `pnpm db:seed` | Drizzle Studio / seed data. Need DB access. |
-| `pnpm search:build` | Rebuild the Orama search index (`scripts/build-search-index.ts`). |
 
 Every `db:*` command except `db:generate` hits the pooler on port 6543 — blocked on Deloitte office WiFi, so tether to a hotspot.
 
@@ -101,7 +100,7 @@ The previous `PHASE_2_SHELVES_ENABLED` flag (formerly in `src/lib/ui-data/featur
 
 ## Search
 
-Orama in-process full-text index. Rebuilt with `pnpm search:build`. Served from `GET /api/search`.
+Orama in-process full-text index (`src/lib/search/`), built lazily from published bundles on first request and cached for 5 minutes per server instance; status changes invalidate it. Served from `GET /api/search`. There is no build step.
 
 ## Rate limiting
 

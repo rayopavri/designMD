@@ -12,19 +12,16 @@
  *   - a re-run is already in flight for this bundle
  *
  * Creates a new generation_jobs row with targetBundleId set and
- * enqueues it via QStash. The worker (scrape-and-extract.ts) branches
+ * enqueues it via QStash (shared with bulk re-run: startRerun). The worker (scrape-and-extract.ts) branches
  * on targetBundleId to UPDATE the existing row instead of INSERTing.
  */
-import { activeRunForBundle } from '@/lib/generator/active-run';
-import { failUnqueuedJob, supersedeDeadRuns } from '@/lib/generator/job-steps';
+import { startRerun } from '@/lib/generator/start-rerun';
 import { NextResponse, type NextRequest } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
-import { bundles, generationJobs } from '@/lib/db/schema';
+import { bundles } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
-import { enqueueTask } from '@/lib/queue';
-import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 
 export const runtime = 'nodejs';
 
@@ -71,51 +68,25 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
-  if (!bundle.sourceUrl || bundle.sourceUrl.startsWith('upload://')) {
-    return NextResponse.json(
-      {
-        error: 'Re-run requires a source URL. Upload-sourced bundles cannot be re-run.',
-      },
-      { status: 409 },
-    );
+  const started = await startRerun({ bundle, editorId: editor.id, feedback, tag: 'admin rerun' });
+  if (!started.ok) {
+    switch (started.reason) {
+      case 'no_source':
+        return NextResponse.json(
+          { error: 'Re-run requires a source URL. Upload-sourced bundles cannot be re-run.' },
+          { status: 409 },
+        );
+      case 'in_flight':
+        return NextResponse.json(
+          { error: 'A run is already in flight for this bundle.', jobId: started.jobId },
+          { status: 409 },
+        );
+      case 'create_failed':
+        return NextResponse.json({ error: 'Failed to create job' }, { status: 500 });
+      case 'queue_failed':
+        return NextResponse.json({ error: 'Failed to enqueue pipeline task' }, { status: 502 });
+    }
   }
 
-  // A live run (first run or re-run, within the lease) blocks a second one.
-  // A dead one is marked failed so it can't write over the replacement.
-  const inFlight = await activeRunForBundle(bundle.id);
-  if (inFlight) {
-    return NextResponse.json(
-      { error: 'A run is already in flight for this bundle.', jobId: inFlight.id },
-      { status: 409 },
-    );
-  }
-  await supersedeDeadRuns(bundle.id, 'Superseded by manual re-run: no progress within the run lease.');
-
-  const [job] = await db
-    .insert(generationJobs)
-    .values({
-      url: bundle.sourceUrl,
-      normalizedUrl: bundle.sourceUrlNormalized,
-      sourceType: 'url',
-      status: 'queued',
-      userId: editor.id,
-      targetBundleId: bundle.id,
-      autoPublish: false,
-    })
-    .returning({ id: generationJobs.id });
-
-  if (!job) {
-    return NextResponse.json({ error: 'Failed to create job' }, { status: 500 });
-  }
-
-  try {
-    await enqueueTask('scrape-and-extract', { jobId: job.id, feedback });
-  } catch (err) {
-    console.error('[admin rerun] enqueue failed:', safeDiagnosticErrorDetail(err));
-    // Otherwise the never-started run would block every later re-run.
-    await failUnqueuedJob('admin rerun', job.id);
-    return NextResponse.json({ error: 'Failed to enqueue pipeline task' }, { status: 502 });
-  }
-
-  return NextResponse.json({ ok: true, jobId: job.id, bundleId: bundle.id });
+  return NextResponse.json({ ok: true, jobId: started.jobId, bundleId: bundle.id });
 }

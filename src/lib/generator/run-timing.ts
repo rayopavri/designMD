@@ -30,3 +30,10 @@ export const RUN_REPORTED_TIMEOUT_MS = 8 * 60 * 1000;
  * companion (companion-recovery.ts) has time to land first.
  */
 export const COMPANION_GIVE_UP_MS = 12 * 60 * 1000;
+
+/**
+ * How long a browser keeps a started run in local storage to reattach to it
+ * (the /generate page and the top-bar pill). Longer than the reported timeout,
+ * so a slow run is still found after a reload.
+ */
+export const STORED_RUN_MAX_AGE_MS = 10 * 60 * 1000;

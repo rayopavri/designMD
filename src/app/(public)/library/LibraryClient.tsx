@@ -260,7 +260,7 @@ function RequestCard({ label, href }: { label: string; href: string }) {
   return (
     <Link
       href={href}
-      className="p-5 group transition-colors hover:bg-[#101013] block"
+      className="p-5 group transition-colors hover:bg-[var(--hover-card)] block"
       style={{ background: BG, border: `1px dashed ${accent}55`, borderRadius: 0 }}
     >
       <div className="flex h-1.5 mb-5 items-center gap-1.5">

@@ -5,6 +5,12 @@ export type OwnerAction = 'delete' | 'unpublish' | 'regenerate' | 'submit' | 'wi
 
 /** Minimum coverage to submit a draft to the library (also the old auto-promote bar). */
 export const SUBMIT_MIN_COVERAGE = 40;
+/**
+ * Auto-publish jobs (bulk upload, editor-started generations) publish at once
+ * when they reach this coverage with no lint errors; below it they wait for
+ * an editor in pending_review.
+ */
+export const AUTO_PUBLISH_MIN_COVERAGE = 60;
 
 export type QualityCheck = { ok: true } | { ok: false; reasons: string[] };
 

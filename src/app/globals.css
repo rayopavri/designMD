@@ -5,6 +5,8 @@
   --bg: #0A0A0B;
   --surface: #101012;
   --surface-2: #15151A;
+  --hover-card: #101013; /* HOVER_CARD in tokens.ts */
+  --hover-row: #16161A; /* HOVER_ROW in tokens.ts */
   --ink: #F2F1EE;
   --sub: #8E8E94;
   --faint: #5F5F66;
