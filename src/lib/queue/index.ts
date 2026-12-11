@@ -71,7 +71,7 @@ export async function enqueueTask<P>(
   opts?: EnqueueOptions,
 ): Promise<EnqueueResult> {
   const client = getQStash();
-  const workerUrl = `${env.NEXT_PUBLIC_APP_URL}/api/internal/tasks/${name}`;
+  const workerUrl = `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '')}/api/internal/tasks/${name}`;
 
   if (client) {
     try {
@@ -137,20 +137,36 @@ async function runInline<P>(name: TaskName, payload: P, url: string): Promise<vo
     });
 }
 
-/**
- * True when the (already verified) QStash JWT's subject, the URL it was
- * published to, has `pathname`. Exported for tests.
- */
-export function signedForPath(signature: string, pathname: string): boolean {
+/** Last path segment (the worker name), ignoring repeated or trailing slashes. */
+function workerName(pathname: string): string {
+  return pathname.split('/').filter(Boolean).pop() ?? '';
+}
+
+/** Path of the URL a QStash JWT was published to, or null. */
+export function signedSubjectPath(signature: string): string | null {
   try {
     const part = signature.split('.')[1];
-    if (!part) return false;
+    if (!part) return null;
     const claims = JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as { sub?: unknown };
-    if (typeof claims.sub !== 'string') return false;
-    return new URL(claims.sub).pathname.replace(/\/+$/, '') === pathname.replace(/\/+$/, '');
+    if (typeof claims.sub !== 'string') return null;
+    return new URL(claims.sub).pathname;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/**
+ * True when the (already verified) QStash JWT was published to the same worker
+ * as `pathname`. Only the worker name is compared, so a host alias, a base URL
+ * with a trailing slash (which yields "//api/...") or a rewrite can't break
+ * every delivery, while a message for one worker still can't be replayed to
+ * another. Exported for tests.
+ */
+export function signedForPath(signature: string, pathname: string): boolean {
+  const subject = signedSubjectPath(signature);
+  if (subject === null) return false;
+  const want = workerName(pathname);
+  return want !== '' && workerName(subject) === want;
 }
 
 export async function assertQStashSignature(req: Request): Promise<string> {
@@ -180,7 +196,9 @@ export async function assertQStashSignature(req: Request): Promise<string> {
   // captured message can't be replayed to a different one. Paths are compared
   // (not the whole URL) so a host alias can't break every delivery.
   if (isValid && !signedForPath(signature, new URL(req.url).pathname)) {
-    console.warn('[qstash] signature made for a different worker; rejected');
+    console.warn(
+      `[qstash] signature made for a different worker; rejected (signed for ${signedSubjectPath(signature) ?? 'unknown'}, received ${new URL(req.url).pathname})`,
+    );
     isValid = false;
   }
   if (!isValid) {

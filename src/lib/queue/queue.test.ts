@@ -172,6 +172,10 @@ describe('signedForPath', () => {
     assert.equal(signedForPath(jwt({ sub: `https://www.uiuxskills.com${path}/` }), path), true);
   });
 
+  it('accepts a base URL that ended in a slash (double slash in the path)', () => {
+    assert.equal(signedForPath(jwt({ sub: `https://design-md-chi.vercel.app/${path}` }), path), true);
+  });
+
   it('rejects a signature made for another worker', () => {
     const other = 'https://uiuxskills.com/api/internal/tasks/generate-companion';
     assert.equal(signedForPath(jwt({ sub: other }), path), false);
