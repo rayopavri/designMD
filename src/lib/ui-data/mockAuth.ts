@@ -9,7 +9,8 @@
  * Public surface:
  *   - useAuth(), useAuthModal(), useAuthStorageSync()
  *   - openAuthModal(), closeAuthModal()
- *   - mockSignInGoogle()      (Google redirect → session cookie; resolves
+ *   - mockSignInGoogle() / mockSignInGithub()
+ *                             (OAuth redirect → session cookie; resolves
  *                              only if the redirect never starts — success
  *                              lands back here after a full page reload)
  *   - clearGoogleSignInError() (dismiss a surfaced redirect failure)
@@ -29,11 +30,11 @@ import {
   signOut as firebaseSignOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { clientAuth, googleProvider } from '@/lib/auth/firebase-client';
+import { clientAuth, githubProvider, googleProvider } from '@/lib/auth/firebase-client';
 import { safeInternalPath } from '@/lib/security/redirects';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 
-export type AuthProvider = 'google' | 'email';
+export type AuthProvider = 'google' | 'github' | 'email';
 
 export interface AuthUser {
   id: string;
@@ -50,8 +51,8 @@ interface State {
   user: AuthUser | null;
   loading: boolean;
   isFirstSignIn: boolean;
-  /** Firebase error code from a Google redirect sign-in that failed after
-   * the browser came back from accounts.google.com (e.g.
+  /** Firebase error code from a Google or GitHub redirect sign-in that
+   * failed after the browser came back from the provider (e.g.
    * `auth/account-exists-with-different-credential`). Cleared once a
    * subscriber (AuthCard) has surfaced it. */
   googleSignInError: string | null;
@@ -112,7 +113,7 @@ function mapServerUser(row: ServerUserRow): AuthUser {
     avatarUrl: row.avatarUrl,
     handle: row.handle,
     preferredTools: row.preferredTools ?? [],
-    provider: row.authProvider === 'google' ? 'google' : 'email',
+    provider: row.authProvider === 'google' || row.authProvider === 'github' ? row.authProvider : 'email',
     createdAt: row.createdAt,
   };
 }
@@ -194,6 +195,10 @@ export function closeAuthModal() {
 }
 
 // --- Session bridge: exchange a Firebase ID token for an httpOnly cookie ---
+// Error code the session endpoint gave for its last refusal (e.g.
+// auth/email-required for a GitHub account with no readable email).
+let lastSessionExchangeError: string | null = null;
+
 async function exchangeIdTokenForSession(firebaseUser: FirebaseUser): Promise<AuthUser | null> {
   const idToken = await firebaseUser.getIdToken();
   const res = await fetch('/api/auth/session', {
@@ -203,8 +208,11 @@ async function exchangeIdTokenForSession(firebaseUser: FirebaseUser): Promise<Au
   });
   if (!res.ok) {
     console.error(`[auth] /api/auth/session rejected the sign-in: status=${res.status}`);
+    const body = (await res.json().catch(() => ({}))) as { code?: unknown };
+    lastSessionExchangeError = typeof body.code === 'string' ? body.code : null;
     return null;
   }
+  lastSessionExchangeError = null;
   const data = (await res.json()) as { user: ServerUserRow };
   return mapServerUser(data.user);
 }
@@ -254,7 +262,7 @@ function ensureInitialized() {
         ? String((err as { code: unknown }).code)
         : 'auth/unknown-error';
     console.error(
-      '[auth] google redirect sign-in failed:',
+      '[auth] OAuth redirect sign-in failed:',
       safeDiagnosticErrorDetail(err),
     );
     setState({ loading: false, googleSignInError: code });
@@ -293,7 +301,10 @@ function ensureInitialized() {
         // failed silently — the page just looked signed out with no
         // indication why. Surface it like any other sign-in failure.
         if (typeof window !== 'undefined') window.sessionStorage.removeItem(GOOGLE_REDIRECT_RETURN_KEY);
-        setState({ loading: false, googleSignInError: 'auth/session-exchange-failed' });
+        setState({
+          loading: false,
+          googleSignInError: lastSessionExchangeError ?? 'auth/session-exchange-failed',
+        });
       }
     }
     // If firebaseUser is null we don't immediately clear — explicit signOut()
@@ -314,7 +325,19 @@ function ensureInitialized() {
 // state changes on their own (the auth modal, which can be open on any
 // page) — pass `undefined` (the default) to skip persisting it and let the
 // browser land back on whatever page initiated sign-in.
-export async function mockSignInGoogle(returnTo?: string | null): Promise<void> {
+export function mockSignInGoogle(returnTo?: string | null): Promise<void> {
+  return signInWithOAuthRedirect('google', returnTo);
+}
+
+// GitHub uses the same redirect flow (and the same /__/auth handler).
+export function mockSignInGithub(returnTo?: string | null): Promise<void> {
+  return signInWithOAuthRedirect('github', returnTo);
+}
+
+async function signInWithOAuthRedirect(
+  kind: 'google' | 'github',
+  returnTo?: string | null,
+): Promise<void> {
   ensureInitialized();
   if (typeof window !== 'undefined') {
     if (returnTo === undefined) {
@@ -331,7 +354,7 @@ export async function mockSignInGoogle(returnTo?: string | null): Promise<void> 
     // The browser navigates to Google here — this call normally never
     // returns in the tab that made it. Completion is handled above, in
     // ensureInitialized(), once the browser comes back.
-    await signInWithRedirect(clientAuth(), googleProvider());
+    await signInWithRedirect(clientAuth(), kind === 'github' ? githubProvider() : googleProvider());
   } catch (err) {
     if (typeof window !== 'undefined') window.sessionStorage.removeItem(GOOGLE_REDIRECT_RETURN_KEY);
     setState({ loading: false });

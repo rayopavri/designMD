@@ -18,6 +18,7 @@ import { type Bundle } from "@/lib/ui-data/bundles";
 import { PreviewPane } from "./PreviewPane";
 import { COMPANION_GIVE_UP_MS } from "@/lib/generator/run-timing";
 import { openAuthModal } from "@/lib/ui-data/mockAuth";
+import { GITHUB_SIGN_IN_ENABLED } from "@/lib/auth/firebase-client";
 import { Lock } from "lucide-react";
 
 export type CompanionTab = "preview" | "design.md" | "companion";
@@ -264,7 +265,7 @@ function GatedFile({
                 Sign in free
               </button>
               <div className="mt-2 text-[10.5px]" style={{ color: MUTED, fontFamily: MONO }}>
-                Google or a one-tap email link · no password
+                {GITHUB_SIGN_IN_ENABLED ? "Google, GitHub or a one-tap email link" : "Google or a one-tap email link"} · no password
               </div>
             </>
           ) : null}

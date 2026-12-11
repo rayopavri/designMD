@@ -19,7 +19,7 @@ export interface FirebaseUserInput {
   emailVerified: boolean;
   displayName: string | null;
   avatarUrl: string | null;
-  authProvider: 'google' | 'email';
+  authProvider: 'google' | 'github' | 'email';
 }
 
 function nameFromEmail(email: string): string {
