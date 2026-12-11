@@ -345,8 +345,10 @@ export async function scrapeUrlSmart(
 
   // Step 3: Batch-scrape the picked subpages in parallel (markdown only).
   // Firecrawl Hobby supports 5 concurrent scrapes and the primary is done,
-  // so MAX_SUBPAGES (4) fit at once. Per-page server timeout is 8s; the 15s
-  // wrapper covers polling + transport overhead.
+  // so MAX_SUBPAGES (4) fit at once. Per-page server timeout is 8s. The SDK
+  // reads pollInterval and timeout in SECONDS (an earlier 750 meant one poll
+  // every 12.5 minutes, so this step never returned a page): poll every second,
+  // let the SDK stop at 18s, and keep the 20s wrapper as a backstop.
   const typeByPath = new Map(picked.map((p) => [new URL(p.url).pathname.replace(/\/$/, ''), p.type]));
   let subpages: Array<{ type: string; path: string; markdown: string }> = [];
   const batchStart = Date.now();
@@ -361,10 +363,11 @@ export async function scrapeUrlSmart(
               onlyMainContent: true,
               timeout: 8_000,
             },
-            pollInterval: 750,
+            pollInterval: 1,
+            timeout: 18,
           },
         ),
-      15_000,
+      20_000,
       `firecrawl batchScrape(${picked.length})`,
     );
     subpages = (batch.data ?? [])

@@ -31,6 +31,7 @@
  *   cp .env.local ../designmd-before/ && cd ../designmd-before && pnpm install
  *   pnpm bench --label before   (then copy bench-results/before.json back)
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { config } from 'dotenv';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -120,18 +121,17 @@ function parsePerf(line: string): PerfLine | null {
 const num = (v: string | undefined) => (v === undefined || v === '' ? undefined : Number(v));
 
 /**
- * perf() writes through console.log. With concurrency > 1 lines from sites
- * would interleave, so each site runs with its own collector and the global
- * hook routes lines to whichever site is active. Concurrency > 1 therefore
- * attributes perf lines approximately; use 1 for exact token numbers.
+ * perf() writes through console.log. Each site runs inside its own async
+ * context, so a line goes only to the site whose work produced it, also with
+ * concurrency > 1.
  */
-let activeCollectors: PerfLine[][] = [];
+const siteContext = new AsyncLocalStorage<PerfLine[]>();
 const originalLog = console.log.bind(console);
 console.log = (...args: unknown[]) => {
   const first = typeof args[0] === 'string' ? args[0] : '';
   const parsed = parsePerf(first);
   if (parsed) {
-    for (const c of activeCollectors) c.push(parsed);
+    siteContext.getStore()?.push(parsed);
     return;
   }
   originalLog(...args);
@@ -153,8 +153,7 @@ async function runSite(url: string): Promise<SiteResult> {
   const analysis = await import('../src/lib/generator/measure-analysis').catch(() => null);
   const confidence = await import('../src/lib/generator/verify-confidence').catch(() => null);
 
-  const perfLines: PerfLine[] = [];
-  activeCollectors.push(perfLines);
+  const perfLines: PerfLine[] = siteContext.getStore() ?? [];
   const result: SiteResult = { url, ok: false, ms: { total: 0 }, tokens: {}, perf: perfLines };
   const t0 = Date.now();
   let step = 'scrape';
@@ -253,7 +252,6 @@ async function runSite(url: string): Promise<SiteResult> {
     result.error = err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300);
   } finally {
     result.ms.total = Date.now() - t0;
-    activeCollectors = activeCollectors.filter((c) => c !== perfLines);
   }
 
   const ex = perfLines.find((p) => /^extract\.(gemini|openrouter)$/.test(p.stage) && p.outcome === 'ok');
@@ -276,7 +274,7 @@ async function runAll(urls: string[], concurrency: number): Promise<SiteResult[]
     while (next < urls.length) {
       const i = next++;
       originalLog(`→ [${i + 1}/${urls.length}] ${urls[i]}`);
-      results[i] = await runSite(urls[i]);
+      results[i] = await siteContext.run([], () => runSite(urls[i]));
       const r = results[i];
       originalLog(
         r.ok
@@ -405,7 +403,12 @@ async function main() {
   originalLog(`\nSaved ${file} (DESIGN.md files in bench-results/designs/${label}/)`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main().then(
+  // An SDK keep-alive or poll can hold the event loop open after the results
+  // are saved; the benchmark is done at this point.
+  () => process.exit(0),
+  (err) => {
+    console.error(err);
+    process.exit(1);
+  },
+);

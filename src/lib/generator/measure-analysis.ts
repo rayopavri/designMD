@@ -884,7 +884,8 @@ export function optionalSections(f: Pick<AuthorFacts, 'motion' | 'breakpoints' |
   }
   if (f.breakpoints.length > 0 || f.fluidType) out.push('Responsive');
   const a = f.accessibility;
-  if (a.contrast.length > 0 || a.focusVisible !== null || a.smallTargets !== null) out.push('Accessibility');
+  // Contrast is the core of the section; without measured pairs it has little to say.
+  if (a.contrast.length > 0) out.push('Accessibility');
   const b = f.brandAssets;
   if (b && (b.themeColors.length > 0 || b.ogImage || b.socials.length > 0 || b.hasManifest)) out.push('Brand Assets & Channels');
   return out;
