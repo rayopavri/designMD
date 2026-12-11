@@ -48,6 +48,8 @@ export interface DetailRow extends ListRow {
   reviewNotes: string | null;
   accessibilityNotes: string | null;
   sourceUrl: string | null;
+  /** True for upload-mode skills whose original image is kept (re-runnable). */
+  hasUploadSource?: boolean;
   previewImageUrl: string | null;
   coverageColors: number | null;
   coverageTypography: number | null;

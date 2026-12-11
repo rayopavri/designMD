@@ -12,7 +12,7 @@
  */
 import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, categories, users } from '@/lib/db/schema';
@@ -69,6 +69,8 @@ const DETAIL_COLUMNS = {
   brandColor: bundles.brandColor,
   sourceDomain: bundles.sourceDomain,
   sourceUrl: bundles.sourceUrl,
+  // Upload-mode skills can be re-run from their kept original image.
+  hasUploadSource: sql<boolean>`${bundles.sourceImagePath} IS NOT NULL`,
   authorName: bundles.authorName,
   // Creator attribution — distinct from authorName (which is the scraped
   // site's own attribution). Null for anonymously-generated bundles.

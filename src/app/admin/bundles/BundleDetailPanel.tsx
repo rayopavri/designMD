@@ -261,6 +261,9 @@ export function BundleDetailPanel({
 
   const [showRerunPanel, setShowRerunPanel] = useState(false);
   const [rerunFeedback, setRerunFeedback] = useState("");
+  // A site to scrape again, or (upload-made skills) the kept original image.
+  const canRerun =
+    Boolean(detail.sourceUrl && !detail.sourceUrl.startsWith("upload://")) || Boolean(detail.hasUploadSource);
   const [showRejectPanel, setShowRejectPanel] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
 
@@ -737,7 +740,7 @@ export function BundleDetailPanel({
             </button>
           ) : null}
 
-          {detail.sourceUrl && !detail.sourceUrl.startsWith("upload://") ? (
+          {canRerun ? (
             <button
               type="button"
               onClick={() => setShowRerunPanel((v) => !v)}
@@ -888,7 +891,7 @@ export function BundleDetailPanel({
           </div>
         ) : null}
 
-        {showRerunPanel && detail.sourceUrl && !detail.sourceUrl.startsWith("upload://") ? (
+        {showRerunPanel && canRerun ? (
           <div
             className="rounded-lg border p-3 flex flex-col gap-2.5"
             style={{ borderColor: `${CYAN}55`, background: SURFACE_2 }}
