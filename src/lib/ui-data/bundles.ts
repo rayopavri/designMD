@@ -1,4 +1,5 @@
 import type { ParsedProvenance } from "@/lib/ai/provenance";
+import type { ParsedTokens } from "@/lib/ui-data/parse-design-md";
 export type SectionCoverage = {
   colors: number;
   typography: number;
@@ -32,8 +33,17 @@ export type Bundle = {
   version: string;
   worksWith: ("Claude" | "Cursor" | "Lovable" | "Figma Make")[];
   tags: string[];
+  /** The full DESIGN.md, or only its first lines when `gated`. */
   designMd: string;
+  /** Empty when `gated`. */
   companionPrompt: string;
+  /** True for a signed-out viewer: designMd is a teaser, the companion prompt
+   * is withheld, and copy/download need sign-in (see `@/lib/bundles/gate`). */
+  gated?: boolean;
+  /** Line count of the full DESIGN.md, sent with a gated bundle. */
+  designMdLineCount?: number;
+  /** Preview tokens parsed on the server from the full DESIGN.md (gated only). */
+  previewTokens?: ParsedTokens;
   scores: { label: string; score: number }[];
   /** Optional advisory shown on bundle detail when the source brand has
    * WCAG-failing contrast pairs. Format: one-line summary followed by

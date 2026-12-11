@@ -34,8 +34,12 @@ function firebaseErrorCode(err: unknown): string | null {
   return err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : null;
 }
 
-function deriveProvider(firebaseProvider: string | undefined): 'google' | 'email' {
-  if (firebaseProvider === 'google.com') return 'google';
+/** The method used for THIS sign-in, from the verified token's
+ * `firebase.sign_in_provider` (providerData order is not reliable once an
+ * account has more than one provider linked). */
+function deriveProvider(signInProvider: string | undefined): 'google' | 'github' | 'email' {
+  if (signInProvider === 'google.com') return 'google';
+  if (signInProvider === 'github.com') return 'github';
   // password, emailLink, custom etc. all map to "email"
   return 'email';
 }
@@ -92,16 +96,22 @@ export async function POST(req: NextRequest) {
     console.error('[auth/session] Firebase user lookup failed:', safeDiagnosticErrorDetail(err));
     return NextResponse.json({ error: 'auth_unavailable' }, { status: 503 });
   }
-  const providerId = firebaseUser.providerData[0]?.providerId;
+  // Every account needs an email (users.email is unique and not null). A
+  // GitHub account can have no verified email Firebase can read; refuse it
+  // with a code the sign-in card explains, instead of storing ''.
+  const email = firebaseUser.email ?? decoded.email ?? null;
+  if (!email) {
+    return NextResponse.json({ error: 'email_required', code: 'auth/email-required' }, { status: 400 });
+  }
   let user;
   try {
     user = await upsertUserFromFirebase({
       firebaseUid: decoded.uid,
-      email: firebaseUser.email ?? decoded.email ?? '',
+      email,
       emailVerified: firebaseUser.emailVerified,
       displayName: firebaseUser.displayName ?? null,
       avatarUrl: firebaseUser.photoURL ?? null,
-      authProvider: deriveProvider(providerId),
+      authProvider: deriveProvider(decoded.firebase?.sign_in_provider),
     });
   } catch (err) {
     if (isAccountLinkRequiredError(err)) {

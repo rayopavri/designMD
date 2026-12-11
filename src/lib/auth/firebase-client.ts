@@ -1,6 +1,6 @@
 /**
  * Firebase Web SDK singleton (browser).
- * Used for Google popup sign-in and email link (passwordless) sign-in.
+ * Used for Google/GitHub redirect sign-in and email link (passwordless) sign-in.
  *
  * Pages that import this MUST be client components (`"use client"`).
  */
@@ -9,6 +9,7 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
+  GithubAuthProvider,
   GoogleAuthProvider,
   type Auth,
   setPersistence,
@@ -49,3 +50,13 @@ export function googleProvider(): GoogleAuthProvider {
   provider.setCustomParameters({ prompt: 'select_account' });
   return provider;
 }
+
+export function githubProvider(): GithubAuthProvider {
+  const provider = new GithubAuthProvider();
+  // Needed to read a private (but verified) primary email.
+  provider.addScope('user:email');
+  return provider;
+}
+
+/** GitHub sign-in shows only once it is set up in Firebase (see AGENTS.md). */
+export const GITHUB_SIGN_IN_ENABLED = process.env.NEXT_PUBLIC_GITHUB_SIGNIN === 'true';

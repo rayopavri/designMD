@@ -1,13 +1,18 @@
 /**
  * GET /library/[slug]/raw
  *
- * The clean-markdown representation of a published design skill: the DESIGN.md
- * spec plus its companion prompt, wrapped in a small metadata header. This is
+ * The clean-markdown summary of a published design skill: a small metadata
+ * header plus the opening lines of its DESIGN.md. This is
  * the endpoint AI crawlers/agents (and the `text/markdown` alternate on the
  * detail page + llms.txt) point at — plain text, no JS, trivially ingestible
  * and citable. Only published bundles are served; drafts 404.
+ *
+ * Always the signed-out version (the DESIGN.md teaser, no companion prompt):
+ * one public, cacheable URL must never carry two versions. Signed-in people
+ * get the full files from the detail page. See `@/lib/bundles/gate`.
  */
 import { getVisibleBundleBySlug } from '@/lib/db/queries/bundles';
+import { designMdTeaser } from '@/lib/bundles/gate';
 
 // Refresh hourly; the underlying spec changes infrequently.
 export const revalidate = 3600;
@@ -51,15 +56,17 @@ export async function GET(_req: Request, ctx: RouteContext) {
   const sections = [header, '', '---', ''];
 
   if (bundle.designMd) {
-    sections.push(bundle.designMd.trim(), '');
+    const lineCount = bundle.designMd.trim().split('\n').length;
+    sections.push(
+      designMdTeaser(bundle.designMd.trim()),
+      '',
+      '---',
+      '',
+      `_This is the opening of a ${lineCount}-line DESIGN.md. The full spec and its companion prompt are free with an account: sign in at ${canonical}_`,
+      '',
+    );
   } else {
     sections.push('_The DESIGN.md for this skill is still being generated._', '');
-  }
-
-  // Only a finished companion: a pending or failed one still holds the
-  // placeholder text, which must never reach an AI tool as if it were real.
-  if (bundle.companionPrompt && bundle.companionStatus === 'ready') {
-    sections.push('---', '', '## Companion prompt', '', bundle.companionPrompt.trim(), '');
   }
 
   const body = sections.join('\n');

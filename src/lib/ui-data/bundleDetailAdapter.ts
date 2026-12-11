@@ -4,10 +4,9 @@
  *
  * Extracted from the (client-only) useBundleDetail hook so the bundle detail
  * Server Component can convert the bundle on the server and hand it to the
- * client as `initialItem`. That makes the first HTML payload contain the full
- * DESIGN.md, companion prompt, palette, and coverage — the content Google
- * indexes and (critically) the content AI crawlers see, since they don't run
- * JavaScript and previously received only a "Fetching…" placeholder.
+ * client as `initialItem`. That makes the first HTML payload contain the
+ * metadata, palette, coverage and (because the server page is the same for
+ * everyone) the signed-out teaser of the DESIGN.md — see `@/lib/bundles/gate`.
  *
  * No 'use client' directive — see the note in bundleListAdapter.ts.
  */
@@ -20,8 +19,9 @@ import {
   TYPE_META,
 } from '@/lib/ui-data/items';
 import type { Bundle as UiBundle, SectionCoverage } from '@/lib/ui-data/bundles';
+import type { GateFields } from '@/lib/bundles/gate';
 
-export interface ApiBundleDetail {
+export interface ApiBundleDetail extends GateFields {
   id: string;
   slug: string;
   title: string;
@@ -250,6 +250,9 @@ export function detailToBundleItem(row: ApiBundleDetail): BundleItem {
     designMd: row.designMd ?? '',
     provenance: parseProvenance(row.designMd) ?? undefined,
     companionPrompt: row.companionPrompt,
+    gated: row.gated === true,
+    designMdLineCount: row.designMdLineCount,
+    previewTokens: row.previewTokens,
     scores: [],
     accessibilityNotes: row.accessibilityNotes ?? undefined,
     companionStatus:
