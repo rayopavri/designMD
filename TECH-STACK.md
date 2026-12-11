@@ -44,7 +44,7 @@ Only Vercel is on a paid tier (Pro, for the raised function limits); everything 
 - Icon set. Used throughout the admin + library + home UI.
 
 ### Drizzle ORM
-- Type-safe SQL. Schema lives at `src/lib/db/schema.ts` — 16 tables, 7 enums, 7 triggers.
+- Type-safe SQL. Schema lives at `src/lib/db/schema.ts` — 17 tables, 7 enums, 7 triggers.
 - Driver: `postgres-js` against the Supabase transaction pooler (port 6543). `src/lib/db/client.ts` sets `prepare: false` automatically when the URL contains `:6543` because PgBouncer transaction mode forbids prepared statements. SSL is required even in local dev (only skipped for `localhost`/`127.0.0.1`).
 - `@neondatabase/serverless` is not a declared runtime dependency; it remains in the lockfile only through Drizzle's optional peer graph.
 

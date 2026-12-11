@@ -6,7 +6,8 @@
 import 'server-only';
 import { and, asc, count, desc, gte, inArray, isNull, lt, sql, type SQL, type AnyColumn } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
-import { bundleVotes, bundles, userFavorites, users } from '@/lib/db/schema';
+import { bundleEvents, bundleVotes, bundles, userFavorites, users } from '@/lib/db/schema';
+import { isMissingTable } from '@/lib/db/queries/bundle-events';
 import { isWithin, type DateRange } from '@/lib/admin/date-range';
 
 export interface AdminBundleRow {
@@ -47,6 +48,12 @@ export interface AdminUserRow {
 }
 
 export interface AdminDashboardData {
+  /**
+   * True when downloads and copies match the period: all time, or dated
+   * events. False when a period is set but the bundle_events table does not
+   * exist yet, so they fall back to lifetime totals.
+   */
+  usageDated: boolean;
   users: AdminUserRow[];
   /** users: accounts listed; signUps: accounts created in the range. */
   totals: Totals & { users: number; signUps: number };
@@ -130,6 +137,35 @@ export async function getAdminDashboard(range: DateRange): Promise<AdminDashboar
           .groupBy(bundleVotes.bundleId),
       ])
     : [[], []];
+  // With a period, downloads and copies come from the dated events; all
+  // time, from the lifetime counters (which also hold pre-tracking counts).
+  const ranged = Boolean(range.start || range.end);
+  let usage: Map<string, { downloads: number; copies: number }> | null = null;
+  let usageDated = !ranged;
+  if (ranged && ids.length) {
+    try {
+      const rows = await db
+        .select({
+          bundleId: bundleEvents.bundleId,
+          downloads: sql<number>`count(*) filter (where ${bundleEvents.kind} <> 'copy')`.mapWith(Number),
+          copies: sql<number>`count(*) filter (where ${bundleEvents.kind} = 'copy')`.mapWith(Number),
+        })
+        .from(bundleEvents)
+        .where(and(inArray(bundleEvents.bundleId, ids), inRange(bundleEvents.createdAt, range)))
+        .groupBy(bundleEvents.bundleId);
+      usage = new Map(rows.map((r) => [r.bundleId, { downloads: r.downloads, copies: r.copies }]));
+      usageDated = true;
+    } catch (err) {
+      if (!isMissingTable(err)) throw err;
+    }
+  } else if (ranged) {
+    usageDated = true;
+  }
+  const downloadsOf = (b: { id: string; downloadCount: number }) =>
+    usage ? (usage.get(b.id)?.downloads ?? 0) : ranged && usageDated ? 0 : b.downloadCount;
+  const copiesOf = (b: { id: string; copyCount: number }) =>
+    usage ? (usage.get(b.id)?.copies ?? 0) : ranged && usageDated ? 0 : b.copyCount;
+
   const likes = new Map(likeRows.map((r) => [r.bundleId, Number(r.n)]));
   const votes = new Map(voteRows.map((r) => [r.bundleId, { n: Number(r.n), worked: r.worked }]));
 
@@ -142,8 +178,8 @@ export async function getAdminDashboard(range: DateRange): Promise<AdminDashboar
       title: b.title,
       status: b.status,
       sourceDomain: b.sourceDomain,
-      downloadCount: b.downloadCount,
-      copyCount: b.copyCount,
+      downloadCount: downloadsOf(b),
+      copyCount: copiesOf(b),
       likeCount: likes.get(b.id) ?? 0,
       voteCount: votes.get(b.id)?.n ?? 0,
       workedVoteCount: votes.get(b.id)?.worked ?? 0,
@@ -191,5 +227,5 @@ export async function getAdminDashboard(range: DateRange): Promise<AdminDashboar
   const all = sumTotals(result.flatMap((u) => u.bundles));
   const signUps = userRows.filter((u) => isWithin(u.createdAt, range)).length;
 
-  return { users: result, totals: { users: listedUsers, signUps, ...all } };
+  return { users: result, usageDated, totals: { users: listedUsers, signUps, ...all } };
 }

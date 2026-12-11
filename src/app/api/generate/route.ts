@@ -21,12 +21,13 @@
  *     stored on the job row as base64 so the worker can read them.
  */
 import { createHash } from 'node:crypto';
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, after, type NextRequest } from 'next/server';
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { getCurrentUser } from '@/lib/auth/session';
+import { recordRefusal } from '@/lib/db/queries/abuse-signals';
 import { getOrCreateAnonToken, attachAnonToken } from '@/lib/auth/anon-token';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { normalizeUrl } from '@/lib/generator/url';
@@ -119,16 +120,20 @@ export async function POST(req: NextRequest) {
       if (rl.dailyRunCounted) dailyRunCounted = true;
       if (rl.ok) return null;
       if (rl.closed) {
+        const closed = rl.closed;
+        after(() => recordRefusal({ signal: closed === 'paused' ? 'paused' : 'daily_limit', userId, tier: rl.tier }));
         return NextResponse.json(
           { error: rl.closed === 'paused' ? 'generation_paused' : 'daily_limit_reached' },
           { status: 503 },
         );
       }
       if (rl.unavailable) return NextResponse.json({ error: 'rate_limit_unavailable' }, { status: 503 });
+      const reason = rateLimitReason(rl, userId);
+      after(() => recordRefusal({ signal: 'rate_limited', userId, tier: rl.tier, reason }));
       return NextResponse.json(
         {
           error: 'rate_limited',
-          reason: rateLimitReason(rl, userId),
+          reason,
           message: rateLimitMessage(rl, userId),
           retryAfter: rl.retryAfter,
           limit: rl.limit,

@@ -11,6 +11,7 @@ import { BORDER_SOFT, INK, MONO, MUTED, SUB, VIOLET } from "@/lib/ui-data/tokens
 import { type BundleItem } from "@/lib/ui-data/items";
 import { useToolPref } from "@/lib/ui-data/useToolPref";
 import { downloadBundleZip } from "@/lib/ui-data/bundleZip";
+import { trackBundleEvent } from "@/lib/ui-data/trackBundleEvent";
 import { useBundleDetail } from "@/hooks/useBundleDetail";
 import { openAuthModal, useAuth } from "@/lib/ui-data/mockAuth";
 import { HeroScreenshot } from "./_sections/HeroScreenshot";
@@ -173,6 +174,7 @@ function BundleView({ item }: { item: BundleItem }) {
   async function copyText(text: string, kind: "spec" | "prompt") {
     try {
       await navigator.clipboard.writeText(text);
+      trackBundleEvent(slug, "copy");
       if (kind === "spec") {
         setCopiedSpec(true);
         setTimeout(() => setCopiedSpec(false), 2000);
@@ -201,6 +203,7 @@ function BundleView({ item }: { item: BundleItem }) {
         companionMd: bundle.companionStatus === "ready" ? bundle.companionPrompt : null,
         tool,
       });
+      trackBundleEvent(slug, "download");
     } finally {
       setZipping(false);
     }
@@ -245,7 +248,14 @@ function BundleView({ item }: { item: BundleItem }) {
         </div>
       </section>
 
-      <CompanionSection bundle={bundle} tab={tab} setTab={setTab} n={companionN} signedIn={!!user} />
+      <CompanionSection
+        bundle={bundle}
+        tab={tab}
+        setTab={setTab}
+        n={companionN}
+        signedIn={!!user}
+        onCopied={() => trackBundleEvent(slug, "copy")}
+      />
 
       {showInstall && !gated ? (
         <InstallSection

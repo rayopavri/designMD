@@ -50,7 +50,7 @@ whole app). Also just load the live site and confirm bundles still appear.
 select current_user, (select count(*) from bundles) as bundle_rows;
 ```
 
-**2. Confirm RLS is on for all 16 tables** (every row should be `true`):
+**2. Confirm RLS is on for all 17 tables** (every row should be `true`):
 
 ```sql
 select relname, relrowsecurity

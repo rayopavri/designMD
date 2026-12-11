@@ -80,7 +80,7 @@ does not affect Firecrawl or the direct Anthropic companion worker.
 
 ## Database
 
-Supabase Postgres 17 via Drizzle ORM. Schema at `src/lib/db/schema.ts` — 16 tables, 7 enums, and 7 triggers (vote counting, slug uniqueness, etc.). Row Level Security is enabled on every table (deny-by-default, no policies); the app connects as the table-owner role and bypasses it, so RLS is transparent to the app. See `docs/DATABASE-SECURITY.md`.
+Supabase Postgres 17 via Drizzle ORM. Schema at `src/lib/db/schema.ts` — 17 tables, 7 enums, and 7 triggers (vote counting, slug uniqueness, etc.). Row Level Security is enabled on every table (deny-by-default, no policies); the app connects as the table-owner role and bypasses it, so RLS is transparent to the app. See `docs/DATABASE-SECURITY.md`.
 
 **Critical:** the connection uses the transaction pooler (port 6543). `src/lib/db/client.ts` disables prepared statements when the URL contains `:6543` because PgBouncer transaction mode forbids them. Do not remove that toggle.
 

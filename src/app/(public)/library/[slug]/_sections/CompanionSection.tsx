@@ -33,12 +33,15 @@ export function CompanionSection({
   setTab,
   n,
   signedIn,
+  onCopied,
 }: {
   bundle: Bundle;
   tab: CompanionTab;
   setTab: (t: CompanionTab) => void;
   n: string;
   signedIn: boolean;
+  /** A file was copied from a reader panel (usage tracking). */
+  onCopied?: () => void;
 }) {
   const gated = bundle.gated === true;
   // Only private drafts made from a URL can be re-run (owner-actions.ts).
@@ -113,6 +116,7 @@ export function CompanionSection({
                 title={`${bundle.name.toLowerCase()} / design.md`}
                 language="yaml"
                 source={bundle.designMd}
+                onCopied={onCopied}
                 rightMeta={
                   <>
                     <span>{bundle.tokens.toLocaleString()} tokens</span>
@@ -134,6 +138,7 @@ export function CompanionSection({
                 title={`${bundle.name.toLowerCase()} / companion.md`}
                 language="md"
                 source={bundle.companionPrompt}
+                onCopied={onCopied}
                 rightMeta={
                   <span className="inline-flex items-center gap-1.5" style={{ color: INK }}>
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: VIOLET }} />

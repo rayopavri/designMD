@@ -362,6 +362,31 @@ export const userFavorites = pgTable(
 ).enableRLS();
 
 // ============================================================
+// BUNDLE EVENTS (downloads, copies, exports — dated, for the admin dashboard)
+// ============================================================
+
+export const bundleEvents = pgTable(
+  'bundle_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bundleId: uuid('bundle_id')
+      .notNull()
+      .references(() => bundles.id, { onDelete: 'cascade' }),
+    // Who did it, when signed in. Kept (as null) when the account is deleted.
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    // download: the .zip; copy: DESIGN.md or companion copied; export: a
+    // Tailwind / DTCG export from /api/bundles/[slug]/export.
+    kind: text('kind').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('chk_bundle_event_kind', sql`${table.kind} IN ('download','copy','export')`),
+    index('idx_bundle_events_bundle').on(table.bundleId, table.createdAt),
+    index('idx_bundle_events_created').on(table.createdAt),
+  ],
+).enableRLS();
+
+// ============================================================
 // COLLECTIONS
 // ============================================================
 

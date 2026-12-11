@@ -46,3 +46,30 @@ export function lastDays(days: number, today = new Date()): { from: string; to: 
   const from = new Date(Date.parse(`${to}T00:00:00.000Z`) - (days - 1) * DAY_MS).toISOString().slice(0, 10);
   return { from, to };
 }
+
+/** Longest daily chart; longer periods are shown week by week. */
+const MAX_DAILY_POINTS = 92;
+/** All time: chart the last 90 days. */
+const DEFAULT_TREND_DAYS = 90;
+
+/**
+ * The buckets the trend chart covers: the selected period (an open end is
+ * clipped to today, an open start to 90 days back), by day, or by week
+ * (weeks start Monday, as Postgres date_trunc does) when that is long.
+ */
+export function trendWindow(
+  range: Pick<DateRange, "start" | "end">,
+  now = new Date(),
+): { start: Date; end: Date; bucket: "day" | "week"; days: string[] } {
+  const todayStart = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+  const end = range.end ? Math.min(range.end.getTime(), todayStart + DAY_MS) : todayStart + DAY_MS;
+  const start = range.start ? range.start.getTime() : end - DEFAULT_TREND_DAYS * DAY_MS;
+  const bucket = (end - start) / DAY_MS > MAX_DAILY_POINTS ? "week" : "day";
+
+  // Weeks start on Monday, matching Postgres date_trunc('week').
+  const first = bucket === "week" ? start - ((new Date(start).getUTCDay() + 6) % 7) * DAY_MS : start;
+  const step = bucket === "week" ? 7 * DAY_MS : DAY_MS;
+  const days: string[] = [];
+  for (let t = first; t < end; t += step) days.push(new Date(t).toISOString().slice(0, 10));
+  return { start: new Date(first), end: new Date(Math.max(end, first)), bucket, days };
+}

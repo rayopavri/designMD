@@ -77,6 +77,7 @@ export function CodePanel({
   rightMeta,
   highlights,
   onCopyOverride,
+  onCopied,
 }: {
   title: string;
   language?: string;
@@ -86,6 +87,8 @@ export function CodePanel({
   /** When provided, intercepts the header copy button instead of writing
    * `source` to the clipboard. Used to gate copy for signed-out users. */
   onCopyOverride?: () => void;
+  /** Called after `source` was copied (usage tracking). */
+  onCopied?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const lines = useMemo(() => source.split("\n"), [source]);
@@ -97,6 +100,7 @@ export function CodePanel({
     }
     try {
       await navigator.clipboard.writeText(source);
+      onCopied?.();
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {

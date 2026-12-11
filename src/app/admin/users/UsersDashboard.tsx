@@ -6,6 +6,9 @@ import { ChevronDown, ChevronRight, Download, Search } from "lucide-react";
 import { dashboardCsv } from "./dashboard-csv";
 import { DateRangeBar } from "./DateRangeBar";
 import { HealthPanels } from "./HealthPanels";
+import { InsightPanels } from "./InsightPanels";
+import { TrendCharts } from "./TrendCharts";
+import type { Conversion, QualityReview, Refusals, Trends } from "@/lib/db/queries/admin-insights";
 import type { ActiveUsers, GenerationHealth } from "@/lib/db/queries/admin-health";
 import type { AdminDashboardData, AdminUserRow } from "@/lib/db/queries/admin-dashboard";
 import {
@@ -73,12 +76,14 @@ export function UsersDashboard({
   data,
   health,
   active,
+  insights,
   from,
   to,
 }: {
   data: AdminDashboardData;
   health: GenerationHealth;
   active: ActiveUsers;
+  insights: { conversion: Conversion; quality: QualityReview; refusals: Refusals; trends: Trends };
   from: string | null;
   to: string | null;
 }) {
@@ -132,23 +137,32 @@ export function UsersDashboard({
       <DateRangeBar key={`${from}|${to}`} from={from} to={to} />
       {periodLabel ? (
         <p className="mt-2 text-[12px]" style={{ color: MUTED }}>
-          {periodLabel} (UTC): sign-ups and designs generated in this period, and likes and votes those
-          designs got in it. Downloads and copies are all-time totals for those designs, because the app
-          doesn&apos;t record when each one happened.
+          {periodLabel} (UTC): sign-ups and designs generated in this period, and the likes, votes,
+          downloads and copies those designs got in it.
+          {data.usageDated
+            ? " Downloads and copies are dated from the release that started recording them."
+            : " Downloads and copies are all-time totals (*) until the database update that dates them is run."}
         </p>
       ) : null}
 
       <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         <Stat label={ranged ? "Sign-ups" : "Users"} value={data.totals.signUps} />
         <Stat label="DESIGN.md" value={data.totals.bundles} />
-        <Stat label={ranged ? "Downloads*" : "Downloads"} value={data.totals.downloads} />
-        <Stat label={ranged ? "Copies*" : "Copies"} value={data.totals.copies} />
+        <Stat label={ranged && !data.usageDated ? "Downloads*" : "Downloads"} value={data.totals.downloads} />
+        <Stat label={ranged && !data.usageDated ? "Copies*" : "Copies"} value={data.totals.copies} />
         <Stat label="Likes" value={data.totals.likes} />
         <Stat label="Worked votes" value={data.totals.workedVotes} />
         <Stat label="All votes" value={data.totals.votes} />
       </div>
 
       <HealthPanels health={health} active={active} ranged={ranged} />
+      <InsightPanels
+        conversion={insights.conversion}
+        quality={insights.quality}
+        refusals={insights.refusals}
+        ranged={ranged}
+      />
+      <TrendCharts trends={insights.trends} />
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <label

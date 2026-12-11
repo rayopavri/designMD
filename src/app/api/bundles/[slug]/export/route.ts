@@ -16,6 +16,8 @@ import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
 import { requireAuth } from '@/lib/auth/session';
+import { recordBundleEvent } from '@/lib/db/queries/bundle-events';
+import { after } from 'next/server';
 
 export const runtime = 'nodejs';
 
@@ -28,8 +30,9 @@ const QuerySchema = z.object({
 });
 
 export async function GET(req: NextRequest, ctx: RouteContext) {
+  let user;
   try {
-    await requireAuth();
+    user = await requireAuth();
   } catch (res) {
     if (res instanceof Response) return NextResponse.json({ error: 'Sign in to export' }, { status: 401 });
     throw res;
@@ -54,6 +57,7 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
 
   const [bundle] = await db
     .select({
+      id: bundles.id,
       slug: bundles.slug,
       designMd: bundles.designMd,
       status: bundles.status,
@@ -65,6 +69,11 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
   if (!bundle || !bundle.designMd) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
+
+  // Counted for the admin dashboard once the response is sent (never throws).
+  const viewerId = user.id;
+  const bundleId = bundle.id;
+  after(() => recordBundleEvent({ bundleId, userId: viewerId, kind: 'export' }));
 
   // Lint to get the resolved DesignSystemState + tailwindConfig.
   const mod = await import('@google/design.md/linter');
