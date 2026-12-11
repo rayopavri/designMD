@@ -593,12 +593,26 @@ function majority(cases: Array<CaseStyle | null>): CaseStyle | 'mixed' {
 
 const EMOJI = /\p{Extended_Pictographic}/gu;
 
+// Whole-label matches only, so a product CTA that mentions cookies or consent
+// (e.g. "Try Cookiebot", "Automate consent workflows") is kept.
+const CHROME_CTA =
+  /^(?:skip (?:to )?(?:the )?(?:main )?(?:content|main|navigation|nav)(?:\s*[→»›>])?$|(?:accept|reject|decline|allow|deny|manage|customi[sz]e)(?: all| only)?(?: necessary| essential| optional)? cookies?$|cookies? (?:settings|preferences|policy|choices)$|(?:consent|privacy) (?:settings|preferences|choices)$)/i;
+// A bare "Accept all" / "Reject all" is a consent control only next to a
+// cookie or consent control, not next to any CTA that mentions privacy.
+const BARE_CONSENT = /^(?:accept|reject|decline|allow) all$/i;
+const isConsentControl = (t: string) => CHROME_CTA.test(t) && !/^skip\b/i.test(t);
+
 export function analyzeCopy(copy: PageMeasurement['copy']): CopyFacts | null {
   if (!copy) return null;
   // A "CTA" whose text is also a nav link is navigation (older measurements
   // and sites whose menus aren't in <nav> still collect these as buttons).
+  // Skip links and cookie/consent controls are site chrome, not brand CTAs.
   const navText = new Set(copy.nav.map((n) => n.trim().toLowerCase()));
-  const ctas = copy.ctas.filter((c) => !navText.has(c.trim().toLowerCase()));
+  const consentContext = copy.ctas.some((c) => isConsentControl(c.trim()));
+  const ctas = copy.ctas.filter((c) => {
+    const t = c.trim();
+    return !navText.has(t.toLowerCase()) && !CHROME_CTA.test(t) && !(consentContext && BARE_CONSENT.test(t));
+  });
   if (copy.headings.length === 0 && ctas.length === 0) return null;
   const headings = copy.headings.map((h) => h.text);
   const sentences = copy.paragraphs.flatMap((p) => p.split(/(?<=[.!?])\s+/)).filter((s) => s.split(/\s+/).length >= 4);

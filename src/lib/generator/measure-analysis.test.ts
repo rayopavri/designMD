@@ -177,15 +177,27 @@ test('analyzeCopy reports voice facts with quotes', () => {
   assert.equal(analyzeCopy({ headings: [], ctas: [], nav: [], paragraphs: [] }), null);
 });
 
-test('analyzeCopy drops CTAs that are really nav links', () => {
+test('analyzeCopy drops CTAs that are really nav links, skip links or cookie controls', () => {
   const c = analyzeCopy({
     headings: [{ level: 1, text: 'Plan and build products' }],
-    ctas: ['Product', 'Resources', 'Get started', 'Contact sales'],
+    ctas: ['Skip to content →', 'Product', 'Resources', 'Get started', 'Cookie settings', 'Accept all cookies', 'Reject all', 'Skip to main content', 'Skip to the good part', 'Try Cookiebot', 'Automate consent workflows', 'Contact sales'],
     nav: ['Product', 'resources', 'Pricing'],
     paragraphs: [],
   });
-  assert.deepEqual(c?.quotes.ctas, ['Get started', 'Contact sales']);
-  assert.deepEqual(c?.ctaVerbs, ['get', 'contact']);
+  // Product CTAs that merely mention cookies or consent are kept.
+  assert.deepEqual(c?.quotes.ctas, ['Get started', 'Skip to the good part', 'Try Cookiebot', 'Automate consent workflows', 'Contact sales']);
+  assert.deepEqual(c?.ctaVerbs, ['get', 'skip', 'try', 'automate', 'contact']);
+});
+
+test('analyzeCopy keeps a bare "Accept all" CTA when there is no consent context', () => {
+  const c = analyzeCopy({
+    headings: [{ level: 1, text: 'Payments made simple' }],
+    ctas: ['Accept all', 'Privacy-first workflows', 'Get started'],
+    nav: [],
+    paragraphs: [],
+  });
+  // A CTA that mentions privacy is not a consent control, so no consent context.
+  assert.deepEqual(c?.quotes.ctas, ['Accept all', 'Privacy-first workflows', 'Get started']);
 });
 
 test('rgbToHex and tidyDeclarations normalise state rules', () => {

@@ -582,21 +582,46 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
       return list;
     }
     var headings = [];
+    // Copy the site hides from users (a decorative product-screenshot mockup,
+    // an inert panel) is not the brand's voice.
+    // Only a decorative region counts. Modal libraries also set aria-hidden /
+    // inert on the page behind an open dialog (typically the app root, which
+    // holds <main>), and that page is still the brand's copy. A hidden region
+    // without the main content (a mockup, an off-canvas menu, a closed
+    // overlay) is decorative or dormant.
+    function hiddenFromUsers(el) {
+      var a = el.closest('[aria-hidden="true"], [inert]');
+      while (a) {
+        var pageScale = a === document.body || a === document.documentElement ||
+          !!a.querySelector('main, [role="main"]');
+        if (!pageScale) return true;
+        a = a.parentElement ? a.parentElement.closest('[aria-hidden="true"], [inert]') : null;
+      }
+      return false;
+    }
     Array.prototype.forEach.call(document.querySelectorAll('h1,h2,h3'), function (h) {
-      if (headings.length >= 20) return;
+      if (headings.length >= 20 || hiddenFromUsers(h)) return;
       var t = clean(h.innerText || h.textContent, 120);
       if (t) headings.push({ level: parseInt(h.tagName[1], 10), text: t });
     });
     out.copy = {
       headings: headings,
       // Not CTAs: nav items, menu entries and dropdown/disclosure triggers
-      // (e.g. a "Product" mega-menu button or a language picker).
-      ctas: texts('button, a[class*="btn" i], a[class*="button" i], [role="button"], input[type="submit"]', 30, 60, function (el) {
-        return !!el.closest('nav, [role="navigation"], [role="menu"], [role="menubar"], [role="tablist"], [role="listbox"]') ||
-          el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded');
+      // (e.g. a "Product" mega-menu button or a language picker), and
+      // decorative UI the site hides from users, such as buttons inside a
+      // product-screenshot mockup (aria-hidden / inert, or tabindex="-1").
+      // Links count only when they look like buttons: by class name, or by
+      // shape (roleOf) for sites whose class names are hashed (CSS modules).
+      ctas: texts('button, a, [role="button"], input[type="submit"]', 30, 60, function (el) {
+        if (hiddenFromUsers(el) || el.closest('nav, [role="navigation"], [role="menu"], [role="menubar"], [role="tablist"], [role="listbox"]') ||
+          el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded') ||
+          (el.hasAttribute('tabindex') && el.tabIndex < 0)) return true;
+        if (el.tagName !== 'A' || el.getAttribute('role') === 'button') return false;
+        if (/btn|button/i.test(typeof el.className === 'string' ? el.className : '')) return false;
+        return roleOf(el, getComputedStyle(el), el.getBoundingClientRect()) !== 'button';
       }),
-      nav: texts('nav a', 20, 40),
-      paragraphs: texts('main p, p', 12, 280).filter(function (p) { return p.length >= 40; })
+      nav: texts('nav a', 20, 40, hiddenFromUsers),
+      paragraphs: texts('main p, p', 12, 280, hiddenFromUsers).filter(function (p) { return p.length >= 40; })
     };
   });
 
