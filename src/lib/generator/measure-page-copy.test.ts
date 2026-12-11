@@ -3,10 +3,10 @@
  * which copy it collects: CTAs, headings and paragraphs, minus navigation,
  * dropdown triggers and decorative UI the site hides from users.
  *
- * Needs Playwright with a Chromium build. Playwright is not a project
- * dependency, so where it can't be loaded (CI today) the test is skipped
- * with that reason instead of failing. Run it locally before changing the
- * copy collection in MEASURE_PAGE_SCRIPT.
+ * Needs Playwright (a dev dependency) and a Chromium build
+ * (`pnpm exec playwright install chromium`). Without a browser the test is
+ * skipped with the reason, except when REQUIRE_BROWSER_TESTS=1 (set in CI):
+ * then a missing browser fails the run instead of silently skipping it.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,17 +27,21 @@ function loadChromium(): { launch: () => Promise<Browser> } | null {
 }
 
 const chromium = loadChromium();
+const browserRequired = process.env.REQUIRE_BROWSER_TESTS === '1';
 
 test(
   'measurement collects only user-facing brand copy',
-  { skip: chromium ? false : 'playwright is not installed' },
+  { skip: chromium || browserRequired ? false : 'playwright is not installed' },
   async (t) => {
+    assert.ok(chromium, 'REQUIRE_BROWSER_TESTS=1 but playwright could not be loaded');
     let browser: Browser;
     try {
-      browser = await chromium!.launch();
+      browser = await chromium.launch();
     } catch (err) {
+      const reason = `chromium could not launch: ${(err as Error).message.split('\n')[0]}`;
+      if (browserRequired) throw new Error(`REQUIRE_BROWSER_TESTS=1 but ${reason}`);
       // Playwright without a browser build is the same situation as no Playwright.
-      t.skip(`chromium could not launch: ${(err as Error).message.split('\n')[0]}`);
+      t.skip(reason);
       return;
     }
     try {

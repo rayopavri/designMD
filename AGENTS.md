@@ -41,7 +41,7 @@ runtime changes.
 |---|---|
 | `pnpm dev` | Dev server. `INLINE_TASKS=true` runs the 3-worker pipeline in-process (no QStash). |
 | `pnpm bench` | Generation benchmark (`scripts/bench-generation.ts`): runs fixed sites through scrape → extract → author → lint → Jev, no DB; `--compare a.json b.json` diffs two runs. Needs Firecrawl + Gemini keys in `.env.local`; spends credits. Run it before and after pipeline changes. |
-| `pnpm test` | Node test suite. The script supplies synthetic local `DATABASE_URL` and internal-task values; it does not require a reachable database. |
+| `pnpm test` | Node test suite. The script supplies synthetic local `DATABASE_URL` and internal-task values; it does not require a reachable database. One browser test (`measure-page-copy.test.ts`) runs `MEASURE_PAGE_SCRIPT` in Chromium: run `pnpm exec playwright install chromium` once, or it skips locally. CI sets `REQUIRE_BROWSER_TESTS=1`, so there a missing browser fails. |
 | `pnpm typecheck` | `tsc --noEmit` — the first check after any edit; needs no env vars. |
 | `pnpm lint` | `eslint .`. Next 16 does not run ESLint during builds, so run this explicitly; the current baseline has four unrelated warnings. |
 | `pnpm build` | `next build`. Imports `src/lib/env.ts`, which Zod-validates env **at import time**, so `DATABASE_URL` must be set or the build throws. |
