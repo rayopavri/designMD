@@ -589,6 +589,37 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
     // holds <main>), and that page is still the brand's copy. A hidden region
     // without the main content (a mockup, an off-canvas menu, a closed
     // overlay) is decorative or dormant.
+    // A link drawn as a button. roleOf's test (an opaque fill or a border) is
+    // kept for the colour and component measurements; CTAs also accept the
+    // ghost / secondary style: a faint fill or a visible box-shadow ring
+    // (e.g. rgba(255,255,255,0.05) with a 1px inset shadow), never plain
+    // inline text.
+    function visiblePaint(c) {
+      return !!c && c !== 'transparent' && c !== 'none' && !/(?:,|\/)\s*0(?:\.0+)?\s*\)$/.test(c);
+    }
+    // True when some box-shadow layer can be seen: a non-transparent colour
+    // and a non-zero offset, blur or spread. Utility CSS (e.g. Tailwind's
+    // ring variables) leaves "rgba(0, 0, 0, 0) 0px 0px 0px 0px" on plain
+    // elements, which is not a button outline.
+    function visibleShadow(v) {
+      if (!v || v === 'none') return false;
+      return v.split(/,(?![^(]*\))/).some(function (layer) {
+        var color = layer.match(/(?:rgba?|hsla?|color|oklch|oklab|lab|lch)\([^)]*\)|#[0-9a-f]{3,8}\b/i);
+        if (color && !visiblePaint(color[0])) return false;
+        if (color && /^#[0-9a-f]{8}$/i.test(color[0]) && /00$/.test(color[0])) return false;
+        var rest = color ? layer.replace(color[0], ' ') : layer;
+        return (rest.match(/-?[\d.]+px/g) || []).some(function (n) { return parseFloat(n) !== 0; });
+      });
+    }
+    function buttonShapedLink(el) {
+      var cs = getComputedStyle(el);
+      var rect = el.getBoundingClientRect();
+      if (roleOf(el, cs, rect) === 'button') return true;
+      if (cs.display === 'inline') return false;
+      if (px(cs.paddingLeft) < 8 || rect.height < 28 || rect.height > 72) return false;
+      var border = px(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none' && visiblePaint(cs.borderTopColor);
+      return visiblePaint(cs.backgroundColor) || border || visibleShadow(cs.boxShadow);
+    }
     function hiddenFromUsers(el) {
       var a = el.closest('[aria-hidden="true"], [inert]');
       while (a) {
@@ -611,14 +642,14 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
       // decorative UI the site hides from users, such as buttons inside a
       // product-screenshot mockup (aria-hidden / inert, or tabindex="-1").
       // Links count only when they look like buttons: by class name, or by
-      // shape (roleOf) for sites whose class names are hashed (CSS modules).
+      // shape for sites whose class names are hashed (CSS modules).
       ctas: texts('button, a, [role="button"], input[type="submit"]', 30, 60, function (el) {
         if (hiddenFromUsers(el) || el.closest('nav, [role="navigation"], [role="menu"], [role="menubar"], [role="tablist"], [role="listbox"]') ||
           el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded') ||
           (el.hasAttribute('tabindex') && el.tabIndex < 0)) return true;
         if (el.tagName !== 'A' || el.getAttribute('role') === 'button') return false;
         if (/btn|button/i.test(typeof el.className === 'string' ? el.className : '')) return false;
-        return roleOf(el, getComputedStyle(el), el.getBoundingClientRect()) !== 'button';
+        return !buttonShapedLink(el);
       }),
       nav: texts('nav a', 20, 40, hiddenFromUsers),
       paragraphs: texts('main p, p', 12, 280, hiddenFromUsers).filter(function (p) { return p.length >= 40; })

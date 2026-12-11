@@ -39,8 +39,25 @@ jobs:
         run: pnpm typecheck
       - name: Lint
         run: pnpm lint
+      # Chromium for the browser test of MEASURE_PAGE_SCRIPT
+      # (src/lib/generator/measure-page-copy.test.ts). The download is cached
+      # per Playwright version; the install step still runs on a cache hit to
+      # add the system libraries Chromium needs.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-shell
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: Tests
         run: pnpm test
+        env:
+          # Fail, rather than skip, browser tests when Chromium is missing.
+          REQUIRE_BROWSER_TESTS: '1'
       - name: Dependency audit (critical)
         run: pnpm audit --prod --audit-level=critical
 
