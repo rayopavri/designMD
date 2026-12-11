@@ -4,9 +4,10 @@
  * must check `isEditor` before calling.
  */
 import 'server-only';
-import { asc, count, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, gte, inArray, isNull, lt, sql, type SQL, type AnyColumn } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
-import { bundles, userFavorites, users } from '@/lib/db/schema';
+import { bundleVotes, bundles, userFavorites, users } from '@/lib/db/schema';
+import { isWithin, type DateRange } from '@/lib/admin/date-range';
 
 export interface AdminBundleRow {
   id: string;
@@ -47,7 +48,8 @@ export interface AdminUserRow {
 
 export interface AdminDashboardData {
   users: AdminUserRow[];
-  totals: Totals & { users: number };
+  /** users: accounts listed; signUps: accounts created in the range. */
+  totals: Totals & { users: number; signUps: number };
 }
 
 function sumTotals(rows: AdminBundleRow[]): Totals {
@@ -64,7 +66,21 @@ function sumTotals(rows: AdminBundleRow[]): Totals {
   );
 }
 
-export async function getAdminDashboard(): Promise<AdminDashboardData> {
+/** created_at conditions for a range; undefined when the range is open. */
+function inRange(column: AnyColumn, range: DateRange): SQL | undefined {
+  return and(
+    range.start ? gte(column, range.start) : undefined,
+    range.end ? lt(column, range.end) : undefined,
+  );
+}
+
+/**
+ * With a range: designs generated in it, and likes and votes made in it.
+ * Downloads and copies are lifetime counters (no dates are stored), so they
+ * stay all-time for the designs shown. Accounts are listed when they joined
+ * in the range or generated a design in it.
+ */
+export async function getAdminDashboard(range: DateRange): Promise<AdminDashboardData> {
   const [userRows, bundleRows] = await Promise.all([
     db
       .select({
@@ -87,17 +103,35 @@ export async function getAdminDashboard(): Promise<AdminDashboardData> {
         sourceDomain: bundles.sourceDomain,
         downloadCount: bundles.downloadCount,
         copyCount: bundles.copyCount,
-        voteCount: bundles.voteCount,
-        workedVoteCount: bundles.positiveVoteCount,
         createdBy: bundles.createdBy,
         createdAt: bundles.createdAt,
-        likeCount: count(userFavorites.id),
       })
       .from(bundles)
-      .leftJoin(userFavorites, eq(userFavorites.bundleId, bundles.id))
-      .groupBy(bundles.id)
+      .where(inRange(bundles.createdAt, range))
       .orderBy(desc(bundles.createdAt)),
   ]);
+
+  const ids = bundleRows.map((b) => b.id);
+  const [likeRows, voteRows] = ids.length
+    ? await Promise.all([
+        db
+          .select({ bundleId: userFavorites.bundleId, n: count() })
+          .from(userFavorites)
+          .where(and(inArray(userFavorites.bundleId, ids), inRange(userFavorites.createdAt, range)))
+          .groupBy(userFavorites.bundleId),
+        db
+          .select({
+            bundleId: bundleVotes.bundleId,
+            n: count(),
+            worked: sql<number>`count(*) filter (where ${bundleVotes.worked})`.mapWith(Number),
+          })
+          .from(bundleVotes)
+          .where(and(inArray(bundleVotes.bundleId, ids), inRange(bundleVotes.createdAt, range)))
+          .groupBy(bundleVotes.bundleId),
+      ])
+    : [[], []];
+  const likes = new Map(likeRows.map((r) => [r.bundleId, Number(r.n)]));
+  const votes = new Map(voteRows.map((r) => [r.bundleId, { n: Number(r.n), worked: r.worked }]));
 
   const byOwner = new Map<string | null, AdminBundleRow[]>();
   for (const b of bundleRows) {
@@ -110,27 +144,30 @@ export async function getAdminDashboard(): Promise<AdminDashboardData> {
       sourceDomain: b.sourceDomain,
       downloadCount: b.downloadCount,
       copyCount: b.copyCount,
-      likeCount: Number(b.likeCount),
-      voteCount: b.voteCount,
-      workedVoteCount: b.workedVoteCount,
+      likeCount: likes.get(b.id) ?? 0,
+      voteCount: votes.get(b.id)?.n ?? 0,
+      workedVoteCount: votes.get(b.id)?.worked ?? 0,
       createdAt: b.createdAt.toISOString(),
     });
     byOwner.set(b.createdBy, list);
   }
 
-  const result: AdminUserRow[] = userRows.map((u) => {
-    const owned = byOwner.get(u.id) ?? [];
-    return {
-      id: u.id,
-      displayName: u.displayName ?? u.email.split('@')[0] ?? 'Designer',
-      email: u.email,
-      isEditor: u.isEditor,
-      createdAt: u.createdAt.toISOString(),
-      lastSeenAt: u.lastSeenAt.toISOString(),
-      bundles: owned,
-      totals: sumTotals(owned),
-    };
-  });
+  const result: AdminUserRow[] = userRows
+    .filter((u) => isWithin(u.createdAt, range) || byOwner.has(u.id))
+    .map((u) => {
+      const owned = byOwner.get(u.id) ?? [];
+      return {
+        id: u.id,
+        displayName: u.displayName ?? u.email.split('@')[0] ?? 'Designer',
+        email: u.email,
+        isEditor: u.isEditor,
+        createdAt: u.createdAt.toISOString(),
+        lastSeenAt: u.lastSeenAt.toISOString(),
+        bundles: owned,
+        totals: sumTotals(owned),
+      };
+    });
+  const listedUsers = result.length;
 
   // Anonymous generations (created_by is null) and any bundles whose owner
   // account was deleted, grouped under one pseudo-row.
@@ -152,6 +189,7 @@ export async function getAdminDashboard(): Promise<AdminDashboardData> {
   }
 
   const all = sumTotals(result.flatMap((u) => u.bundles));
+  const signUps = userRows.filter((u) => isWithin(u.createdAt, range)).length;
 
-  return { users: result, totals: { users: userRows.length, ...all } };
+  return { users: result, totals: { users: listedUsers, signUps, ...all } };
 }

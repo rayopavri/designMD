@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Download, Search } from "lucide-react";
 import { dashboardCsv } from "./dashboard-csv";
+import { DateRangeBar } from "./DateRangeBar";
 import type { AdminDashboardData, AdminUserRow } from "@/lib/db/queries/admin-dashboard";
 import {
   BG,
@@ -66,7 +67,17 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-export function UsersDashboard({ data }: { data: AdminDashboardData }) {
+export function UsersDashboard({
+  data,
+  from,
+  to,
+}: {
+  data: AdminDashboardData;
+  from: string | null;
+  to: string | null;
+}) {
+  const ranged = Boolean(from || to);
+  const periodLabel = ranged ? `${from ?? "the start"} to ${to ?? "today"}` : null;
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("bundles");
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -89,7 +100,9 @@ export function UsersDashboard({ data }: { data: AdminDashboardData }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `uiuxskills-users-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = ranged
+      ? `uiuxskills-users-${from ?? "start"}-to-${to ?? "today"}.csv`
+      : `uiuxskills-users-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -110,13 +123,23 @@ export function UsersDashboard({ data }: { data: AdminDashboardData }) {
         Every account, the DESIGN.md skills it generated, and how they are used.
       </p>
 
-      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <Stat label="Users" value={data.totals.users} />
+      <DateRangeBar key={`${from}|${to}`} from={from} to={to} />
+      {periodLabel ? (
+        <p className="mt-2 text-[12px]" style={{ color: MUTED }}>
+          {periodLabel} (UTC): sign-ups and designs generated in this period, and likes and votes those
+          designs got in it. Downloads and copies are all-time totals for those designs, because the app
+          doesn&apos;t record when each one happened.
+        </p>
+      ) : null}
+
+      <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <Stat label={ranged ? "Sign-ups" : "Users"} value={data.totals.signUps} />
         <Stat label="DESIGN.md" value={data.totals.bundles} />
-        <Stat label="Downloads" value={data.totals.downloads} />
-        <Stat label="Copies" value={data.totals.copies} />
+        <Stat label={ranged ? "Downloads*" : "Downloads"} value={data.totals.downloads} />
+        <Stat label={ranged ? "Copies*" : "Copies"} value={data.totals.copies} />
         <Stat label="Likes" value={data.totals.likes} />
         <Stat label="Worked votes" value={data.totals.workedVotes} />
+        <Stat label="All votes" value={data.totals.votes} />
       </div>
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -180,7 +203,7 @@ export function UsersDashboard({ data }: { data: AdminDashboardData }) {
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-3 py-8 text-center" style={{ color: SUB }}>
-                  No users match.
+                  {ranged && !query.trim() ? "No sign-ups or designs in this period." : "No users match."}
                 </td>
               </tr>
             ) : null}
