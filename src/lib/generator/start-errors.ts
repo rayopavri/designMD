@@ -4,6 +4,9 @@
 const OUR_SIDE =
   "UIUXskills is having a problem on our side, so we couldn't start this. Please try again in a minute.";
 
+/** Short "our fault, try again" line for actions other than starting a run. */
+export const OUR_SIDE_SHORT = 'UIUXskills is having a problem on our side. Try again in a minute.';
+
 const START_ERROR_MESSAGES: Record<string, string> = {
   invalid_request: "That doesn't look like a website we can open. Check the address, e.g. stripe.com.",
   payload_too_large: "This screenshot is too large to upload. Try a smaller image (under 4 MB).",

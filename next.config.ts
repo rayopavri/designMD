@@ -61,6 +61,8 @@ const nextConfig: NextConfig = {
       // cross-origin (clickjacking) framing attempt — the actual threat this
       // header defends against.
       "frame-ancestors 'self'",
+      // Violations are logged by /api/csp-report (see that route).
+      'report-uri /api/csp-report',
     ].join('; ');
 
     return [

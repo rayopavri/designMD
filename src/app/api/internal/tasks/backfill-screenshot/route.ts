@@ -20,7 +20,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { and, eq, isNull, or } from 'drizzle-orm';
-import { assertTaskAuth, enqueueTask } from '@/lib/queue';
+import { enqueueTask } from '@/lib/queue';
+import { readTaskRequest } from '@/lib/queue/task-request';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { isAutoCapturedScreenshot } from '@/lib/db/queries/bundles';
@@ -43,21 +44,9 @@ const PayloadSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  let rawPayload: unknown;
-  try {
-    rawPayload = await assertTaskAuth(req);
-  } catch (err) {
-    if (err instanceof Response) return err;
-    console.error('[task:backfill-screenshot] task authentication failed:', safeGenerationErrorDetail(err));
-    return NextResponse.json({ error: 'internal_worker_failed' }, { status: 500 });
-  }
-
-  let parsed: z.infer<typeof PayloadSchema>;
-  try {
-    parsed = PayloadSchema.parse(rawPayload);
-  } catch {
-    return NextResponse.json({ error: 'invalid_payload' }, { status: 400 });
-  }
+  const request = await readTaskRequest(req, 'backfill-screenshot', PayloadSchema);
+  if (!request.ok) return request.response;
+  const parsed = request.payload;
   const attempt = parsed.attempt ?? 1;
 
   const [bundle] = await db

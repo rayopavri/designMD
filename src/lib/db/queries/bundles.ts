@@ -8,7 +8,7 @@ import { activeRunJobIdSql } from '@/lib/generator/active-run';
 import { cache } from 'react';
 import { and, arrayOverlaps, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
-import { bundles, categories, generationJobs } from '@/lib/db/schema';
+import { bundles, categories } from '@/lib/db/schema';
 import { UUID_RE } from '@/lib/security/uuid';
 
 export interface BundleListFilters {
@@ -467,25 +467,15 @@ export const getVisibleBundleBySlug = cache(async (slug: string): Promise<Bundle
     updatedAt: bundles.updatedAt,
   };
   const visible = and(eq(bundles.slug, slug), ne(bundles.status, 'archived'));
-  try {
-    const [row] = await db
-      .select({ ...cols, previewImageUrl: bundles.previewImageUrl })
-      .from(bundles)
-      .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))
-      .where(visible)
-      .limit(1);
-    return (row as BundleDetail | undefined) ?? null;
-  } catch {
-    // preview_image_url not present yet (migration pending) — degrade so the
-    // detail page keeps working; the hero falls back to the live PreviewPane.
-    const [row] = await db
-      .select(cols)
-      .from(bundles)
-      .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))
-      .where(visible)
-      .limit(1);
-    return row ? ({ ...row, previewImageUrl: null } as BundleDetail) : null;
-  }
+  // Both columns exist in every migrated database; a real error should surface,
+  // not be hidden by a second, quieter query.
+  const [row] = await db
+    .select({ ...cols, previewImageUrl: bundles.previewImageUrl })
+    .from(bundles)
+    .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))
+    .where(visible)
+    .limit(1);
+  return (row as BundleDetail | undefined) ?? null;
 });
 
 // ─── Owner list query ─────────────────────────────────────────

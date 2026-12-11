@@ -1,5 +1,5 @@
 /**
- * Edge middleware — light gate that redirects unauthenticated users away
+ * Proxy (Next 16's name for middleware) — light gate that redirects unauthenticated users away
  * from app-only pages. Cookie verification still happens server-side
  * inside `getCurrentUser()`; this layer is just a UX fast-path.
  */
@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 const PROTECTED_PREFIXES = ['/account', '/welcome', '/admin', '/submit', '/dashboard'];
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
 
   const requiresAuth = PROTECTED_PREFIXES.some(

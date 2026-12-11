@@ -8,6 +8,7 @@ const STORAGE_KEY = "gen_job";
 // once in the root layout) picks up a run started or stopped after load.
 const CHANGE_EVENT = "gen-job-change";
 const POLL_MS = 3000;
+const MAX_RETRY_MS = 15_000;
 // A healthy run finishes in a few minutes (see run-timing.ts).
 // MAX_AGE_MS gates cold page-load recovery from localStorage.
 // MAX_POLL_MS stops an in-progress polling loop so it never runs forever.
@@ -75,7 +76,12 @@ export function readStoredJob(): StoredJob | null {
   }
 }
 
-export function useActiveGenJob(): ActiveGenJob | null {
+/**
+ * The top-bar pill's view of the stored run. `pausedForPage` is true on
+ * /generate, which watches its own unfinished run: the pill then stays out of
+ * the way and doesn't check the same run a second time.
+ */
+export function useActiveGenJob(pausedForPage = false): ActiveGenJob | null {
   const [job, setJob] = useState<ActiveGenJob | null>(null);
   const [version, setVersion] = useState(0);
 
@@ -87,13 +93,20 @@ export function useActiveGenJob(): ActiveGenJob | null {
 
   useEffect(() => {
     const stored = readStoredJob();
-    if (!stored) {
+    if (!stored || (pausedForPage && !stored.finishedAt)) {
       setJob(null);
       return;
     }
 
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
+    let failures = 0;
+    // Back off while the status check keeps failing: 3s, 6s, 12s, then 15s.
+    const retryLater = () => {
+      failures += 1;
+      const delay = Math.min(POLL_MS * 2 ** (failures - 1), MAX_RETRY_MS);
+      if (!cancelled) timeoutId = setTimeout(poll, delay);
+    };
 
     async function poll() {
       if (cancelled) return;
@@ -121,9 +134,10 @@ export function useActiveGenJob(): ActiveGenJob | null {
           return;
         }
         if (!res.ok) {
-          if (!cancelled) timeoutId = setTimeout(poll, POLL_MS);
+          retryLater();
           return;
         }
+        failures = 0;
         const data = (await res.json()) as {
           status: "queued" | "running" | "completed" | "failed";
           currentStep: string | null;
@@ -146,7 +160,7 @@ export function useActiveGenJob(): ActiveGenJob | null {
         }
         if (!cancelled) timeoutId = setTimeout(poll, POLL_MS);
       } catch {
-        if (!cancelled) timeoutId = setTimeout(poll, POLL_MS);
+        retryLater();
       }
     }
 
@@ -156,7 +170,7 @@ export function useActiveGenJob(): ActiveGenJob | null {
       cancelled = true;
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [version]);
+  }, [version, pausedForPage]);
 
   return job;
 }

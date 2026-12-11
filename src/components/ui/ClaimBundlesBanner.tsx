@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { BORDER, INK, LIME, MONO, MUTED, SURFACE, SUB } from "@/lib/ui-data/tokens";
 import { useAuth } from "@/lib/ui-data/mockAuth";
+import { BUNDLES_CLAIMED_EVENT } from "@/hooks/useBundleDetail";
 
 interface ClaimableBundle {
   id: string;
@@ -40,14 +41,19 @@ export function ClaimBundlesBanner() {
         // non-critical — fail silently
       }
     })();
-  }, [user, isWelcome]);
+    // Re-check on each page: a run still going at sign-in becomes claimable
+    // once it finishes and the person lands on the result.
+  }, [user, isWelcome, pathname]);
 
   async function handleClaim() {
     if (claiming) return;
     setClaiming(true);
     try {
-      await fetch("/api/me/claim-bundles", { method: "POST" });
+      const res = await fetch("/api/me/claim-bundles", { method: "POST" });
+      if (!res.ok) throw new Error(`claim ${res.status}`);
       setClaimed(true);
+      // Open draft pages reload so their owner buttons appear.
+      window.dispatchEvent(new Event(BUNDLES_CLAIMED_EVENT));
       // Small delay so the success state is readable before dismissing.
       setTimeout(() => setBundles(null), 2000);
     } catch {

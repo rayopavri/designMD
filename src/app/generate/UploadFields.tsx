@@ -72,6 +72,9 @@ export function UploadFields(props: {
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0] ?? null;
+            // Clear the input so choosing the same file again (after Remove,
+            // or after a rejected file) still fires a change.
+            e.target.value = "";
             props.onFile(f);
           }}
           disabled={disabled}

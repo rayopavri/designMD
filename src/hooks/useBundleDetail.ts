@@ -22,6 +22,9 @@ import {
   isWithinLastMinutes,
 } from '@/lib/ui-data/bundleDetailAdapter';
 
+/** Fired after drafts made before sign-in are claimed, so open pages refresh. */
+export const BUNDLES_CLAIMED_EVENT = 'bundles-claimed';
+
 // ─── Hook ───────────────────────────────────────────────────
 
 interface UseBundleDetailResult {
@@ -34,6 +37,8 @@ interface UseBundleDetailResult {
 export function useBundleDetail(
   slug: string | undefined,
   initialItem?: BundleItem | null,
+  /** Who is looking: a uid, "anon", or undefined while sign-in is still loading. */
+  viewer?: string,
 ): UseBundleDetailResult {
   const [item, setItem] = useState<BundleItem | null>(initialItem ?? null);
   const [loading, setLoading] = useState(!initialItem);
@@ -45,6 +50,25 @@ export function useBundleDetail(
   // navigation to a *different* slug still fetches normally.
   const seededSlugRef = useRef<string | null>(initialItem ? (slug ?? null) : null);
 
+  // Owner-only details (draft buttons, claim state) depend on who is looking.
+  // Reload when the person signs in or out, or claims their drafts, without a
+  // full page refresh. The first settled viewer is the one the page loaded for.
+  const [reloadTick, setReloadTick] = useState(0);
+  const loadedSlugRef = useRef<string | undefined>(undefined);
+  const settledViewerRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (viewer === undefined) return;
+    if (settledViewerRef.current !== undefined && settledViewerRef.current !== viewer) {
+      setReloadTick((t) => t + 1);
+    }
+    settledViewerRef.current = viewer;
+  }, [viewer]);
+  useEffect(() => {
+    const reload = () => setReloadTick((t) => t + 1);
+    window.addEventListener(BUNDLES_CLAIMED_EVENT, reload);
+    return () => window.removeEventListener(BUNDLES_CLAIMED_EVENT, reload);
+  }, []);
+
   useEffect(() => {
     if (!slug) {
       setLoading(false);
@@ -52,6 +76,7 @@ export function useBundleDetail(
       return;
     }
     if (seededSlugRef.current === slug) {
+      loadedSlugRef.current = slug;
       // Consume the seed once so a later refetch (e.g. same-slug remount) still
       // works, but we don't flash a spinner over already-rendered SSR content.
       seededSlugRef.current = null;
@@ -59,8 +84,8 @@ export function useBundleDetail(
       return;
     }
     let cancelled = false;
-    async function load() {
-      setLoading(true);
+    async function load(quiet: boolean) {
+      if (!quiet) setLoading(true);
       setNotFound(false);
       setError(null);
       try {
@@ -85,11 +110,13 @@ export function useBundleDetail(
         if (!cancelled) setLoading(false);
       }
     }
-    void load();
+    // A reload of the same page keeps what's on screen instead of a spinner.
+    void load(loadedSlugRef.current === slug);
+    loadedSlugRef.current = slug;
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, reloadTick]);
 
   // Two pieces of a freshly-generated bundle land asynchronously *after* the
   // row (and its slug) already exist, so a visitor can arrive mid-flight:

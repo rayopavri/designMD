@@ -24,6 +24,7 @@ import {
   SUB,
   SURFACE,
   SURFACE_2,
+  DANGER,
 } from "@/lib/ui-data/tokens";
 import { RERUN_PHASES, rerunPhaseIndex } from "./constants";
 import { StatusPill } from "./StatusPill";
@@ -385,7 +386,7 @@ export function BundleDetailPanel({
                       ? LIME
                       : score >= 40
                         ? PEACH
-                        : "#ff7070";
+                        : DANGER;
                 return (
                   <div key={label} className="flex items-center gap-2">
                     <span
@@ -795,7 +796,7 @@ export function BundleDetailPanel({
             {actionState === "deleting" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Trash2 className="h-3.5 w-3.5" style={{ color: "#ff7070" }} />
+              <Trash2 className="h-3.5 w-3.5" style={{ color: DANGER }} />
             )}
             Delete
           </button>

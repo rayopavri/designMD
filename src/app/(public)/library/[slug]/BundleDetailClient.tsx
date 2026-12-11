@@ -25,8 +25,13 @@ import { RelatedSkills } from "./_sections/RelatedSkills";
 function BundleDetail({ initialItem }: { initialItem?: BundleItem | null }) {
   const params = useParams<{ slug: string }>();
   const slug = params?.slug;
+  const { user, loading: authLoading } = useAuth();
 
-  const { item: dbBundle, loading, notFound, error } = useBundleDetail(slug, initialItem);
+  const { item: dbBundle, loading, notFound, error } = useBundleDetail(
+    slug,
+    initialItem,
+    authLoading ? undefined : (user?.id ?? "anon"),
+  );
 
   if (loading) {
     return (

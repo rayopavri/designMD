@@ -17,6 +17,7 @@ import {
   SURFACE,
   SURFACE_2,
   VIOLET,
+  DANGER,
 } from "@/lib/ui-data/tokens";
 import { StatusPill } from "./StatusPill";
 import type { ActionState, Category, DetailRow, EditFormState } from "./types";
@@ -405,7 +406,7 @@ export function BundleEditForm({
                       ? LIME
                       : score >= 40
                         ? PEACH
-                        : "#ff7070";
+                        : DANGER;
                 return (
                   <div key={label} className="flex items-center gap-2">
                     <span

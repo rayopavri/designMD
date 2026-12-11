@@ -54,8 +54,9 @@ const STEP_LABELS: Record<string, string> = {
 };
 
 function GenPill() {
-  const job = useActiveGenJob();
   const location = usePathname();
+  // /generate watches its own run, so the pill doesn't check it there too.
+  const job = useActiveGenJob(location.startsWith("/generate"));
   if (!job) return null;
   // /generate shows its own progress for a run it is still watching.
   if (!job.finished && location.startsWith("/generate")) return null;
@@ -95,7 +96,7 @@ function GenPill() {
         style={{ borderColor: PEACH, color: PEACH, background: SURFACE }}
       >
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: PEACH }} />
-        <Link href="/generate">
+        <Link href={`/generate?show=${encodeURIComponent(job.jobId)}`}>
           {job.currentStep && job.currentStep.startsWith("Taking longer") ? (
             <>Slow<span className="hidden sm:inline"> · may still finish</span></>
           ) : (

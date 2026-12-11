@@ -136,6 +136,22 @@ async function runInline<P>(name: TaskName, payload: P, url: string): Promise<vo
     });
 }
 
+/**
+ * True when the (already verified) QStash JWT's subject, the URL it was
+ * published to, has `pathname`. Exported for tests.
+ */
+export function signedForPath(signature: string, pathname: string): boolean {
+  try {
+    const part = signature.split('.')[1];
+    if (!part) return false;
+    const claims = JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as { sub?: unknown };
+    if (typeof claims.sub !== 'string') return false;
+    return new URL(claims.sub).pathname.replace(/\/+$/, '') === pathname.replace(/\/+$/, '');
+  } catch {
+    return false;
+  }
+}
+
 export async function assertQStashSignature(req: Request): Promise<string> {
   const receiver = getReceiver();
   if (!receiver) {
@@ -157,6 +173,13 @@ export async function assertQStashSignature(req: Request): Promise<string> {
     isValid = await receiver.verify({ signature, body });
   } catch {
     // Malformed signatures are unauthenticated requests, not internal errors.
+    isValid = false;
+  }
+  // The signature is genuine; also make sure it was made for THIS worker, so a
+  // captured message can't be replayed to a different one. Paths are compared
+  // (not the whole URL) so a host alias can't break every delivery.
+  if (isValid && !signedForPath(signature, new URL(req.url).pathname)) {
+    console.warn('[qstash] signature made for a different worker; rejected');
     isValid = false;
   }
   if (!isValid) {

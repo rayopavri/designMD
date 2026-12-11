@@ -103,7 +103,9 @@ export default function PrivacyPage() {
           <p className="mt-3 text-[14px] leading-[1.7]" style={{ color: SUB }}>
             Account data is retained until you delete your account, which you can do yourself from your
             Account page. Deleting it removes your account, private drafts, favorites and votes.
-            Design skills you published stay in the library, without your name.
+            Design skills you published stay in the library, without your name. Records of
+            individual generation runs are deleted automatically after 90 days, and uploaded
+            screenshots as soon as their run ends.
           </p>
         </div>
       </section>

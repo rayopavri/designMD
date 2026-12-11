@@ -11,6 +11,7 @@ import {
   SUB,
   SURFACE_2,
   VIOLET,
+  DANGER,
 } from "@/lib/ui-data/tokens";
 
 export interface BulkActionBarProps {
@@ -116,7 +117,7 @@ export function BulkActionBar({
               onClick={() => void onBulkDeleteSelected()}
               disabled={bulkDeleteState === "deleting" || bulkRerunActive || bulkRejectState === "rejecting"}
               className="h-8 rounded-full border px-3 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{ borderColor: "#ff5a5a66", color: "#ff7070", fontFamily: MONO }}
+              style={{ borderColor: `${DANGER}66`, color: DANGER, fontFamily: MONO }}
             >
               {bulkDeleteState === "deleting" ? (
                 <Loader2 className="h-3 w-3 animate-spin" />

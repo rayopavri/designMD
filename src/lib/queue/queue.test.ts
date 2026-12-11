@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertInternalTaskAuth, canUseInlineDispatch } from './index';
+import { assertInternalTaskAuth, canUseInlineDispatch, signedForPath } from './index';
 
 const productionEnvironment = {
   NODE_ENV: 'production',
@@ -159,5 +159,27 @@ describe('assertInternalTaskAuth', () => {
     `);
 
     assert.equal(result.status, 0, result.stderr);
+  });
+});
+
+describe('signedForPath', () => {
+  const jwt = (claims: unknown) =>
+    `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
+  const path = '/api/internal/tasks/author-design-md';
+
+  it('accepts a signature made for this worker, on any host', () => {
+    assert.equal(signedForPath(jwt({ sub: `https://uiuxskills.com${path}` }), path), true);
+    assert.equal(signedForPath(jwt({ sub: `https://www.uiuxskills.com${path}/` }), path), true);
+  });
+
+  it('rejects a signature made for another worker', () => {
+    const other = 'https://uiuxskills.com/api/internal/tasks/generate-companion';
+    assert.equal(signedForPath(jwt({ sub: other }), path), false);
+  });
+
+  it('rejects a missing or malformed subject', () => {
+    assert.equal(signedForPath(jwt({}), path), false);
+    assert.equal(signedForPath('not-a-jwt', path), false);
+    assert.equal(signedForPath(jwt({ sub: 'not a url' }), path), false);
   });
 });

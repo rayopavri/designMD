@@ -9,7 +9,7 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { assertTaskAuth } from '@/lib/queue';
+import { readTaskRequest } from '@/lib/queue/task-request';
 import { DISCOVERY_SOURCES, runDiscoverFetch } from '@/lib/discovery/run-fetch';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 
@@ -22,21 +22,9 @@ const PayloadSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  let rawPayload: unknown;
-  try {
-    rawPayload = await assertTaskAuth(req);
-  } catch (err) {
-    if (err instanceof Response) return err;
-    console.error('[task:discover-fetch] task authentication failed:', safeGenerationErrorDetail(err));
-    return NextResponse.json({ error: 'internal_worker_failed' }, { status: 500 });
-  }
-
-  let parsed: z.infer<typeof PayloadSchema>;
-  try {
-    parsed = PayloadSchema.parse(rawPayload);
-  } catch {
-    return NextResponse.json({ error: 'invalid_payload' }, { status: 400 });
-  }
+  const request = await readTaskRequest(req, 'discover-fetch', PayloadSchema);
+  if (!request.ok) return request.response;
+  const parsed = request.payload;
 
   try {
     const summary = await runDiscoverFetch({

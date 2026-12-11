@@ -94,13 +94,22 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const [preparing, setPreparing] = useState(false);
   const [origBytes, setOrigBytes] = useState<number | null>(null);
 
+  const showJobRef = useRef<string | null | undefined>(undefined);
   // On mount, check if there's an active generation job from a previous
   // page visit and reconnect to it so the user doesn't lose progress.
   useEffect(() => {
     const stored = readStoredJob();
-    // A run that already ended is shown by the top-bar pill (with its link);
+    // The top-bar pill's "Stopped · see why" link asks for one ended run by id.
+    // Read once into a ref: the address is tidied below, and React may run
+    // this effect twice in development.
+    if (showJobRef.current === undefined) {
+      showJobRef.current = new URLSearchParams(window.location.search).get("show");
+    }
+    const asked = showJobRef.current;
+    if (asked && window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    // Otherwise a run that already ended is shown by the pill (with its link);
     // reopening it here would bounce a new visit to the old result.
-    if (!stored || stored.finishedAt) return;
+    if (!stored || (stored.finishedAt && stored.jobId !== asked)) return;
     if (stored.url.startsWith(UPLOAD_JOB_PREFIX)) {
       setBundleMode("upload");
       setBrandName(stored.url.slice(UPLOAD_JOB_PREFIX.length));

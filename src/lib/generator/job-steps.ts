@@ -13,25 +13,11 @@ import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 type JobStamps = Partial<typeof generationJobs.$inferInsert>;
 
 /** Marks the job running at `step`, with optional per-stage timestamps. */
-export async function setJobStep(tag: string, jobId: string, step: string, stamps?: JobStamps): Promise<void> {
-  try {
-    await db
-      .update(generationJobs)
-      .set({ status: 'running', currentStep: step, updatedAt: new Date(), ...stamps })
-      .where(eq(generationJobs.id, jobId));
-  } catch (err) {
-    // If the per-stage telemetry columns don't exist yet (migration not
-    // applied), retry without stamps so the pipeline keeps moving. Only bail
-    // if even the bare update fails.
-    if (!stamps) throw err;
-    console.warn(
-      `[${tag}] setJobStep with stamps failed (${safeGenerationErrorDetail(err)}) — retrying without telemetry columns`,
-    );
-    await db
-      .update(generationJobs)
-      .set({ status: 'running', currentStep: step, updatedAt: new Date() })
-      .where(eq(generationJobs.id, jobId));
-  }
+export async function setJobStep(_tag: string, jobId: string, step: string, stamps?: JobStamps): Promise<void> {
+  await db
+    .update(generationJobs)
+    .set({ status: 'running', currentStep: step, updatedAt: new Date(), ...stamps })
+    .where(eq(generationJobs.id, jobId));
 }
 
 /**

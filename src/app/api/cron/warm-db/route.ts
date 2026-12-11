@@ -23,6 +23,7 @@ import { generationJobs } from '@/lib/db/schema';
 import { isCronAuthorized } from '@/lib/security/cron-auth';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { checkDailyVolume, checkGenerationFailures } from '@/lib/generator/failure-alert';
+import { isPruneTick, pruneOldJobs } from '@/lib/generator/job-retention';
 
 export const runtime = 'nodejs';
 // Room for the two alert checks (each may send an email) after the cleanup.
@@ -113,6 +114,14 @@ export async function GET(req: NextRequest) {
     const alerted = await checkGenerationFailures();
     // 5. Warn when today's runs near the site-wide daily cap (at most daily).
     const volumeAlerted = await checkDailyVolume();
+    // 6. Delete finished job rows past the retention window (hourly, batched).
+    const now = new Date();
+    const prunedJobs = isPruneTick(now)
+      ? await pruneOldJobs(now).catch((err) => {
+          console.error('[cron:warm-db] job prune failed:', safeDiagnosticErrorDetail(err));
+          return 0;
+        })
+      : 0;
 
     const elapsedMs = Date.now() - startedAt;
     return NextResponse.json({
@@ -122,6 +131,7 @@ export async function GET(req: NextRequest) {
       purgedScreenshots: purged.length,
       failureAlertSent: alerted,
       volumeAlertSent: volumeAlerted,
+      prunedJobs,
       elapsedMs,
     });
   } catch (err) {

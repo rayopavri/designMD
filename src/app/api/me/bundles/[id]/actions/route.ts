@@ -32,6 +32,7 @@ import { draftSlug } from '@/lib/generator/slug';
 import { activeRunForBundle } from '@/lib/generator/active-run';
 import { failUnqueuedJob, supersedeDeadRuns } from '@/lib/generator/job-steps';
 import { UUID_RE } from '@/lib/security/uuid';
+import { OUR_SIDE_SHORT } from '@/lib/generator/start-errors';
 
 export const runtime = 'nodejs';
 
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     if (err instanceof Response) return err;
     console.error('[me/bundles actions] failed:', safeDiagnosticErrorDetail(err));
     return NextResponse.json(
-      { error: 'action_failed', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
+      { error: 'action_failed', message: OUR_SIDE_SHORT },
       { status: 500 },
     );
   }
@@ -186,7 +187,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
   if (!rl.ok) {
     return rl.unavailable
       ? NextResponse.json(
-          { error: 'rate_limit_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
+          { error: 'rate_limit_unavailable', message: OUR_SIDE_SHORT },
           { status: 503 },
         )
       : NextResponse.json(
@@ -236,7 +237,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
   if (!job) {
     await giveBackRun();
     return NextResponse.json(
-      { error: 'database_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
+      { error: 'database_unavailable', message: OUR_SIDE_SHORT },
       { status: 503 },
     );
   }
@@ -248,7 +249,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
     await failUnqueuedJob('me/bundles actions', job.id);
     await giveBackRun();
     return NextResponse.json(
-      { error: 'queue_unavailable', message: 'UIUXskills is having a problem on our side. Try again in a minute.' },
+      { error: 'queue_unavailable', message: OUR_SIDE_SHORT },
       { status: 503 },
     );
   }
