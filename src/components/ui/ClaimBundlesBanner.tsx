@@ -36,7 +36,13 @@ export function ClaimBundlesBanner() {
         const res = await fetch("/api/me/claim-bundles");
         if (!res.ok) return;
         const json = (await res.json()) as { data: ClaimableBundle[] };
-        if (json.data.length > 0) setBundles(json.data);
+        if (json.data.length > 0) {
+          // A fresh set of claimable drafts starts a fresh claim, even after
+          // an earlier claim in this session.
+          setBundles(json.data);
+          setClaimed(false);
+          setClaiming(false);
+        }
       } catch {
         // non-critical — fail silently
       }

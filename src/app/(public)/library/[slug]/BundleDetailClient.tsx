@@ -50,7 +50,7 @@ function BundleDetail({ initialItem }: { initialItem?: BundleItem | null }) {
         <SectionLabel n="!" t="Error" />
         <h1 className="mt-4 text-[28px] font-medium">Something went wrong.</h1>
         <p className="mt-3 text-[13.5px]" style={{ color: SUB }}>
-          {error.message}
+          We couldn&apos;t load this design skill just now. Refresh the page in a minute to try again.
         </p>
         <Link
           href="/library"

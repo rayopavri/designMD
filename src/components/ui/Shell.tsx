@@ -64,7 +64,7 @@ function GenPill() {
   const dismiss = (
     <button
       type="button"
-      onClick={() => clearActiveGenJob()}
+      onClick={() => clearActiveGenJob(job.jobId)}
       aria-label="Dismiss"
       title="Dismiss"
       className="-mr-1 ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full"

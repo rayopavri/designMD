@@ -10,7 +10,8 @@
  * domain. The link is a standard Firebase email-link, so /auth/callback's
  * signInWithEmailLink completes it exactly as before.
  *
- * Body: { email: string }
+ * Body: { email: string, returnTo?: string } (returnTo: internal path the
+ *       callback page sends the person to after sign-in)
  * Responses:
  *   200 { ok: true }          — branded email sent
  *   200 { fallback: true }    — Resend not configured; caller should fall back
@@ -27,10 +28,11 @@ import { env } from '@/lib/env';
 import { rateLimitEmailLink } from '@/lib/rate-limit/auth-email';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { readJsonBodyWithinLimit } from '@/lib/security/request-body';
+import { safeInternalPath } from '@/lib/security/redirects';
 
 export const runtime = 'nodejs';
 
-const BodySchema = z.object({ email: z.string().email() });
+const BodySchema = z.object({ email: z.string().email(), returnTo: z.string().max(512).optional() });
 const MAX_EMAIL_LINK_BODY_BYTES = 8 * 1024;
 
 export async function POST(req: NextRequest) {
@@ -65,7 +67,11 @@ export async function POST(req: NextRequest) {
   let link: string;
   try {
     link = await adminAuth().generateSignInWithEmailLink(body.data.email, {
-      url: `${env.NEXT_PUBLIC_APP_URL}/auth/callback`,
+      url: `${env.NEXT_PUBLIC_APP_URL}/auth/callback${
+        body.data.returnTo
+          ? `?returnTo=${encodeURIComponent(safeInternalPath(body.data.returnTo, '/generate'))}`
+          : ''
+      }`,
       handleCodeInApp: true,
     });
   } catch (err) {

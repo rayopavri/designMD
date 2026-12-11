@@ -70,6 +70,18 @@ const EMAIL_LINK_STORAGE_KEY = 'uiuxskills.emailForSignIn';
 // caller cares where they land afterward (the auth modal) — see
 // mockSignInGoogle().
 const GOOGLE_REDIRECT_RETURN_KEY = 'uiuxskills.googleRedirectReturnTo';
+// Written on sign-out (and account deletion). Other tabs get a `storage` event
+// for it and drop their signed-in state, instead of showing owner buttons
+// whose every action now fails.
+const SIGNED_OUT_KEY = 'uiuxskills.signedOutAt';
+
+function announceSignOut() {
+  try {
+    window.localStorage.setItem(SIGNED_OUT_KEY, String(Date.now()));
+  } catch {
+    // Storage unavailable (private mode): other tabs catch up on reload.
+  }
+}
 
 function welcomeKey(userId: string): string {
   return `${WELCOME_KEY_PREFIX}${userId}`;
@@ -166,7 +178,12 @@ export function openAuthModal(returnTo: string | null = null, intent: string | n
   setState({
     modal: {
       open: true,
-      returnTo: returnTo === null ? null : safeInternalPath(returnTo, '/generate'),
+      // No destination given means "come back to this page".
+      returnTo: safeInternalPath(
+        returnTo ??
+          (typeof window !== 'undefined' ? window.location.pathname + window.location.search : null),
+        '/generate',
+      ),
       intent,
     },
   });
@@ -209,6 +226,12 @@ let initialized = false;
 function ensureInitialized() {
   if (initialized || typeof window === 'undefined') return;
   initialized = true;
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === SIGNED_OUT_KEY && e.newValue && state.user) {
+      setState({ user: null, isFirstSignIn: false });
+    }
+  });
 
   // Hydrate from the session cookie first.
   fetchCurrentUser().then((user) => {
@@ -321,8 +344,15 @@ export function clearGoogleSignInError() {
 }
 
 // --- Sign-in: email magic link ---
+// The callback page reads `returnTo` so the link lands people back where they
+// started signing in.
+function emailLinkCallbackPath(returnTo: string | null | undefined): string {
+  if (!returnTo) return '/auth/callback';
+  return `/auth/callback?returnTo=${encodeURIComponent(safeInternalPath(returnTo, '/generate'))}`;
+}
+
 // Sends the link; the user clicks it, lands on /auth/callback, which completes.
-export async function mockSignInEmail(email: string): Promise<void> {
+export async function mockSignInEmail(email: string, returnTo?: string | null): Promise<void> {
   ensureInitialized();
   setState({ loading: true });
   try {
@@ -335,7 +365,7 @@ export async function mockSignInEmail(email: string): Promise<void> {
       const res = await fetch('/api/auth/email-link', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(returnTo ? { email, returnTo } : { email }),
       });
       if (res.ok) {
         const data = (await res.json().catch(() => ({}))) as { fallback?: boolean };
@@ -353,7 +383,7 @@ export async function mockSignInEmail(email: string): Promise<void> {
 
     if (useFirebaseFallback) {
       await sendSignInLinkToEmail(clientAuth(), email, {
-        url: `${window.location.origin}/auth/callback`,
+        url: `${window.location.origin}${emailLinkCallbackPath(returnTo)}`,
         handleCodeInApp: true,
       });
     }
@@ -379,6 +409,7 @@ export async function signOut() {
   } catch {
     // ignore
   }
+  if (typeof window !== 'undefined') announceSignOut();
   setState({ user: null, isFirstSignIn: false });
 }
 
@@ -409,6 +440,7 @@ export async function deleteAccount(): Promise<{ ok: true } | { ok: false; messa
   } catch {
     // The server session is already gone.
   }
+  announceSignOut();
   return { ok: true };
 }
 

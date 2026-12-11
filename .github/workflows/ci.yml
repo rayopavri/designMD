@@ -1,0 +1,43 @@
+name: ci
+# Checks every push to main (which deploys to production) and every pull
+# request: tests, typecheck, lint and a production dependency audit.
+#
+# The audit fails on critical findings only. Two known highs remain and are
+# documented in AGENTS.md (zod 3, and grpc via an unused firebase/firestore);
+# raise this to --audit-level=high once those are resolved.
+#
+# To stop Vercel from deploying a commit that fails these checks, mark the
+# "checks" job as a required check in the Vercel project's Git settings.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Tests
+        run: pnpm test
+      - name: Dependency audit (critical)
+        run: pnpm audit --prod --audit-level=critical

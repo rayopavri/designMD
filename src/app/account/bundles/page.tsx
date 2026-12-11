@@ -2,6 +2,7 @@
 
 import { useRequireSignIn } from "@/hooks/useRequireSignIn";
 import { useEffect, useState } from "react";
+import { BUNDLES_CLAIMED_EVENT } from "@/hooks/useBundleDetail";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { SectionLabel } from "@/components/ui/Shell";
@@ -396,7 +397,13 @@ function YourBundles() {
   const { user } = useRequireSignIn("/account/bundles");
   const [items, setItems] = useState<UserBundle[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-
+  // Bumped when drafts are claimed from the banner, so the list reloads.
+  const [claimTick, setClaimTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setClaimTick((n) => n + 1);
+    window.addEventListener(BUNDLES_CLAIMED_EVENT, bump);
+    return () => window.removeEventListener(BUNDLES_CLAIMED_EVENT, bump);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -406,7 +413,10 @@ function YourBundles() {
         const res = await fetch("/api/me/bundles");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = (await res.json()) as { data: UserBundle[] };
-        if (!cancelled) setItems(json.data ?? []);
+        if (!cancelled) {
+          setItems(json.data ?? []);
+          setError(null);
+        }
       } catch (err) {
         console.error("[account/bundles] load failed:", err);
         if (!cancelled) {
@@ -417,7 +427,7 @@ function YourBundles() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, claimTick]);
 
   if (!user) return null;
 

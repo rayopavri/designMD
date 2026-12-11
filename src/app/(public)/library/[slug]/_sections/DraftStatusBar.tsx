@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BG, BORDER, DANGER, INK, LIME, MONO, SUB, SURFACE_2 } from "@/lib/ui-data/tokens";
 import { openAuthModal, useAuth } from "@/lib/ui-data/mockAuth";
+import { BUNDLES_CLAIMED_EVENT } from "@/hooks/useBundleDetail";
 
 type Status = "personal" | "pending_review" | "published" | "flagged" | "rejected" | undefined;
 
@@ -37,6 +38,13 @@ type Ownership =
 export function DraftStatusBar({ slug, status }: { slug: string; status: Status }) {
   const { user } = useAuth();
   const [ownership, setOwnership] = useState<Ownership | null>(null);
+  // Bumped when drafts are claimed in this tab, so ownership is checked again.
+  const [claimTick, setClaimTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setClaimTick((n) => n + 1);
+    window.addEventListener(BUNDLES_CLAIMED_EVENT, bump);
+    return () => window.removeEventListener(BUNDLES_CLAIMED_EVENT, bump);
+  }, []);
   const [state, setState] = useState<{ busy: boolean; message: string | null; error: boolean }>({
     busy: false,
     message: null,
@@ -58,7 +66,7 @@ export function DraftStatusBar({ slug, status }: { slug: string; status: Status 
     return () => {
       cancelled = true;
     };
-  }, [user, slug, status]);
+  }, [user, slug, status, claimTick]);
 
   if (!status || status === "published") return null;
   const owned = ownership?.owned ? ownership : null;

@@ -36,10 +36,11 @@ interface StoredJob {
 // A finished run's link stays in the top bar for a day unless dismissed.
 const FINISHED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-function markStoredJobFinished(jobId: string): void {
+export function markStoredJobFinished(jobId: string, notify = false): void {
   const entry = readStoredJob();
   if (!entry || entry.jobId !== jobId || entry.finishedAt) return;
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...entry, finishedAt: Date.now() }));
+  if (notify) window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 export function saveActiveGenJob(jobId: string, url: string): void {
@@ -49,9 +50,19 @@ export function saveActiveGenJob(jobId: string, url: string): void {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-export function clearActiveGenJob(): void {
+/**
+ * Forget the stored run. Only the given run is cleared: another tab may have
+ * started a newer one in the meantime, and that one must survive.
+ */
+export function clearActiveGenJob(jobId: string): void {
   if (typeof window === "undefined") return;
-  if (localStorage.getItem(STORAGE_KEY) == null) return;
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw == null) return;
+  try {
+    if ((JSON.parse(raw) as Partial<StoredJob>).jobId !== jobId) return;
+  } catch {
+    // Unreadable entry: clearing it is harmless.
+  }
   localStorage.removeItem(STORAGE_KEY);
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
@@ -129,7 +140,7 @@ export function useActiveGenJob(pausedForPage = false): ActiveGenJob | null {
       try {
         const res = await fetch(`/api/generate/${stored!.jobId}`);
         if (res.status === 404) {
-          clearActiveGenJob();
+          clearActiveGenJob(stored!.jobId);
           setJob(null);
           return;
         }

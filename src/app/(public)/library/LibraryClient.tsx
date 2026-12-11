@@ -65,11 +65,14 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(`search ${res.status}`);
         const json = (await res.json()) as { data: { slug: string }[] };
         setSearchSlugs(new Set(json.data.map((h) => h.slug)));
       } catch {
-        // aborted or network error — fall through to client filter
+        // Failed search: drop the previous query's results so the client-side
+        // filter matches this query instead. An aborted request was replaced
+        // by a newer one, which sets its own results.
+        if (!ctrl.signal.aborted) setSearchSlugs(null);
       }
     }, 250);
     return () => { clearTimeout(timer); ctrl.abort(); };

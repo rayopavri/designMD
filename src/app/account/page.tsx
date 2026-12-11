@@ -2,12 +2,12 @@
 
 import { useRequireSignIn } from "@/hooks/useRequireSignIn";
 import { useState } from "react";
+import Link from "next/link";
 import { BG, BORDER, BORDER_SOFT, DANGER, INK, MONO, MUTED, SUB } from "@/lib/ui-data/tokens";
 import { deleteAccount } from "@/lib/ui-data/mockAuth";
 
 function Account() {
   const { user } = useRequireSignIn("/account");
-
 
   if (!user) return null;
 
@@ -18,7 +18,7 @@ function Account() {
           className="text-[10.5px] uppercase tracking-[0.22em] mb-4"
           style={{ fontFamily: MONO, color: MUTED }}
         >
-          Account · placeholder
+          Account
         </div>
         <h1
           className="text-[36px] leading-[1.06] font-medium tracking-[-0.022em] mb-3"
@@ -27,9 +27,15 @@ function Account() {
           Hello, {user.displayName}.
         </h1>
         <p className="text-[14px] leading-[1.6]" style={{ color: SUB }}>
-          The full account section (design skills, submissions, settings, profile) is coming next. For
-          now this confirms sign-in is working — your session persists across reloads and you can
-          sign out from the menu in the header.
+          Your sign-in details are below. Design skills you generated are in{" "}
+          <Link href="/account/bundles" className="underline underline-offset-2" style={{ color: INK }}>
+            Your design skills
+          </Link>
+          , and ones you saved are in{" "}
+          <Link href="/account/favorites" className="underline underline-offset-2" style={{ color: INK }}>
+            Favorites
+          </Link>
+          .
         </p>
         <div
           className="mt-8 pt-6 border-t text-[12.5px] grid grid-cols-1 sm:grid-cols-2 gap-3"

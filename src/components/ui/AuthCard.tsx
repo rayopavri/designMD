@@ -128,7 +128,7 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
     }
     setLoadingProvider("email");
     try {
-      await mockSignInEmail(trimmed);
+      await mockSignInEmail(trimmed, returnTo);
       if (!mountedRef.current) return;
       setStep("sent");
       setLoadingProvider(null);

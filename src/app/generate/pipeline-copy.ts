@@ -99,6 +99,13 @@ export const JOB_ERRORS: Record<string, JobErrorCopy> = {
     footer: "run not found for this browser",
     screenshot: false,
   },
+  unreachable: {
+    label: "can't reach us",
+    message:
+      "We couldn't reach UIUXskills for several minutes, so we stopped checking. Your run may still have finished: check Your design skills if you're signed in, or the progress pill in the top bar.",
+    footer: "couldn't reach UIUXskills",
+    screenshot: false,
+  },
   generation_failed: OUR_SIDE,
 };
 

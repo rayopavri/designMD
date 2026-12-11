@@ -4,7 +4,12 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Globe, Image as ImageIcon, Loader2, RefreshCw } from "lucide-react";
 import { SectionLabel } from "@/components/ui/Shell";
-import { saveActiveGenJob, clearActiveGenJob, readStoredJob } from "@/hooks/useActiveGenJob";
+import {
+  saveActiveGenJob,
+  clearActiveGenJob,
+  markStoredJobFinished,
+  readStoredJob,
+} from "@/hooks/useActiveGenJob";
 import {
   BG,
   BORDER,
@@ -82,6 +87,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // Public failure code from the job poll; drives the "upload instead" action.
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  // Status checks keep failing (offline, server busy): the run may be fine.
+  const [unreachable, setUnreachable] = useState(false);
   const [companionStartedAt, setCompanionStartedAt] = useState<string | null>(null);
   const [companionDoneAt, setCompanionDoneAt] = useState<string | null>(null);
   // Source mode: 'url' uses the scrape pipeline; 'upload' takes a screenshot.
@@ -95,32 +102,13 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   const [origBytes, setOrigBytes] = useState<number | null>(null);
 
   const showJobRef = useRef<string | null | undefined>(undefined);
-  // On mount, check if there's an active generation job from a previous
-  // page visit and reconnect to it so the user doesn't lose progress.
-  useEffect(() => {
-    const stored = readStoredJob();
-    // The top-bar pill's "Stopped · see why" link asks for one ended run by id.
-    // Read once into a ref: the address is tidied below, and React may run
-    // this effect twice in development.
-    if (showJobRef.current === undefined) {
-      showJobRef.current = new URLSearchParams(window.location.search).get("show");
-    }
-    const asked = showJobRef.current;
-    if (asked && window.location.search) window.history.replaceState(null, "", window.location.pathname);
-    // Otherwise a run that already ended is shown by the pill (with its link);
-    // reopening it here would bounce a new visit to the old result.
-    if (!stored || (stored.finishedAt && stored.jobId !== asked)) return;
-    if (stored.url.startsWith(UPLOAD_JOB_PREFIX)) {
-      setBundleMode("upload");
-      setBrandName(stored.url.slice(UPLOAD_JOB_PREFIX.length));
-    } else {
-      setUrl(stored.url);
-    }
-    setStatus("running");
-    setStepIdx(0);
-    pollJob(stored.jobId);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // The run this tab is watching, so finishing or resetting it never clears a
+  // run another tab stored since.
+  const watchedJobRef = useRef<string | null>(null);
+  // True while a run picked up from storage hasn't yet reported itself live.
+  // If its first answer says it already ended, the pill shows it instead of
+  // this page jumping to an old result.
+  const reattachedRef = useRef(false);
 
   // Steps for the visual pipeline — URL vs upload variant. The model-driven
   // phases (extract/author) show the live provider's model label so the copy
@@ -311,7 +299,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       }
       const body = (await res.json()) as { jobId: string; currentStep: string | null };
       saveActiveGenJob(body.jobId, submitUrl);
-      pollJob(body.jobId);
+      watchJob(body.jobId);
     } catch (err) {
       setErrorMsg(NETWORK_ERROR_MESSAGE);
       setStatus("failed");
@@ -346,7 +334,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       }
       const body = (await res.json()) as { jobId: string };
       saveActiveGenJob(body.jobId, `${UPLOAD_JOB_PREFIX}${name}`);
-      pollJob(body.jobId);
+      watchJob(body.jobId);
     } catch (err) {
       setErrorMsg(NETWORK_ERROR_MESSAGE);
       setStatus("failed");
@@ -364,10 +352,20 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   }
   useEffect(() => cancelRedirect, []);
 
+  // A run that had already ended before this visit: hand it to the pill.
+  function handOffEndedRun(jobId: string) {
+    markStoredJobFinished(jobId, true);
+    reset({ keepJob: true });
+  }
+
   const poller = useJobPoller({
-    onUpdate: applyJobUpdate,
+    onUpdate: (job) => {
+      if (job.status === "queued" || job.status === "running") reattachedRef.current = false;
+      applyJobUpdate(job);
+    },
     onCompleted: (job) => {
-      clearActiveGenJob();
+      if (reattachedRef.current) return handOffEndedRun(job.jobId);
+      clearActiveGenJob(job.jobId);
       setStatus("done");
       // Redirect straight to the bundle's library detail page. The
       // library page loads its own data and handles all statuses
@@ -382,7 +380,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       }
     },
     onFailed: (job) => {
-      clearActiveGenJob();
+      if (reattachedRef.current) return handOffEndedRun(job.jobId);
+      clearActiveGenJob(job.jobId);
       setErrorCode(job.errorMessage ?? null);
       setErrorMsg(jobErrorCopy(job.errorMessage).message);
       setStatus("failed");
@@ -392,10 +391,49 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       setErrorMsg(jobErrorCopy("job_missing").message);
       setStatus("failed");
     },
-    onError: (message) => setErrorMsg(message),
+    onReachability: setUnreachable,
+    onGiveUp: () => {
+      // Keep the stored run: the pill can still pick it up later.
+      setUnreachable(false);
+      setErrorCode("unreachable");
+      setErrorMsg(jobErrorCopy("unreachable").message);
+      setStatus("failed");
+    },
   });
-  const pollJob = poller.poll;
   const stopPolling = poller.stop;
+
+  function watchJob(jobId: string, reattached = false) {
+    watchedJobRef.current = jobId;
+    reattachedRef.current = reattached;
+    poller.poll(jobId);
+  }
+
+  // On mount, check if there's an active generation job from a previous
+  // page visit and reconnect to it so the user doesn't lose progress.
+  useEffect(() => {
+    const stored = readStoredJob();
+    // The top-bar pill's "Stopped · see why" link asks for one ended run by id.
+    // Read once into a ref: the address is tidied below, and React may run
+    // this effect twice in development.
+    if (showJobRef.current === undefined) {
+      showJobRef.current = new URLSearchParams(window.location.search).get("show");
+    }
+    const asked = showJobRef.current;
+    if (asked && window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    // Otherwise a run that already ended is shown by the pill (with its link);
+    // reopening it here would bounce a new visit to the old result.
+    if (!stored || (stored.finishedAt && stored.jobId !== asked)) return;
+    if (stored.url.startsWith(UPLOAD_JOB_PREFIX)) {
+      setBundleMode("upload");
+      setBrandName(stored.url.slice(UPLOAD_JOB_PREFIX.length));
+    } else {
+      setUrl(stored.url);
+    }
+    setStatus("running");
+    setStepIdx(0);
+    watchJob(stored.jobId, stored.jobId !== asked);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function applyJobUpdate(job: JobPollResult) {
     if (job.companionStartedAt) setCompanionStartedAt(job.companionStartedAt);
@@ -430,7 +468,10 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   function reset({ keepJob = false }: { keepJob?: boolean } = {}) {
     stopPolling();
     cancelRedirect();
-    if (!keepJob) clearActiveGenJob();
+    if (!keepJob && watchedJobRef.current) clearActiveGenJob(watchedJobRef.current);
+    watchedJobRef.current = null;
+    reattachedRef.current = false;
+    setUnreachable(false);
     setBackgroundMsg(null);
     setStatus("idle");
     setStepIdx(-1);
@@ -530,15 +571,27 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                       Generate from image
                     </button>
                   ) : status === "running" ? (
-                    <button
-                      type="button"
-                      disabled
-                      className="h-10 rounded-full px-5 text-[12.5px] font-medium inline-flex items-center justify-center gap-2"
-                      style={{ background: INK, color: INK_ON_LIGHT }}
-                    >
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Generating
-                    </button>
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled
+                        className="h-10 rounded-full px-5 text-[12.5px] font-medium inline-flex items-center justify-center gap-2"
+                        style={{ background: INK, color: INK_ON_LIGHT }}
+                      >
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Generating
+                      </button>
+                      <button
+                        type="button"
+                        onClick={stopWatching}
+                        className="h-10 rounded-full px-3 text-[11.5px]"
+                        style={{ color: SUB, fontFamily: MONO }}
+                        aria-label="Stop watching this run. It keeps running in the background."
+                        title="The run keeps going in the background"
+                      >
+                        stop watching
+                      </button>
+                    </div>
                   ) : (
                     <button
                       type="button"
@@ -622,6 +675,16 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
             >
               {validation}
+            </div>
+          ) : null}
+
+          {status === "running" && unreachable ? (
+            <div
+              role="status"
+              className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[11.5px] max-w-2xl text-left"
+              style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK, fontFamily: MONO }}
+            >
+              Can&apos;t reach UIUXskills right now, still trying. Your run keeps going on our side.
             </div>
           ) : null}
 

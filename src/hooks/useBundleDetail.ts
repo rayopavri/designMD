@@ -85,9 +85,11 @@ export function useBundleDetail(
     }
     let cancelled = false;
     async function load(quiet: boolean) {
-      if (!quiet) setLoading(true);
-      setNotFound(false);
-      setError(null);
+      if (!quiet) {
+        setLoading(true);
+        setNotFound(false);
+        setError(null);
+      }
       try {
         const res = await fetch(`/api/bundles/${encodeURIComponent(slug!)}`, {
           credentials: 'include',
@@ -105,6 +107,11 @@ export function useBundleDetail(
         setItem(detailToBundleItem(json.data));
       } catch (err) {
         if (cancelled) return;
+        // A background refresh that fails keeps the page already on screen.
+        if (quiet) {
+          console.warn('[bundle-detail] background refresh failed:', err);
+          return;
+        }
         setError(err instanceof Error ? err : new Error('Failed to load bundle'));
       } finally {
         if (!cancelled) setLoading(false);
