@@ -52,7 +52,7 @@ export function LandingView({
           <h1 className="text-[40px] sm:text-[50px] leading-[1.04] font-medium tracking-[-0.022em]">
             {heading}
           </h1>
-          <p className="mt-5 max-w-[42rem] text-[14.5px] leading-[1.6]" style={{ color: SUB }}>
+          <p className="mt-5 max-w-[34rem] text-[14.5px] leading-[1.6]" style={{ color: SUB }}>
             {intro}
           </p>
         </div>

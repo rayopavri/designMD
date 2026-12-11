@@ -118,7 +118,7 @@ export function ActionsCard({
 
   return (
     <aside className="w-full lg:w-[28%] lg:shrink-0 lg:overflow-hidden">
-      <div className="rounded-xl border p-4 lg:h-full lg:flex lg:flex-col lg:justify-between" style={{ borderColor: BORDER, background: SURFACE }}>
+      <div className="rounded-xl border p-4" style={{ borderColor: BORDER, background: SURFACE }}>
 
         {/* ── Top: identity + meta ── */}
         <div>
@@ -180,8 +180,8 @@ export function ActionsCard({
           </div>
         </div>
 
-        {/* ── Bottom: tool picker + CTAs + save ── */}
-        <div>
+        {/* ── Tool picker + CTAs + save ── */}
+        <div className="mt-5">
           <div className="mb-3">
             <div
               className="text-[12px] mb-2 font-medium"
@@ -190,7 +190,7 @@ export function ActionsCard({
               Pick your tool
             </div>
             <div
-              className="inline-flex items-center rounded-full border p-1"
+              className="flex w-full items-center rounded-full border p-1"
               style={{ borderColor: BORDER, background: SURFACE }}
             >
               {TOOLS.map((t) => {
@@ -199,7 +199,7 @@ export function ActionsCard({
                   <button
                     key={t.id}
                     onClick={() => setTool(t.id)}
-                    className="h-6 px-2.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors"
+                    className="h-6 flex-auto px-2 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors"
                     style={{
                       background: active ? INK : "transparent",
                       color: active ? INK_ON_LIGHT : SUB,

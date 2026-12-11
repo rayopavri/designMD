@@ -31,7 +31,7 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
 
   return (
     <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
-      <div className="mx-auto max-w-screen-2xl px-6 lg:px-10 py-10">
+      <div className="mx-auto max-w-6xl px-6 lg:px-8 py-12">
 
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
@@ -81,8 +81,8 @@ function BundleGrid({ bundles }: { bundles: ReturnType<typeof useBundleItems>['i
   const fillers = (4 - (bundles.length % 4)) % 4;
   return (
     <div
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px rounded-t-lg overflow-hidden"
-      style={{ background: BORDER }}
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px rounded-t-lg overflow-hidden border"
+      style={{ background: BORDER, borderColor: BORDER }}
     >
       {bundles.map((b) => (
         <ItemCard key={b.id} item={b} />

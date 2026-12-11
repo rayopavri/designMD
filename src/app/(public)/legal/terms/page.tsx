@@ -68,7 +68,7 @@ export default function TermsPage() {
             >
               {s.heading}
             </h2>
-            <p className="mt-3 text-[14px] leading-[1.7]" style={{ color: SUB }}>
+            <p className="mt-3 max-w-[68ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
               {s.body}
             </p>
           </div>
@@ -83,7 +83,7 @@ export default function TermsPage() {
           >
             Contact
           </h2>
-          <p className="mt-3 text-[14px] leading-[1.7]" style={{ color: SUB }}>
+          <p className="mt-3 max-w-[68ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
             Questions about these terms?{" "}
             <a
               href="mailto:uiuxofai@gmail.com"

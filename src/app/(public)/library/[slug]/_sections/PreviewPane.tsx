@@ -208,7 +208,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
 
         {/* ─── Section 1: Color Palette ─── */}
         <PreviewSectionLabel label={`Color palette · ${hasParsedColors ? parsed.colors.length : bundle.palette.length} tokens`} muted={mutedText} isDark={bgIsDark} />
-        <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 mb-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 mb-1">
           {(hasParsedColors ? parsed.colors.slice(0, 18) : bundle.palette.map((h, i) => ({ name: `color-${i}`, hex: h }))).map(c => (
             <div key={c.name} className="flex items-center gap-2 min-w-0">
               <span

@@ -47,7 +47,7 @@ export default function PrivacyPage() {
           <h2 className="text-[18px] font-medium tracking-[-0.012em]" style={{ color: INK }}>
             What we collect
           </h2>
-          <p className="mt-3 text-[14px] leading-[1.7]" style={{ color: SUB }}>
+          <p className="mt-3 max-w-[68ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
             We collect your email address when you sign in, URLs you submit for design skill generation,
             and basic usage data (pages visited, actions taken). We do not sell your data.
           </p>
@@ -59,7 +59,7 @@ export default function PrivacyPage() {
           <h2 className="text-[18px] font-medium tracking-[-0.012em]" style={{ color: INK }}>
             How we use it
           </h2>
-          <p className="mt-3 text-[14px] leading-[1.7]" style={{ color: SUB }}>
+          <p className="mt-3 max-w-[68ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
             Your email is used to authenticate you and associate generated design skills with your account.
             Submitted URLs are processed through our AI pipeline to produce design skills.
             Usage data helps us improve the service.
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
           <h2 className="text-[18px] font-medium tracking-[-0.012em]" style={{ color: INK }}>
             Third-party services
           </h2>
-          <p className="mt-3 text-[14px] leading-[1.7]" style={{ color: SUB }}>
+          <p className="mt-3 max-w-[68ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
             UIUXskills uses the following third-party services. Each has its own privacy policy.
           </p>
           <ul className="mt-5 space-y-4">
@@ -98,7 +98,7 @@ export default function PrivacyPage() {
           <h2 className="text-[18px] font-medium tracking-[-0.012em]" style={{ color: INK }}>
             Data retention
           </h2>
-          <p className="mt-3 text-[14px] leading-[1.7]" style={{ color: SUB }}>
+          <p className="mt-3 max-w-[68ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
             Account data is retained until you delete your account, which you can do yourself from your
             Account page. Deleting it removes your account, private drafts, favorites and votes.
             Design skills you published stay in the library, without your name. Records of
@@ -115,7 +115,7 @@ export default function PrivacyPage() {
           <h2 className="text-[18px] font-medium tracking-[-0.012em]" style={{ color: INK }}>
             Contact
           </h2>
-          <p className="mt-3 text-[14px] leading-[1.7]" style={{ color: SUB }}>
+          <p className="mt-3 max-w-[68ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
             Privacy questions or deletion requests:{" "}
             <a
               href="mailto:uiuxofai@gmail.com"

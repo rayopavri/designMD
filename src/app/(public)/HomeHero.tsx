@@ -74,6 +74,24 @@ function RotatingBrand() {
     };
   }, [reduceMotion]);
 
+  // Each word's width in em, measured once the font has loaded. The slot takes the
+  // current word's width (not the widest brand's), so no gap opens around a short word.
+  const measureRef = useRef<HTMLSpanElement>(null);
+  const [widths, setWidths] = useState<number[] | null>(null);
+  const [easeWidth, setEaseWidth] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    document.fonts.ready.then(() => {
+      const box = measureRef.current;
+      if (cancelled || !box) return;
+      const em = parseFloat(getComputedStyle(box).fontSize) || 1;
+      setWidths(Array.from(box.children, (c) => (c as HTMLElement).getBoundingClientRect().width / em));
+      // The first width replaces "auto" with the same value: apply it without a transition.
+      requestAnimationFrame(() => { if (!cancelled) setEaseWidth(true); });
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   const brand = ROTATING_BRANDS[index];
   // If reduced motion switches on mid-swap, the word fades without vertical travel.
   const travel = reduceMotion ? "0%" : "100%";
@@ -81,24 +99,27 @@ function RotatingBrand() {
   return (
     <span
       ref={ref}
-      className="relative inline-grid"
+      className="relative inline-grid justify-items-center whitespace-nowrap align-baseline"
       // clip-path, not overflow:hidden: an overflow-clipped inline box takes its
       // baseline from its bottom edge and would drop the word below the line.
-      style={{ clipPath: "inset(-0.05em -0.1em 0 -0.1em)" }}
+      // Clips only vertically; the sides stay open while the width eases.
+      style={{
+        clipPath: "inset(-0.05em -1em 0 -1em)",
+        width: widths ? `${widths[index]}em` : undefined,
+        // Width eases once the old word has left, so the line never jumps.
+        transition: easeWidth && !reduceMotion ? `width 320ms cubic-bezier(${ARRIVE.join(",")}) ${EXIT_S * 1000}ms` : "none",
+      }}
     >
-      {/* All brands stacked invisibly so the grid cell locks to the widest word */}
-      {ROTATING_BRANDS.map((b) => (
-        <span
-          key={b.name}
-          className="col-start-1 row-start-1 invisible select-none pointer-events-none"
-        >
-          {b.name}
-        </span>
-      ))}
+      {/* Off-flow measurer: one span per brand, read once for its width */}
+      <span ref={measureRef} aria-hidden className="absolute invisible pointer-events-none left-0 top-0">
+        {ROTATING_BRANDS.map((b) => (
+          <span key={b.name} className="absolute whitespace-nowrap">{b.name}</span>
+        ))}
+      </span>
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={brand.name}
-          className="col-start-1 row-start-1 text-center"
+          className="col-start-1 row-start-1"
           initial={{ y: travel, opacity: 0 }}
           animate={{ y: 0, opacity: 1, transition: { duration: reduceMotion ? 0.25 : ENTER_S, ease: ARRIVE } }}
           exit={{ y: reduceMotion ? "0%" : "-100%", opacity: 0, transition: { duration: reduceMotion ? 0.2 : EXIT_S, ease: LEAVE } }}
