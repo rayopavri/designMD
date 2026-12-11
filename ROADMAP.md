@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-11** (QA 2: spend ceiling, draft-run link, account deletion)
+> Last updated: **2026-12-11** (QA 2 batches 1-2)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-11** - QA 2 batch 2: no sign-in bounce on account pages, stopping a run cancels in-flight checks and redirects, upload error copy, logged session failures, admin re-runs never stuck queued, pages/listings/search refresh after admin changes, late companions still appear (36f8c60)
 - [x] **2026-12-11** - QA 2 batch 1: site-wide daily run cap + pause switch + 80% email, Firecrawl flag fix, drafts linked to their run (no second paid run or delete under a running one, failed drafts swept), self-serve account deletion (f5678ca)
 - [x] **2026-12-10** - Follow-ups: one shared worker watchdog, signed-in hourly run refunded when a start fails, /generate page split into copy, upload fields, polling and timer hooks, tests for the watchdog, rate-limit gate and quota settling (0fc5fd1)
 - [x] **2026-12-10** - Code health and ops: shared worker job helper, dead code removed, limits/colour constants, quoted test glob, failure-rate alert email (ALERT_EMAIL), server-side /admin editor gate, CSP_ENFORCE switch (95d6535)
