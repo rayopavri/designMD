@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BORDER, MONO, MUTED, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
+import { BORDER, INK, INK_ON_LIGHT, MONO, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
 import {
   parseDesignMd,
   isLuminanceDark,
@@ -188,9 +188,9 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
               onClick={() => setMode(m)}
               className="px-2 py-0.5 rounded text-[12px] font-medium"
               style={{
-                background: mode === m ? VIOLET : "transparent",
-                color: mode === m ? "#fff" : MUTED,
-                border: `1px solid ${mode === m ? VIOLET : BORDER}`,
+                background: mode === m ? INK : "transparent",
+                color: mode === m ? INK_ON_LIGHT : SUB,
+                border: `1px solid ${mode === m ? INK : BORDER}`,
                 cursor: "pointer",
               }}
             >
