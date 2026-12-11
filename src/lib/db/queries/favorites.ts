@@ -45,15 +45,6 @@ export async function listUserFavorites(userId: string): Promise<UserBundleListI
   return rows as UserBundleListItem[];
 }
 
-export async function getFavoriteBundleIds(userId: string): Promise<string[]> {
-  if (!UUID_RE.test(userId)) return [];
-  const rows = await db
-    .select({ bundleId: userFavorites.bundleId })
-    .from(userFavorites)
-    .where(eq(userFavorites.userId, userId));
-  return rows.map((r: { bundleId: string }) => r.bundleId);
-}
-
 export async function addFavorite(userId: string, bundleId: string): Promise<void> {
   if (!UUID_RE.test(userId) || !UUID_RE.test(bundleId)) return;
   await db

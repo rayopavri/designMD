@@ -23,7 +23,7 @@ import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { requireAuth } from '@/lib/auth/session';
 import { enqueueTask } from '@/lib/queue';
-import { rateLimitGenerate, refundSignedInRun, releaseDailyRun } from '@/lib/rate-limit';
+import { giveBackSignedInRun, hourlyLimitMessage, rateLimitGenerate } from '@/lib/rate-limit';
 import { startErrorMessage } from '@/lib/generator/start-errors';
 import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
@@ -198,7 +198,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
       : NextResponse.json(
           {
             error: 'rate_limited',
-            message: `You've hit the generation limit (${rl.limit} per hour). Try again in about ${Math.max(1, Math.ceil(rl.retryAfter / 60))} min.`,
+            message: hourlyLimitMessage(rl.limit, rl.retryAfter),
           },
           { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } },
         );
@@ -206,18 +206,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
 
   // If the run can't be saved or queued, the hourly run counted above is
   // given back: nothing started, so it shouldn't cost the owner anything.
-  const giveBackRun = async () => {
-    if (rl.signedInRunCounted) {
-      await refundSignedInRun(user.id).catch((err) =>
-        console.error('[me/bundles actions] could not refund hourly run:', safeDiagnosticErrorDetail(err)),
-      );
-    }
-    if (rl.dailyRunCounted) {
-      await releaseDailyRun().catch((err) =>
-        console.error('[me/bundles actions] could not release daily count:', safeDiagnosticErrorDetail(err)),
-      );
-    }
-  };
+  const giveBackRun = () => giveBackSignedInRun(rl, user.id, 'me/bundles actions');
 
   let job: { id: string } | undefined;
   try {

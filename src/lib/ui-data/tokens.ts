@@ -1,7 +1,9 @@
 export const BG = "#0A0A0B";
 export const SURFACE = "#101012";
 export const SURFACE_2 = "#15151A";
-export const SURFACE_3 = "#1A1A20";
+// Hover fills (also CSS variables in globals.css, for Tailwind hover: classes).
+export const HOVER_CARD = "#101013";
+export const HOVER_ROW = "#16161A";
 export const INK = "#F2F1EE";
 export const SUB = "#8E8E94";
 export const MUTED = "#7E7E86";

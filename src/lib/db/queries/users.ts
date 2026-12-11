@@ -85,12 +85,3 @@ export async function upsertUserFromFirebase(input: FirebaseUserInput): Promise<
     });
   }
 }
-
-export async function getUserByFirebaseUid(firebaseUid: string): Promise<User | null> {
-  const [row] = await db
-    .select()
-    .from(users)
-    .where(eq(users.firebaseUid, firebaseUid))
-    .limit(1);
-  return row ?? null;
-}

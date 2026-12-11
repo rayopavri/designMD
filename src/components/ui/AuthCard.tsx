@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, Mail } from "lucide-react";
 import {
   BORDER,
   BORDER_SOFT,
+  DANGER,
   INK,
   INK_ON_LIGHT,
   LIME,
@@ -308,7 +309,7 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
         {error && (
           <div
             className="mt-3 text-[12px] rounded-md border px-3 py-2"
-            style={{ borderColor: "#4A2226", background: "#1A0E10", color: "#E89B9F" }}
+            style={{ borderColor: `${DANGER}66`, background: `${DANGER}14`, color: INK }}
             role="alert"
           >
             {error}

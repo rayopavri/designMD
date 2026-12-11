@@ -464,37 +464,55 @@ Source: ${job.url}
   // Drafts get an unguessable address; it becomes clean when published.
   const slug = draftSlug(brand.name || domain || 'upload');
 
+  // The draft and its link to this run are written together: if the link
+  // failed after the insert, the empty draft would hold this URL with no run
+  // pointing at it. The link only applies while this run is still live, so a
+  // run cancelled meanwhile leaves no draft behind either.
   let row: { id: string } | undefined;
   try {
-    [row] = await db
-      .insert(bundles)
-      .values({
-        slug,
-        title: brand.name || domain,
-        description,
-        type: 'design_md',
-        designMd: null,
-        companionPrompt: placeholderCompanion,
-        companionPromptVersion: 0,
-        companionStatus: 'pending',
-        primaryCategoryId,
-        designStyle: brand.designStyles,
-        compatibleTools,
-        status: 'personal',
-        isCurated: false,
-        isFeatured: false,
-        createdBy: job.userId,
-        // Uploads have no canonical source URL — leave attribution fields null.
-        sourceUrl: isUpload ? null : scrape.url,
-        sourceUrlNormalized: isUpload ? null : job.normalizedUrl,
-        sourceDomain: isUpload ? null : domain,
-        authorName: brand.name,
-        paletteColors: palette,
-        brandLogoUrl: scrape.brandLogoUrl,
-        brandInitial: brand.name ? brand.name.charAt(0).toUpperCase() : null,
-        brandColor: primary,
-      })
-      .returning({ id: bundles.id });
+    row = await db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(bundles)
+        .values({
+          slug,
+          title: brand.name || domain,
+          description,
+          type: 'design_md',
+          designMd: null,
+          companionPrompt: placeholderCompanion,
+          companionPromptVersion: 0,
+          companionStatus: 'pending',
+          primaryCategoryId,
+          designStyle: brand.designStyles,
+          compatibleTools,
+          status: 'personal',
+          isCurated: false,
+          isFeatured: false,
+          createdBy: job.userId,
+          // Uploads have no canonical source URL — leave attribution fields null.
+          sourceUrl: isUpload ? null : scrape.url,
+          sourceUrlNormalized: isUpload ? null : job.normalizedUrl,
+          sourceDomain: isUpload ? null : domain,
+          authorName: brand.name,
+          paletteColors: palette,
+          brandLogoUrl: scrape.brandLogoUrl,
+          brandInitial: brand.name ? brand.name.charAt(0).toUpperCase() : null,
+          brandColor: primary,
+        })
+        .returning({ id: bundles.id });
+      if (!inserted) throw new Error('Failed to insert draft bundle');
+      // Link the draft to this run straight away (not only on success): while
+      // the run is writing, "is a run active?" checks then block a second paid
+      // re-run or a delete under it, and if the run dies the empty-draft sweep
+      // and the anonymous-owner check can still find the draft.
+      const linked = await tx
+        .update(generationJobs)
+        .set({ resultBundleId: inserted.id, updatedAt: new Date() })
+        .where(jobIsLive(job.id))
+        .returning({ id: generationJobs.id });
+      if (linked.length === 0) throw new RunNotLiveError(job.id);
+      return inserted;
+    });
   } catch (err) {
     // Backstop for the uq_bundles_source_active guard: a concurrent job won
     // the race and already created an active bundle for this URL. This job
@@ -513,14 +531,6 @@ Source: ${job.url}
   }
 
   if (!row) throw new Error('Failed to insert draft bundle');
-  // Link the draft to this run straight away (not only on success): while the
-  // run is writing, "is a run active?" checks then block a second paid re-run
-  // or a delete under it, and if the run dies the empty-draft sweep and the
-  // anonymous-owner check can still find the draft.
-  await db
-    .update(generationJobs)
-    .set({ resultBundleId: row.id, updatedAt: new Date() })
-    .where(eq(generationJobs.id, job.id));
   return { bundleId: row.id };
 }
 

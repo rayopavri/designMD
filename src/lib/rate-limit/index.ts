@@ -271,6 +271,33 @@ export async function releaseDailyRun(): Promise<void> {
   await redis.decr(dailyKey());
 }
 
+/** The message for a signed-in person at their hourly generation limit. */
+export function hourlyLimitMessage(limit: number, retryAfterSeconds: number): string {
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  return `You've hit the generation limit (${limit} per hour). Try again in about ${minutes} min.`;
+}
+
+/**
+ * Give back what a signed-in run took (its hourly slot and its share of the
+ * daily cap) when the run then fails to start. Never throws.
+ */
+export async function giveBackSignedInRun(
+  result: Pick<RateLimitResult, 'signedInRunCounted' | 'dailyRunCounted'>,
+  userId: string,
+  tag: string,
+): Promise<void> {
+  if (result.signedInRunCounted) {
+    await refundSignedInRun(userId).catch((err) =>
+      console.error(`[${tag}] could not refund hourly run:`, err instanceof Error ? err.message : String(err)),
+    );
+  }
+  if (result.dailyRunCounted) {
+    await releaseDailyRun().catch((err) =>
+      console.error(`[${tag}] could not release daily count:`, err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
 /**
  * Put back whatever a request took from the per-visitor limits when the
  * daily cap then refuses it.

@@ -8,6 +8,7 @@ import {
   BORDER,
   INK,
   INK_ON_LIGHT,
+  LIME,
   MONO,
   MUTED,
   SUB,
@@ -253,11 +254,11 @@ export function ActionsCard({
               disabled={savePending}
               title={signedIn ? (isSaved ? "Remove from favorites" : "Save to favorites") : "Sign in to save"}
               className="inline-flex items-center gap-1.5 text-[11.5px] transition-colors"
-              style={{ color: isSaved ? "#84CC16" : SUB, opacity: savePending ? 0.6 : 1 }}
+              style={{ color: isSaved ? LIME : SUB, opacity: savePending ? 0.6 : 1 }}
             >
               <Heart
                 className="h-3 w-3"
-                style={{ fill: isSaved ? "#84CC16" : "none", stroke: isSaved ? "#84CC16" : "currentColor" }}
+                style={{ fill: isSaved ? LIME : "none", stroke: isSaved ? LIME : "currentColor" }}
               />
               {isSaved ? "Saved" : "Save"}
             </button>

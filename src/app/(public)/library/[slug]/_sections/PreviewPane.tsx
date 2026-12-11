@@ -61,7 +61,7 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
     parsed.colors.find(c => isLuminanceDark(c.hex) && /surface|bg|canvas/.test(c.name))?.hex ??
     parsed.colors.find(c => isLuminanceDark(c.hex) && /^(ink|foreground|text[-_]primary|text[-_]main)$/.test(c.name))?.hex ??
     (bundle.palette[1] && isLuminanceDark(bundle.palette[1]) ? bundle.palette[1] : undefined) ??
-    "#101012";
+    SURFACE;
 
   const bgColor  = mode === "dark" ? darkSurface : lightSurface;
   const bgIsDark = isLuminanceDark(bgColor);

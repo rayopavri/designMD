@@ -44,6 +44,7 @@ import {
 } from "./pipeline-copy";
 import { Field, UploadFields } from "./UploadFields";
 import { useJobPoller } from "./useJobPoller";
+import { isTerminalStep } from "@/lib/generator/terminal-steps";
 import { useStepTimer } from "./useStepTimer";
 import { NETWORK_ERROR_MESSAGE, existingBundleMessage, rateLimitSignInPrompt, startErrorMessage } from "@/lib/generator/start-errors";
 
@@ -440,7 +441,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     if (job.companionDoneAt) setCompanionDoneAt(job.companionDoneAt);
     const step = job.currentStep;
     if (!step) return;
-    if (step === "ready_for_review" || step === "held_as_draft" || step === "done_unchecked") {
+    if (isTerminalStep(step)) {
       setStepIdx(bundleSteps.length);
       return;
     }

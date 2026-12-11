@@ -5,7 +5,7 @@
  * "model jaggedness" notes), so every colour sent to it goes through here.
  * The names are deliberately coarse: "dark blue", "light warm grey".
  */
-import { parseHex, type RGB } from '@/lib/generator/color-utils';
+import { parseHex, type RGB } from './color-math';
 
 function toHsl({ r, g, b }: RGB): { h: number; s: number; l: number } {
   const rn = r / 255;

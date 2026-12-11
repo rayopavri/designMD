@@ -74,7 +74,7 @@ export function UserMenu() {
             href="/account"
             onClick={() => setOpen(false)}
             role="menuitem"
-            className="flex items-center gap-2.5 px-3 py-2.5 text-[12.5px] hover:bg-[#16161A]"
+            className="flex items-center gap-2.5 px-3 py-2.5 text-[12.5px] hover:bg-[var(--hover-row)]"
             style={{ color: INK }}
           >
             <UserIcon className="h-3.5 w-3.5" style={{ color: SUB }} />
@@ -84,7 +84,7 @@ export function UserMenu() {
             href="/account/bundles"
             onClick={() => setOpen(false)}
             role="menuitem"
-            className="flex items-center gap-2.5 px-3 py-2.5 text-[12.5px] hover:bg-[#16161A]"
+            className="flex items-center gap-2.5 px-3 py-2.5 text-[12.5px] hover:bg-[var(--hover-row)]"
             style={{ color: INK }}
           >
             <LayoutList className="h-3.5 w-3.5" style={{ color: SUB }} />
@@ -94,7 +94,7 @@ export function UserMenu() {
             href="/account/favorites"
             onClick={() => setOpen(false)}
             role="menuitem"
-            className="flex items-center gap-2.5 px-3 py-2.5 text-[12.5px] hover:bg-[#16161A]"
+            className="flex items-center gap-2.5 px-3 py-2.5 text-[12.5px] hover:bg-[var(--hover-row)]"
             style={{ color: INK }}
           >
             <Heart className="h-3.5 w-3.5" style={{ color: SUB }} />
@@ -108,7 +108,7 @@ export function UserMenu() {
               signOut();
               navigate("/");
             }}
-            className="w-full text-left flex items-center gap-2.5 px-3 py-2.5 text-[12.5px] hover:bg-[#16161A] border-t"
+            className="w-full text-left flex items-center gap-2.5 px-3 py-2.5 text-[12.5px] hover:bg-[var(--hover-row)] border-t"
             style={{ color: INK, borderColor: BORDER }}
           >
             <LogOut className="h-3.5 w-3.5" style={{ color: SUB }} />

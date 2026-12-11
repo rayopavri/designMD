@@ -1,3 +1,4 @@
+import { isTerminalStep } from "@/lib/generator/terminal-steps";
 import { LIME, VIOLET, PEACH, SUB, MUTED } from "@/lib/ui-data/tokens";
 import type { BundleStatus, RerunPhase } from "./types";
 
@@ -87,15 +88,7 @@ export function rerunPhaseIndex(currentStep: string | null): number {
   for (let i = 0; i < RERUN_PHASES.length; i += 1) {
     if (RERUN_PHASES[i].steps.includes(currentStep)) return i;
   }
-  // currentStep is something terminal (`rerun_complete`, `ready_for_review`,
-  // `held_as_draft`) — every phase is done.
-  if (
-    currentStep === "rerun_complete" ||
-    currentStep === "ready_for_review" ||
-    currentStep === "held_as_draft" ||
-    currentStep === "done_unchecked"
-  ) {
-    return RERUN_PHASES.length;
-  }
+  // A final step (TERMINAL_STEPS): every phase is done.
+  if (isTerminalStep(currentStep)) return RERUN_PHASES.length;
   return -1;
 }

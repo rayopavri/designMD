@@ -25,7 +25,7 @@ export function ItemCard({ item }: { item: Item }) {
   return (
     <Link
       href={`/library/${item.id}`}
-      className="p-5 group transition-colors hover:bg-[#101013] block"
+      className="p-5 group transition-colors hover:bg-[var(--hover-card)] block"
       style={{ background: BG }}
     >
       <div className="flex h-1.5 mb-5">

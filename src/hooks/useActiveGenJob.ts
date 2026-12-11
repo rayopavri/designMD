@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RUN_REPORTED_TIMEOUT_MS } from "@/lib/generator/run-timing";
+import { RUN_REPORTED_TIMEOUT_MS, STORED_RUN_MAX_AGE_MS } from "@/lib/generator/run-timing";
 
 const STORAGE_KEY = "gen_job";
 // Fired when the stored job changes in this tab, so the top-bar pill (mounted
@@ -12,7 +12,7 @@ const MAX_RETRY_MS = 15_000;
 // A healthy run finishes in a few minutes (see run-timing.ts).
 // MAX_AGE_MS gates cold page-load recovery from localStorage.
 // MAX_POLL_MS stops an in-progress polling loop so it never runs forever.
-const MAX_AGE_MS = 10 * 60 * 1000;
+const MAX_AGE_MS = STORED_RUN_MAX_AGE_MS;
 const MAX_POLL_MS = RUN_REPORTED_TIMEOUT_MS;
 
 export interface ActiveGenJob {

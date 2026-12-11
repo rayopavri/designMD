@@ -12,6 +12,7 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { eq } from 'drizzle-orm';
+import { revalidateBundlePages } from '@/lib/generator/revalidate-bundle';
 import { requireEditor } from '@/lib/auth/session';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
@@ -93,6 +94,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     const url = stored.url;
 
     await db.update(bundles).set({ previewImageUrl: url }).where(eq(bundles.id, bundle.id));
+    await revalidateBundlePages(bundle.id);
     return NextResponse.json({ previewImageUrl: url });
   }
 
@@ -132,6 +134,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   await db.update(bundles).set({ previewImageUrl: url }).where(eq(bundles.id, bundle.id));
+  await revalidateBundlePages(bundle.id);
   return NextResponse.json({ previewImageUrl: url });
 }
 

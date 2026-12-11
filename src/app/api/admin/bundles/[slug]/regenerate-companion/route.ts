@@ -14,7 +14,8 @@
  * immediately rather than a transient 'pending'.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import { revalidateBundlePages } from '@/lib/generator/revalidate-bundle';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
@@ -45,7 +46,6 @@ export async function POST(_req: NextRequest, ctx: RouteContext) {
       title: bundles.title,
       designMd: bundles.designMd,
       designStyle: bundles.designStyle,
-      companionPromptVersion: bundles.companionPromptVersion,
     })
     .from(bundles)
     .where(eq(bundles.slug, slug))
@@ -71,7 +71,8 @@ export async function POST(_req: NextRequest, ctx: RouteContext) {
       .update(bundles)
       .set({
         companionPrompt: companion,
-        companionPromptVersion: existing.companionPromptVersion + 1,
+        // Incremented in SQL so a concurrent worker write can't make it go backwards.
+        companionPromptVersion: sql`${bundles.companionPromptVersion} + 1`,
         companionPromptUpdatedAt: new Date(),
         companionStatus: 'ready',
         updatedAt: new Date(),
@@ -81,10 +82,12 @@ export async function POST(_req: NextRequest, ctx: RouteContext) {
     await db
       .update(bundles)
       .set({ companionStatus: 'failed', updatedAt: new Date() })
-      .where(eq(bundles.id, existing.id));
+      // A companion that is already working stays: only a missing one is marked failed.
+      .where(and(eq(bundles.id, existing.id), ne(bundles.companionStatus, 'ready')));
     console.error('[admin companion regenerate] failed:', safeDiagnosticErrorDetail(err));
     return NextResponse.json({ error: 'Companion generation failed' }, { status: 502 });
   }
 
+  await revalidateBundlePages(existing.id);
   return NextResponse.json({ ok: true, slug, bundleId: existing.id });
 }

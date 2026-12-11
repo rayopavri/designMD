@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Command, CornerDownLeft, Loader2, Search, X } from "lucide-react";
 import { BG_SOFT_HEADER } from "@/lib/ui-data/constants";
-import { BORDER, INK, MONO, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
+import { BORDER, HOVER_ROW, INK, MONO, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
 import { useSearchHits, type SearchHit } from "@/hooks/useSearchHits";
 
 const MIN_CHARS = 2;
 const MAX_VISIBLE = 8;
-const HOVER_BG = "#16161A"; // matches UserMenu row hover
+const HOVER_BG = HOVER_ROW; // matches UserMenu row hover
 
 export interface HeaderSearchHandle {
   focus: () => void;

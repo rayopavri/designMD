@@ -9,7 +9,7 @@
  * with high probability. Candidate colours go to Jev as names, never hex.
  */
 import type { ExtractedBrand } from '@/lib/ai/gemini';
-import { contrastRatio, parseHex } from '@/lib/generator/color-utils';
+import { contrastRatio, parseHex } from './color-math';
 import { colorName } from './color-names';
 import type { JevClient, JevQuestion } from './jev-client';
 

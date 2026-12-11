@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Search } from "lucide-react";
 import { SectionLabel } from "@/components/ui/Shell";
-import { BORDER, INK, MONO, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
+import { BG, BORDER, INK, MONO, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
 
 export default function NotFound() {
   const _router = useRouter();
@@ -49,7 +49,7 @@ export default function NotFound() {
         <button
           type="submit"
           className="h-8 rounded-full px-4 text-[12px]"
-          style={{ background: VIOLET, color: "#0A0A0B" }}
+          style={{ background: VIOLET, color: BG }}
         >
           Search
         </button>
@@ -72,7 +72,7 @@ export default function NotFound() {
 
       <div
         className="mt-10 text-[11px] inline-block px-3 py-1 rounded-md"
-        style={{ color: MUTED, fontFamily: MONO, border: `1px solid #1F1F23` }}
+        style={{ color: MUTED, fontFamily: MONO, border: `1px solid ${BORDER}` }}
       >
         404 · page not found
       </div>

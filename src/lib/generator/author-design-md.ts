@@ -30,6 +30,7 @@ import { enqueueTask } from '@/lib/queue';
 import { liveBundleWhere } from '@/lib/generator/bundle-guards';
 import { publishedSlug } from '@/lib/generator/slug';
 import { revalidateBundlePages } from '@/lib/generator/revalidate-bundle';
+import type { TerminalStep } from '@/lib/generator/terminal-steps';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generator/phase-payload';
 import { scoreFromLint } from '@/lib/generator/coverage';
@@ -293,7 +294,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
     return finishJob('done_unchecked');
   }
 
-  async function finishJob(finalStep: string): Promise<void> {
+  async function finishJob(finalStep: TerminalStep): Promise<void> {
     await db
       .update(generationJobs)
       .set({

@@ -1,13 +1,15 @@
 name: ci
 # Checks every push to main (which deploys to production) and every pull
-# request: tests, typecheck, lint and a production dependency audit.
+# request: tests, typecheck, lint and a production dependency audit (job
+# "checks"), plus migrations and database checks on a throwaway Postgres
+# (job "database").
 #
 # The audit fails on critical findings only. Two known highs remain and are
 # documented in AGENTS.md (zod 3, and grpc via an unused firebase/firestore);
 # raise this to --audit-level=high once those are resolved.
 #
 # To stop Vercel from deploying a commit that fails these checks, mark the
-# "checks" job as a required check in the Vercel project's Git settings.
+# "checks" and "database" jobs as required checks in the Vercel project's Git settings.
 
 on:
   push:
@@ -41,3 +43,41 @@ jobs:
         run: pnpm test
       - name: Dependency audit (critical)
         run: pnpm audit --prod --audit-level=critical
+
+  # Applies every migration to a throwaway Postgres (the same three phases as
+  # production), runs them a second time to prove they are re-runnable, then
+  # runs the database integration checks.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ci
+      MIGRATE_SSL: disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate
+        run: pnpm db:migrate
+      - name: Migrate again (must be idempotent)
+        run: pnpm db:migrate
+      - name: Database checks
+        run: pnpm db:check

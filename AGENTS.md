@@ -46,9 +46,9 @@ runtime changes.
 | `pnpm build` | `next build`. Imports `src/lib/env.ts`, which Zod-validates env **at import time**, so `DATABASE_URL` must be set or the build throws. |
 | `pnpm db:generate` | Drizzle diff of `schema.ts` vs the last snapshot → new migration file. Offline (no DB). Run after any schema change. |
 | `pnpm db:migrate` | Apply migrations (three-phase — see Database). Needs DB access. |
+| `pnpm db:check` | Database integration checks (`scripts/db-checks/`). Throwaway DB only: it writes rows. CI runs `db:migrate` twice plus this on a fresh Postgres; use `MIGRATE_SSL=disable` for a local one. |
 | `pnpm db:push` | Applies schema without a migration file — avoid on shared/prod DBs; it causes snapshot drift. |
 | `pnpm db:studio` / `pnpm db:seed` | Drizzle Studio / seed data. Need DB access. |
-| `pnpm search:build` | Rebuild the Orama search index (`scripts/build-search-index.ts`). |
 
 Every `db:*` command except `db:generate` hits the pooler on port 6543 — blocked on Deloitte office WiFi, so tether to a hotspot.
 
@@ -103,7 +103,7 @@ The previous `PHASE_2_SHELVES_ENABLED` flag (formerly in `src/lib/ui-data/featur
 
 ## Search
 
-Orama in-process full-text index. Rebuilt with `pnpm search:build`. Served from `GET /api/search`.
+Orama in-process full-text index (`src/lib/search/`), built lazily from published bundles on first request and cached for 5 minutes per server instance; status changes invalidate it. Served from `GET /api/search`. There is no build step.
 
 ## Rate limiting
 
@@ -127,6 +127,9 @@ Upstash Redis gates `/api/generate`: anonymous clients receive one free generati
 | Shell / nav | `src/components/ui/Shell.tsx` |
 | Migration runner + SQL phases | `scripts/migrate.ts`, `src/lib/db/migrations/` |
 | Database security / RLS | `docs/DATABASE-SECURITY.md` |
+| Restoring the database | `docs/RESTORE.md` |
+| Server error alerts | `src/instrumentation.ts`, `src/lib/monitoring/error-alert.ts` |
+| CI | `.github/workflows/ci.yml` |
 
 ---
 
