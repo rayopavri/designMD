@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-11** (QA 2 batches 1-2)
+> Last updated: **2026-12-11** (QA 2 batches 1-3)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- **2026-12-11 — QA 2 batch 3 (ops)** (`6336612`): warm-db runs from a Vercel cron every 5 min (GitHub Action is the backup); production logs missing required keys at start-up; `/api/health?deep=1` (CRON_SECRET bearer) checks database, Redis, Firebase admin and keys and returns 503 when degraded; admin stuck-run thresholds, bulk re-run and upload dedupe all use the 7-minute run lease.
 - [x] **2026-12-11** - QA 2 batch 2: no sign-in bounce on account pages, stopping a run cancels in-flight checks and redirects, upload error copy, logged session failures, admin re-runs never stuck queued, pages/listings/search refresh after admin changes, late companions still appear (36f8c60)
 - [x] **2026-12-11** - QA 2 batch 1: site-wide daily run cap + pause switch + 80% email, Firecrawl flag fix, drafts linked to their run (no second paid run or delete under a running one, failed drafts swept), self-serve account deletion (f5678ca)
 - [x] **2026-12-10** - Follow-ups: one shared worker watchdog, signed-in hourly run refunded when a start fails, /generate page split into copy, upload fields, polling and timer hooks, tests for the watchdog, rate-limit gate and quota settling (0fc5fd1)
