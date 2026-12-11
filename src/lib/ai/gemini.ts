@@ -34,6 +34,7 @@ import { perf } from '@/lib/generator/perf-log';
 import { openRouterEnabled, openRouterGenerate } from '@/lib/ai/openrouter';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { safeFetchImage } from '@/lib/security/safe-fetch';
+import { compactBranding, extractThinkingConfig } from '@/lib/ai/prompt-inputs';
 
 let _client: GoogleGenAI | null = null;
 
@@ -826,6 +827,9 @@ export interface GeminiExtractionInput {
   description: string;
   markdown: string;
   screenshotUrl: string | null;
+  /** The screenshot, already downloaded (fetchScreenshotImage). Used instead of
+   *  screenshotUrl so the worker downloads it once for every consumer. */
+  screenshotImage?: ScreenshotImage | null;
   computed: ComputedStyleSnapshot;
   /** Firecrawl CSS-parsed branding data. When present, treat as higher confidence
    *  than computed-style snapshot for colorScheme, font families, and primary colors. */
@@ -855,21 +859,17 @@ function parseExtractionJson(text: string): ExtractedBrand {
 export async function extractBrandFromMarkdown(
   input: GeminiExtractionInput,
 ): Promise<ExtractedBrand> {
-  const computedBlock = JSON.stringify(
-    {
-      cssVariables: input.computed.cssVariables,
-      dominantHexes: input.computed.dominantHexes,
-      fontFamilies: input.computed.fontFamilies,
-      tailwindClasses: input.computed.tailwindClassesByCategory,
-      cssBytesAnalysed: input.computed.cssBytesAnalysed,
-    },
-    null,
-    2,
-  );
+  // Compact JSON: indentation is pure token cost; the model reads either form.
+  const computedBlock = JSON.stringify({
+    cssVariables: input.computed.cssVariables,
+    dominantHexes: input.computed.dominantHexes,
+    fontFamilies: input.computed.fontFamilies,
+    tailwindClasses: input.computed.tailwindClassesByCategory,
+    cssBytesAnalysed: input.computed.cssBytesAnalysed,
+  });
 
-  const brandingBlock = input.branding
-    ? JSON.stringify(input.branding, null, 2)
-    : null;
+  const compactedBranding = compactBranding(input.branding);
+  const brandingBlock = compactedBranding ? JSON.stringify(compactedBranding) : null;
 
   const textPrompt = [
     `URL: ${input.url}`,
@@ -889,7 +889,7 @@ export async function extractBrandFromMarkdown(
       ? [
           'Firecrawl LLM-extracted design tokens (high confidence — use to fill gaps in branding data):',
           '```json',
-          JSON.stringify(input.designExtract, null, 2),
+          JSON.stringify(input.designExtract),
           '```',
           '',
         ]
@@ -935,9 +935,11 @@ export async function extractBrandFromMarkdown(
     .join('\n');
 
   const parts: Part[] = [{ text: textPrompt }];
-  if (input.screenshotUrl) {
+  if (input.screenshotImage || input.screenshotUrl) {
     try {
-      const imagePart = await fetchImageAsPart(input.screenshotUrl);
+      const imagePart = input.screenshotImage
+        ? await imagePartFromBytes(input.screenshotImage)
+        : await fetchImageAsPart(input.screenshotUrl!);
       if (imagePart) parts.unshift(imagePart);
     } catch (err) {
       console.warn(
@@ -986,6 +988,7 @@ export async function extractBrandFromMarkdown(
         responseMimeType: 'application/json',
         responseSchema: EXTRACTION_SCHEMA,
         temperature: 0.2,
+        ...extractThinkingConfig(env.GEMINI_EXTRACT_THINKING),
         abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       },
     }),
@@ -998,10 +1001,11 @@ export async function extractBrandFromMarkdown(
     });
     throw err;
   });
-  // Extraction sets no thinkingConfig, so it runs at Gemini 3's default (high)
-  // thinking — thoughts here reveals whether extraction is silently slow too.
+  // Thinking is the model default unless GEMINI_EXTRACT_THINKING is set;
+  // `thinking` in this line records which one ran.
   const u = result.usageMetadata;
   perf('extract.gemini', 'ok', Date.now() - genStartedAt, {
+    thinking: env.GEMINI_EXTRACT_THINKING ?? 'default',
     cacheMs,
     cached: Boolean(cachedName),
     prompt: u?.promptTokenCount,
@@ -1139,6 +1143,7 @@ export async function extractBrandFromImage(
         responseMimeType: 'application/json',
         responseSchema: EXTRACTION_SCHEMA,
         temperature: 0.2,
+        ...extractThinkingConfig(env.GEMINI_EXTRACT_THINKING),
         abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       },
     }),
@@ -1413,13 +1418,30 @@ const MAX_EXTRACTION_MARKDOWN_CHARS = 12_000;
 // own AUTHOR_TIMEOUT_MS, not this constant.)
 const GEMINI_TIMEOUT_MS = 90_000;
 
-async function fetchImageAsPart(url: string): Promise<Part | null> {
+export interface ScreenshotImage {
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
+/**
+ * Downloads a screenshot once so the extraction call and the Jev token check
+ * can share it. Null when the download fails or the URL is not allowed.
+ */
+export async function fetchScreenshotImage(url: string): Promise<ScreenshotImage | null> {
   const image = await safeFetchImage(url, {
     deadlineMs: 8_000,
     timeoutMs: 8_000,
     maxBytes: MAX_SCREENSHOT_BYTES,
   });
-  if (!image) return null;
+  return image ? { bytes: image.bytes, mimeType: image.mimeType } : null;
+}
+
+async function fetchImageAsPart(url: string): Promise<Part | null> {
+  const image = await fetchScreenshotImage(url);
+  return image ? imagePartFromBytes(image) : null;
+}
+
+async function imagePartFromBytes(image: ScreenshotImage): Promise<Part> {
   const original = Buffer.from(image.bytes);
 
   try {

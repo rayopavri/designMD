@@ -374,6 +374,7 @@ function buildTypographyEntry(t: ExtractedTypography): Record<string, unknown> {
 async function generateMarkdownBody(input: Input, yaml: string): Promise<string> {
   const { brand } = input;
 
+  // Compact JSON: indentation is pure token cost.
   const summary = JSON.stringify(
     {
       name: brand.name,
@@ -408,8 +409,6 @@ async function generateMarkdownBody(input: Input, yaml: string): Promise<string>
       imageryStyle: brand.imageryStyle ?? null,
       pagePatterns: brand.pagePatterns ?? null,
     },
-    null,
-    2,
   );
 
   const userPrompt = [

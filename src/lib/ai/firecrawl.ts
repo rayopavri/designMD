@@ -106,56 +106,131 @@ export interface ScrapeResult {
 
 const MAX_MARKDOWN_CHARS = 80_000; // ~20k tokens; Gemini Flash handles plenty more, but we cap for cost/safety
 
-// ─── URL relevance scoring ───────────────────────────────────
+// ─── Subpage selection ───────────────────────────────────────
+//
+// The homepage shows the marketing layer. Other page types show what it
+// lacks: pricing (dense tables, plan cards), product/feature pages (more
+// components), signup/login (forms, inputs, errors) and brand/press pages
+// (the brand's own rules). We take one URL per type, in this order.
 
-const DESIGN_SCORE: Array<[RegExp, number]> = [
-  [/brand(?:ing)?|design-(?:system|language)|visual-identity/i, 10],
-  [/style-?guide|guidelines|design(?!-)/i, 8],
-  [/typograph|colou?rs|palette|icons?|fonts?|a11y|accessibility/i, 8],
-  [/\bui\b|\bux\b|interface/i, 6],
-  [/about(?:-us)?/i, 4],
-  [/blog|news|press|articles?|posts?/i, -10],
-  [/jobs|careers?|team|hiring/i, -10],
-  [/legal|terms|privacy|cookie/i, -10],
-  [/login|sign-?up|auth|register|\bapi\b/i, -10],
+export type SubpageType = 'brand' | 'pricing' | 'product' | 'signup' | 'docs' | 'article';
+
+const SUBPAGE_TYPES: Array<{ type: SubpageType; segment: RegExp; minDepth?: number }> = [
+  { type: 'brand', segment: /^(?:brand|brand-?(?:guidelines|assets|book|kit)|design(?:-?system)?|style-?guide|press|press-?kit|media(?:-?kit)?|newsroom)$/i },
+  { type: 'pricing', segment: /^(?:pricing|plans|plans-?and-?pricing)$/i },
+  { type: 'product', segment: /^(?:product|products|features|platform|solutions|how-it-works|tour|overview)$/i },
+  { type: 'signup', segment: /^(?:sign-?up|register|get-?started|join|start|signin|sign-?in|log-?in)$/i },
+  { type: 'docs', segment: /^(?:docs|documentation|developers?|guides?|help|support)$/i },
+  // A single post, not the index: its body copy is the long-form voice.
+  { type: 'article', segment: /^(?:blog|news|stories|articles|posts|journal|insights)$/i, minDepth: 2 },
 ];
 
+/** Most subpages scraped next to the homepage (Firecrawl Hobby: 5 concurrent). */
+export const MAX_SUBPAGES = 4;
+
+/** First path segment that looks like a locale ("fr", "en-gb", "pt_BR"). */
+const LOCALE_SEGMENT = /^[a-z]{2}(?:[-_][a-z]{2,4})?$/i;
+
+const bareHost = (host: string) => host.replace(/^www\./i, '').toLowerCase();
+
 /**
- * Score and filter a list of discovered URLs for design relevance.
- * Returns same-domain URLs with positive scores, sorted best-first.
+ * Picks up to `max` subpages from discovered links, one per page type in
+ * SUBPAGE_TYPES order. Same site only, no files, not the homepage. Within a
+ * type the shortest path wins, and paths without a locale prefix beat
+ * localized copies.
  */
-export function rankDesignUrls(urls: string[], baseUrl: string): string[] {
-  let baseHost: string;
+export function pickSubpages(
+  urls: string[],
+  baseUrl: string,
+  max = MAX_SUBPAGES,
+): Array<{ url: string; type: SubpageType }> {
+  let base: URL;
   try {
-    baseHost = new URL(baseUrl).hostname;
+    base = new URL(baseUrl);
   } catch {
     return [];
   }
+  const basePath = base.pathname.replace(/\/$/, '');
+  const baseLocalized = LOCALE_SEGMENT.test(basePath.split('/').filter(Boolean)[0] ?? '');
 
-  const scored: Array<{ url: string; score: number }> = [];
+  const best = new Map<SubpageType, { url: string; rank: number }>();
+  const seen = new Set<string>();
   for (const raw of urls) {
-    let parsed: URL;
+    let u: URL;
     try {
-      parsed = new URL(raw);
+      u = new URL(raw);
     } catch {
       continue;
     }
-    // Same domain only, no file extensions, not the homepage itself.
-    if (parsed.hostname !== baseHost) continue;
-    if (/\.[a-z]{2,4}$/i.test(parsed.pathname) && !/\.html?$/i.test(parsed.pathname)) continue;
-    const normalized = parsed.origin + parsed.pathname.replace(/\/$/, '');
-    const base = new URL(baseUrl).origin + new URL(baseUrl).pathname.replace(/\/$/, '');
-    if (normalized === base) continue;
+    if (bareHost(u.hostname) !== bareHost(base.hostname)) continue;
+    if (/\.[a-z0-9]{2,5}$/i.test(u.pathname) && !/\.html?$/i.test(u.pathname)) continue;
+    const pathname = u.pathname.replace(/\/$/, '');
+    if (pathname === basePath || seen.has(pathname)) continue;
+    seen.add(pathname);
 
-    const path = parsed.pathname + parsed.search;
-    let score = 0;
-    for (const [pattern, delta] of DESIGN_SCORE) {
-      if (pattern.test(path)) score += delta;
-    }
-    if (score > 0) scored.push({ url: raw, score });
+    let segments = pathname.split('/').filter(Boolean);
+    const localized = !baseLocalized && segments.length > 1 && LOCALE_SEGMENT.test(segments[0]);
+    if (localized) segments = segments.slice(1);
+    if (segments.length === 0) continue;
+
+    const match = SUBPAGE_TYPES.find(
+      (t) => t.segment.test(segments[0]) && segments.length >= (t.minDepth ?? 1),
+    );
+    if (!match) continue;
+    // Lower is better: a localized copy only wins when nothing else matched.
+    const rank = (localized ? 1000 : 0) + segments.length * 100 + pathname.length;
+    const current = best.get(match.type);
+    if (!current || rank < current.rank) best.set(match.type, { url: u.origin + u.pathname, rank });
   }
 
-  return scored.sort((a, b) => b.score - a.score).map((s) => s.url);
+  const picked: Array<{ url: string; type: SubpageType }> = [];
+  for (const { type } of SUBPAGE_TYPES) {
+    const hit = best.get(type);
+    if (hit) picked.push({ url: hit.url, type });
+    if (picked.length >= max) break;
+  }
+  return picked;
+}
+
+// ─── Page text budget ────────────────────────────────────────
+//
+// The extraction prompt reads the first 12k characters of page text and the
+// author prompt the first 10k. With subpages, the combined text is held under
+// that so every page reaches both models instead of being cut off after the
+// homepage.
+
+/** Total page text when subpages are included. */
+export const PAGE_TEXT_BUDGET = 10_000;
+/** Subpages share at most this much of the budget, ... */
+const SUBPAGE_TEXT_SHARE = 5_000;
+/** ... and no one subpage takes more than this. */
+const MAX_SUBPAGE_CHARS = 2_000;
+
+/** Cuts text to `max` characters, at a line break when one is close. */
+export function clipText(text: string, max: number): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const lastBreak = cut.lastIndexOf('\n');
+  return (lastBreak > max * 0.7 ? cut.slice(0, lastBreak) : cut).trimEnd();
+}
+
+/**
+ * Homepage text plus each subpage's text, each clipped to its share so the
+ * whole stays within PAGE_TEXT_BUDGET. The homepage gets what the subpages
+ * leave.
+ */
+export function mergePageText(
+  homeMarkdown: string,
+  subpages: Array<{ type: string; path: string; markdown: string }>,
+): string {
+  const each = Math.min(MAX_SUBPAGE_CHARS, Math.floor(SUBPAGE_TEXT_SHARE / Math.max(1, subpages.length)));
+  const sections = subpages
+    .map((p) => ({ ...p, text: clipText(p.markdown, each) }))
+    .filter((p) => p.text)
+    .map((p) => `\n\n---\nPage: ${p.type} (${p.path})\n\n${p.text}`);
+  const subText = sections.join('');
+  return clipText(homeMarkdown, PAGE_TEXT_BUDGET - subText.length) + subText;
 }
 
 // ─── Smart multi-page scrape ─────────────────────────────────
@@ -213,13 +288,15 @@ export async function scrapeUrlSmart(
   // slow-but-successful maps (cold Vercel + remote latency + Firecrawl's
   // own 3s server timeout) don't get cut off as if they hung. Warn-log
   // when we DO trip the wrapper so a regression in this path is visible.
-  let rankedUrls: string[] = [];
+  // No search filter by default: pickSubpages chooses by page type, and a
+  // search would hide pages like /pricing that don't mention design words.
+  let picked: Array<{ url: string; type: SubpageType }> = [];
   const mapStart = Date.now();
   try {
     const mapped = await withClientTimeout(
       () =>
         client().map(url, {
-          limit: 30,
+          limit: 100,
           timeout: 3000,
           ...(opts?.searchQuery ? { search: opts.searchQuery } : {}),
         }),
@@ -228,15 +305,16 @@ export async function scrapeUrlSmart(
     );
     if (mapped.links?.length) {
       // v2 map returns SearchResultWeb[] (objects with url/title/description);
-      // we only need URL strings for ranking.
-      rankedUrls = rankDesignUrls(
+      // we only need URL strings.
+      picked = pickSubpages(
         mapped.links.map((l) => l.url),
         url,
       );
     }
     perf('scrape.map', 'ok', Date.now() - mapStart, {
       links: mapped.links?.length ?? 0,
-      ranked: rankedUrls.length,
+      picked: picked.length,
+      types: picked.map((p) => p.type).join('+') || 'none',
     });
   } catch (err) {
     perf('scrape.map', 'err', Date.now() - mapStart, {
@@ -248,11 +326,11 @@ export async function scrapeUrlSmart(
     return primary;
   }
 
-  if (rankedUrls.length === 0) return primary;
+  if (picked.length === 0) return primary;
 
   // Skip batch if too much budget has been spent already. Batch wrapper
-  // is 14s; -16_000 means we only enter batch when ≥16s of budget remain
-  // (i.e. elapsed < 104s) so we never push firecrawl past ~118s total.
+  // is 15s; -16_000 means we only enter batch when ≥16s of budget remain
+  // (i.e. elapsed < 104s) so we never push firecrawl past ~119s total.
   const afterMap = Date.now() - start;
   if (afterMap > FIRECRAWL_BUDGET_MS - 16_000) {
     console.warn(
@@ -261,36 +339,43 @@ export async function scrapeUrlSmart(
     return primary;
   }
 
-  // Step 3: Batch-scrape top 3 subpages in parallel (markdown only).
-  // Firecrawl Hobby supports 5 concurrent scrapes, so 3 in parallel
-  // leaves headroom. Per-page server timeout is 8s; the 14s wrapper
-  // covers polling + transport overhead.
-  let extraMarkdown = '';
+  // Step 3: Batch-scrape the picked subpages in parallel (markdown only).
+  // Firecrawl Hobby supports 5 concurrent scrapes and the primary is done,
+  // so MAX_SUBPAGES (4) fit at once. Per-page server timeout is 8s; the 15s
+  // wrapper covers polling + transport overhead.
+  const typeByPath = new Map(picked.map((p) => [new URL(p.url).pathname.replace(/\/$/, ''), p.type]));
+  let subpages: Array<{ type: string; path: string; markdown: string }> = [];
   const batchStart = Date.now();
   try {
     const batch = await withClientTimeout(
       () =>
-        client().batchScrape(rankedUrls.slice(0, 3), {
-          options: {
-            formats: ['markdown'],
-            onlyMainContent: true,
-            timeout: 8_000,
+        client().batchScrape(
+          picked.map((p) => p.url),
+          {
+            options: {
+              formats: ['markdown'],
+              onlyMainContent: true,
+              timeout: 8_000,
+            },
+            pollInterval: 750,
           },
-          pollInterval: 750,
-        }),
+        ),
       15_000,
-      `firecrawl batchScrape(${rankedUrls.length})`,
+      `firecrawl batchScrape(${picked.length})`,
     );
-    if (batch.data?.length) {
-      extraMarkdown = batch.data
-        .filter((d) => d.markdown?.trim())
-        .map(
-          (d) =>
-            `\n\n---\n\n**${d.metadata?.title ?? d.metadata?.sourceURL ?? ''}** (${d.metadata?.sourceURL ?? ''}):\n\n${d.markdown}`,
-        )
-        .join('');
-    }
-    perf('scrape.batch', 'ok', Date.now() - batchStart, { pages: batch.data?.length ?? 0 });
+    subpages = (batch.data ?? [])
+      .filter((d) => d.markdown?.trim())
+      .map((d) => {
+        const source = d.metadata?.sourceURL ?? '';
+        let path = source;
+        try {
+          path = new URL(source).pathname.replace(/\/$/, '');
+        } catch {
+          // keep the raw value
+        }
+        return { type: typeByPath.get(path) ?? 'page', path: path || '/', markdown: d.markdown ?? '' };
+      });
+    perf('scrape.batch', 'ok', Date.now() - batchStart, { pages: subpages.length });
   } catch (err) {
     perf('scrape.batch', 'err', Date.now() - batchStart, {
       error: safeDiagnosticErrorDetail(err),
@@ -301,10 +386,11 @@ export async function scrapeUrlSmart(
     return primary;
   }
 
-  if (!extraMarkdown) return primary;
+  if (subpages.length === 0) return primary;
 
-  // Step 4: Merge and cap.
-  const merged = (primary.markdown + extraMarkdown).slice(0, MAX_MARKDOWN_CHARS);
+  // Step 4: Merge within the page text budget so every page reaches the models.
+  const merged = mergePageText(primary.markdown, subpages);
+  perf('scrape.merge', 'ok', 0, { chars: merged.length, pages: subpages.length });
   return { ...primary, markdown: merged };
 }
 

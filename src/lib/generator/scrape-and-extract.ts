@@ -25,7 +25,9 @@ import { bundles, categories, generationJobs } from '@/lib/db/schema';
 import {
   extractBrandFromImage,
   extractBrandFromMarkdown,
+  fetchScreenshotImage,
   type ExtractedBrand,
+  type ScreenshotImage,
 } from '@/lib/ai/gemini';
 import { scrapeUrlSmart, type ScrapeResult } from '@/lib/ai/firecrawl';
 import { enqueueTask } from '@/lib/queue';
@@ -58,15 +60,11 @@ const failJob = (jobId: string, step: string, err: unknown, batchId?: string | n
 // Sonnet's context.
 const PHASE_2_MARKDOWN_CAP = 40_000;
 
-// Fresh (non-re-run) URL jobs have no coverage gaps to derive a search query
-// from, so subpage discovery via Firecrawl map() would be generic. Seed it with
-// a design-oriented query so map() surfaces design-rich pages (style guides,
-// component / pricing pages) — the same `map({ search })` lever the re-run path
-// uses from gap analysis. rankDesignUrls still re-ranks afterward, so this only
-// widens the candidate set, never narrows correctness.
-// Exported so scripts/bench-generation.ts scrapes exactly as fresh runs do.
-export const FRESH_RUN_SEARCH_QUERY: string | undefined =
-  'design system colors typography components layout buttons';
+// Fresh runs map the site without a search filter: scrapeUrlSmart picks
+// subpages by page type (pricing, product, signup, brand…), and a design-word
+// search would hide those pages. Exported so scripts/bench-generation.ts
+// scrapes exactly as fresh runs do.
+export const FRESH_RUN_SEARCH_QUERY: string | undefined = undefined;
 
 export interface ScrapeAndExtractPayload {
   jobId: string;
@@ -90,9 +88,8 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
 
   // ─── 0. Coverage gap analysis (re-run mode only) ─────────
   // Load the existing bundle's per-section scores and derive focused hints
-  // for Gemini + a search query to bias mapUrl toward missing content.
+  // for Gemini. (Subpages are chosen by page type, not by these gaps.)
   let gapHints: string | undefined;
-  let searchQuery: string | undefined;
 
   if (!isUpload && job.targetBundleId) {
     const [cov] = await db
@@ -112,47 +109,35 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     if (cov) {
       const GAP_THRESHOLD = 40;
       const gaps: string[] = [];
-      const searchTerms: string[] = [];
 
       if ((cov.coverageColors ?? 0) < GAP_THRESHOLD) {
         gaps.push('- Colors: extract more role-bound tokens (primary, secondary, neutral, surface, error, etc.) with hex values and rationale');
-        searchTerms.push('colors palette brand');
       }
       if ((cov.coverageTypography ?? 0) < GAP_THRESHOLD) {
         gaps.push('- Typography: identify display, headline, body, label scale levels with font families, sizes, and weights');
-        searchTerms.push('typography fonts type');
       }
       if ((cov.coverageLayout ?? 0) < GAP_THRESHOLD) {
         gaps.push('- Layout: describe grid system, max-width, spacing rhythm, responsive breakpoints');
-        searchTerms.push('layout grid spacing');
       }
       if ((cov.coverageShapes ?? 0) < GAP_THRESHOLD) {
         gaps.push('- Shapes: extract border-radius tokens at each scale (sm, md, lg, full)');
-        searchTerms.push('shapes radius corners');
       }
       if ((cov.coverageComponents ?? 0) < GAP_THRESHOLD) {
         gaps.push('- Components: identify buttons, cards, inputs, badges, navigation with full token specs');
-        searchTerms.push('components buttons forms inputs');
       }
 
       if (gaps.length > 0) {
         gapHints = gaps.join('\n');
-        searchQuery = searchTerms.join(' ');
       }
     }
-  }
-
-  // Fresh URL jobs (and re-runs whose sections all passed threshold) get a
-  // default design-oriented search query so subpage discovery is biased toward
-  // design-rich pages rather than generic links.
-  if (!isUpload && !searchQuery) {
-    searchQuery = FRESH_RUN_SEARCH_QUERY;
   }
 
   let scrape: ScrapeResult;
   let brand: ExtractedBrand;
   // The page's most-used CSS colours: extra candidates for the screenshot check.
   let pageHexes: string[] = [];
+  // Downloaded once and shared by the extraction call and the screenshot check.
+  let screenshotImage: ScreenshotImage | null = null;
 
   if (isUpload) {
     // ─── 1u. Process uploaded image ────────────────────
@@ -197,7 +182,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     // ─── 1. Scrape ───────────────────────────────────
     await setJobStep(jobId, 'scraping');
     try {
-      scrape = await scrapeUrlSmart(job.url, { searchQuery });
+      scrape = await scrapeUrlSmart(job.url, { searchQuery: FRESH_RUN_SEARCH_QUERY });
     } catch (err) {
       // An anti-bot block (Cloudflare/Turnstile/DataDome) is not a transient
       // failure — surface an actionable message pointing at the manual
@@ -242,6 +227,12 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
 
     // ─── 3. Gemini extraction ────────────────────────
     await setJobStep(jobId, 'extracting');
+    if (scrape.screenshotUrl) {
+      const t0 = Date.now();
+      // Never fatal: extraction falls back to text-only, the check is skipped.
+      screenshotImage = await fetchScreenshotImage(scrape.screenshotUrl).catch(() => null);
+      perf('extract.screenshot', screenshotImage ? 'ok' : 'err', Date.now() - t0, { jobId });
+    }
     try {
       brand = await extractBrandFromMarkdown({
         url: job.url,
@@ -249,6 +240,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
         description: scrape.description,
         markdown: scrape.markdown,
         screenshotUrl: scrape.screenshotUrl,
+        screenshotImage,
         computed,
         branding: scrape.branding,
         designExtract: scrape.designExtract,
@@ -276,14 +268,12 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   // light/dark, button corners). Best-effort with a short budget: any failure
   // keeps the extraction as it is.
   let tokenCheck: AuthorPhasePayload['tokenCheck'];
-  const jev = !isUpload && scrape.screenshotUrl ? jevClientFromEnv(15_000) : null;
-  if (jev && scrape.screenshotUrl) {
+  const jev = !isUpload && screenshotImage ? jevClientFromEnv(15_000) : null;
+  if (jev && screenshotImage) {
     await setJobStep(jobId, 'verifying-tokens');
     const t0 = Date.now();
     try {
-      const shot = await fetch(scrape.screenshotUrl, { signal: AbortSignal.timeout(10_000) });
-      if (!shot.ok) throw new Error(`screenshot HTTP ${shot.status}`);
-      const jpeg = await prepareScreenshot(new Uint8Array(await shot.arrayBuffer()));
+      const jpeg = await prepareScreenshot(screenshotImage.bytes);
       const report = await verifyTokens({ client: jev, brand, screenshotJpeg: jpeg, pageHexes });
       if (report.changes.length > 0) brand = applyTokenChanges(brand, report.changes);
       tokenCheck = { model: report.model, changes: report.changes };

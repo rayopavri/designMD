@@ -14,6 +14,7 @@ import { parse, type HTMLElement } from 'node-html-parser';
 import { tallyHexes } from './color-utils';
 
 export interface ComputedStyleSnapshot {
+  /** Design-value custom properties, var() chains resolved, capped (selectCssVariables). */
   cssVariables: Record<string, string>;
   /** Most frequently used hex colors across all CSS we could see. */
   dominantHexes: string[];
@@ -50,15 +51,16 @@ export function extractComputedStyles(html: string): ComputedStyleSnapshot {
   const inlineStyles = root.querySelectorAll('[style]').map((el: HTMLElement) => el.getAttribute('style') ?? '');
   const allCss = [...styleBlocks, ...inlineStyles].join('\n');
 
-  // 2. CSS custom properties (--*).
-  const cssVariables: Record<string, string> = {};
+  // 2. CSS custom properties (--*), resolved and reduced to design values.
+  const rawVariables: Record<string, string> = {};
   for (const m of allCss.matchAll(CSS_VAR_RE)) {
     const name = m[1].trim();
     const value = m[2].trim();
-    if (value && !cssVariables[name]) {
-      cssVariables[name] = value;
+    if (value && !rawVariables[name]) {
+      rawVariables[name] = value;
     }
   }
+  const cssVariables = selectCssVariables(rawVariables);
 
   // 3. Dominant hex colors by frequency across all CSS.
   const tallies = tallyHexes(allCss);
@@ -126,4 +128,77 @@ function bucketTailwindClasses(classes: string[]): ComputedStyleSnapshot['tailwi
     radius: radius.slice(0, 8),
     shadow: shadow.slice(0, 8),
   };
+}
+
+// ─── CSS variable selection ──────────────────────────────────
+//
+// Design-system CSS can declare hundreds of custom properties (Tailwind v4
+// emits its whole theme; frameworks add internal plumbing). The extraction
+// model only needs the ones holding design values, with their real values.
+
+/** Most variables we pass on. Semantic names are kept first. */
+export const MAX_CSS_VARIABLES = 80;
+const MAX_VALUE_LENGTH = 120;
+
+/** Framework plumbing that never holds a brand decision. */
+const INTERNAL_VARIABLE = /^(?:tw-|webkit-|moz-|ms-|swiper-|toastify-|rdp-|wp--preset--(?:gradient|duotone))/i;
+
+/** Names that say what the value is for; these sort first when we must cap. */
+const SEMANTIC_NAME =
+  /color|colour|primary|secondary|accent|brand|background|bg|foreground|fg|surface|text|border|ring|muted|destructive|error|success|warning|radius|rounded|font|shadow|elevation|spacing|space|gap|ease|easing|duration|transition/i;
+
+const COLOR_VALUE = /^(?:#[0-9a-f]{3,8}|(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\(.+\))$/i;
+/** shadcn-style bare channels, e.g. "222.2 84% 4.9%" or "0 0% 100%". */
+const BARE_CHANNELS = /^-?\d+(?:\.\d+)?(?:deg)?\s+-?\d+(?:\.\d+)?%\s+-?\d+(?:\.\d+)?%(?:\s*\/\s*[\d.]+%?)?$/;
+const LENGTH_VALUE = /^-?\d*\.?\d+(?:px|rem|em|%|vw|vh|ch)$|^0$/i;
+const FUNCTION_VALUE = /^(?:clamp|calc|min|max|cubic-bezier|steps)\(.+\)$/i;
+const TIME_VALUE = /^\d*\.?\d+m?s$/i;
+const SHADOW_VALUE = /\d+(?:px|rem)\s+[^,]*\d+(?:px|rem)/i;
+const FONT_STACK = /,|["']|^(?:serif|sans-serif|monospace|system-ui|ui-sans-serif|ui-serif|ui-monospace)$/i;
+const SINGLE_FONT_NAME = /^\p{L}[\p{L}\p{N} -]{1,40}$/u;
+const FONT_WEIGHT_OR_RATIO = /^\d{3}$|^\d*\.\d+$|^[1-3]$/;
+
+function isDesignValue(name: string, value: string): boolean {
+  if (value.length > MAX_VALUE_LENGTH) return false;
+  if (/url\(|var\(/i.test(value)) return false;
+  if (COLOR_VALUE.test(value) || BARE_CHANNELS.test(value)) return true;
+  if (LENGTH_VALUE.test(value) || FUNCTION_VALUE.test(value) || TIME_VALUE.test(value)) return true;
+  if (/shadow|elevation/i.test(name) && SHADOW_VALUE.test(value)) return true;
+  if (/font|family/i.test(name) && (FONT_STACK.test(value) || SINGLE_FONT_NAME.test(value))) return true;
+  if (/weight|leading|line-height|ratio|scale/i.test(name) && FONT_WEIGHT_OR_RATIO.test(value)) return true;
+  return false;
+}
+
+/**
+ * Follows var(--x, fallback) references through `vars`. Leaves the value as
+ * is when a reference is missing or circular, so it is filtered out after.
+ */
+export function resolveCssVariable(value: string, vars: Record<string, string>, depth = 0): string {
+  if (depth > 8 || !value.includes('var(')) return value;
+  const replaced = value.replace(/var\(\s*--([a-zA-Z0-9_-]+)\s*(?:,\s*([^()]*))?\)/g, (whole, ref: string, fallback?: string) => {
+    const target = vars[ref];
+    if (target !== undefined) return resolveCssVariable(target, vars, depth + 1);
+    return fallback?.trim() ? fallback.trim() : whole;
+  });
+  return replaced === value ? value : resolveCssVariable(replaced, vars, depth + 1);
+}
+
+/**
+ * Resolved design-value variables, semantic names first, capped at `max`.
+ * Values that still contain var() after resolution, URLs and framework
+ * internals are dropped.
+ */
+export function selectCssVariables(
+  raw: Record<string, string>,
+  max = MAX_CSS_VARIABLES,
+): Record<string, string> {
+  const semantic: Array<[string, string]> = [];
+  const other: Array<[string, string]> = [];
+  for (const [name, value] of Object.entries(raw)) {
+    if (INTERNAL_VARIABLE.test(name)) continue;
+    const resolved = resolveCssVariable(value, raw).replace(/\s+/g, ' ').trim();
+    if (!resolved || !isDesignValue(name, resolved)) continue;
+    (SEMANTIC_NAME.test(name) ? semantic : other).push([name, resolved]);
+  }
+  return Object.fromEntries([...semantic, ...other].slice(0, max));
 }

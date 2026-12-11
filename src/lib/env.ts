@@ -44,6 +44,10 @@ const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   OPENROUTER_MODEL: z.string().min(1).default('google/gemini-3.5-flash'),
   OPENROUTER_REASONING_EFFORT: z.enum(['low', 'medium', 'high']).default('medium'),
+  // Thinking level for the Gemini brand-extraction calls. Unset keeps the
+  // model's default (what production has always run). Set it only after
+  // `pnpm bench` shows the lower level holds the Jev quality score.
+  GEMINI_EXTRACT_THINKING: z.enum(['minimal', 'low', 'medium', 'high']).optional(),
   // TypeSafe Jev (System One model): scores DESIGN.md quality, checks tokens
   // against the screenshot and drives the background rewrite loop. Optional:
   // without a key the pipeline uses the coverage score and skips the loop.
