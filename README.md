@@ -55,7 +55,7 @@ Full detail in [TECH-STACK.md](./TECH-STACK.md).
 
 ### Prerequisites
 
-- Node.js 22+
+- Node.js 26 (pinned in `package.json` `engines.node`)
 - pnpm (`npm i -g pnpm`)
 - A Supabase project (or any Postgres 17 instance)
 

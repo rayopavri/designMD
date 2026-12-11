@@ -90,7 +90,7 @@ Only Vercel is on a paid tier (Pro, for the raised function limits); everything 
 
 ### Vercel (Pro plan)
 - Hosts the Next.js app, terminates TLS, and serves CDN-cached static assets plus serverless functions (Node.js for application APIs; Edge for the OG route and current middleware).
-- **Node runtime:** Node.js 22+ is declared in `package.json` (`engines.node`).
+- **Node runtime:** Node.js 26.x, pinned in `package.json` (`engines.node`); Vercel uses it over the Project Settings value.
   Vercel uses this repository-controlled engine range to override the project's
   dashboard default; Vercel manages compatible minor and patch updates.
 - **Constraints driving architecture:**
