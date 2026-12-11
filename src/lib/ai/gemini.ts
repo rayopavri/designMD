@@ -24,7 +24,7 @@ import {
 } from '@google/genai';
 import { env } from '@/lib/env';
 import type { ComputedStyleSnapshot } from '@/lib/generator/extract-computed-styles';
-import type { FirecrawlBranding, FirecrawlDesignExtract } from '@/lib/ai/firecrawl';
+import type { FirecrawlBranding } from '@/lib/ai/firecrawl';
 import {
   elevationWeightFor,
   inferElevationScale,
@@ -614,14 +614,12 @@ Motion (optional — only if observable from CSS transitions or animation values
 - easing values: cubic-bezier string or CSS keyword ("ease-in-out", "cubic-bezier(0.4,0,0.2,1)").
 - When Firecrawl branding data provides animations.transitionDuration or animations.easing,
   use those values directly as the basis for duration-medium and easing-standard.
-- When designExtract.animations provides named values, use them to fill the full scale.
 - If no transitions are observable, omit motion entirely (return null or empty array).
 
 Elevation (REQUIRED — always provide at least sm, md, lg):
 - Token names (kebab-case): sm, md, lg, xl, overlay — or semantic roles (card, dialog, tooltip).
 - value: full CSS box-shadow string, e.g. "0 1px 3px rgba(0,0,0,0.12)" or
   "0 4px 6px -1px rgb(0,0,0,0.1), 0 2px 4px -1px rgb(0,0,0,0.06)".
-- When designExtract.shadows provides values, use them directly — they are CSS-extracted.
 - Order tokens from lowest to highest elevation (sm → overlay).
 - If no shadow values are directly observable, synthesize an inferred scale matching the
   brand's visual weight (see STRICT MINIMUMS below) and mark confidence "inferred".
@@ -664,12 +662,10 @@ GENERAL RULES:
      - branding.tone.voice / branding.tone.emojiUsage → voiceAndContent hints
      - branding.personality.tone / .energy → brandTone adjectives and overview mood
      - branding.personality.targetAudience → overview context sentence
-  2. Firecrawl designExtract (when present) — LLM-extracted CSS values.
-     Use designExtract.shadows for elevation tokens, designExtract.animations for motion.
-  3. Computed-style snapshot — ACTUAL CSS variables and dominant hexes from the HTML.
+  2. Computed-style snapshot — ACTUAL CSS variables and dominant hexes from the HTML.
      Trust these over markdown text.
-  4. Screenshot — visual inference. Use when the above sources lack a token.
-  5. Markdown — lowest priority for design tokens; useful for naming and context only.
+  3. Screenshot — visual inference. Use when the above sources lack a token.
+  4. Markdown — lowest priority for design tokens; useful for naming and context only.
 - EXCEPTION: if the user message contains a USER-REPORTED ISSUE, it takes precedence over
   this trust order for exactly the tokens it names — re-derive those from the screenshot
   and correct them even if the branding/CSS data suggested otherwise.
@@ -728,8 +724,8 @@ Components — MINIMUM 12 entries. Baseline always included:
   variants (card-container, card-bright) when their colors exist.
 
 Elevation — MINIMUM 3 entries (sm, md, lg). This section is REQUIRED — never omit it.
-  If box-shadow values are observable in CSS variables, the computed-style snapshot, or
-  designExtract.shadows, use those values directly and mark confidence "observed".
+  If box-shadow values are observable in the measured facts, CSS variables or the
+  computed-style snapshot, use those values directly and mark confidence "observed".
   If no shadow values are observable, synthesize a typical scale for the brand's style
   and mark all entries confidence "inferred":
     - Flat/minimal brands:  sm="0 1px 2px rgba(0,0,0,0.06)", md="0 2px 4px rgba(0,0,0,0.08)", lg="0 4px 8px rgba(0,0,0,0.10)"
@@ -845,9 +841,6 @@ export interface GeminiExtractionInput {
   /** Firecrawl CSS-parsed branding data. When present, treat as higher confidence
    *  than computed-style snapshot for colorScheme, font families, and primary colors. */
   branding?: FirecrawlBranding | null;
-  /** Firecrawl LLM-extracted design tokens (when FIRECRAWL_EXTRACT_ENABLED=true).
-   *  More comprehensive than branding (full scales, not just primaries) but text-only. */
-  designExtract?: FirecrawlDesignExtract | null;
   /** On re-runs: per-section instructions focusing Gemini on coverage gaps from the previous run. */
   gapHints?: string;
   /** On re-runs: free-text editor feedback describing what was wrong last time (e.g. a wrong
@@ -901,15 +894,6 @@ export async function extractBrandFromMarkdown(
           'Firecrawl branding data (CSS-parsed from live browser render — HIGHEST CONFIDENCE):',
           '```json',
           brandingBlock,
-          '```',
-          '',
-        ]
-      : []),
-    ...(input.designExtract
-      ? [
-          'Firecrawl LLM-extracted design tokens (high confidence — use to fill gaps in branding data):',
-          '```json',
-          JSON.stringify(input.designExtract),
           '```',
           '',
         ]

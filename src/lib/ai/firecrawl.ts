@@ -31,21 +31,6 @@ import { safeDiagnosticErrorDetail, safeDiagnosticUrl } from '@/lib/security/dia
  */
 export type FirecrawlBranding = BrandingProfile;
 
-/**
- * Shape we ask the JSON-extract format to return when
- * FIRECRAWL_EXTRACT_ENABLED is on. This is OUR contract with Gemini — the
- * v2 SDK doesn't constrain JSON-format payloads beyond `unknown`, so we
- * narrow it here for the consumers.
- */
-export interface FirecrawlDesignExtract {
-  colors?: Array<{ name: string; hex: string; role?: string }>;
-  typography?: Array<{ level: string; fontFamily?: string; fontSize?: string; fontWeight?: number }>;
-  spacing?: Array<{ name: string; value: string }>;
-  rounded?: Array<{ name: string; value: string }>;
-  shadows?: Array<{ name: string; value: string; elevation?: number }>;
-  animations?: Array<{ name: string; value: string }>;
-}
-
 let _client: Firecrawl | null = null;
 
 function client(): Firecrawl {
@@ -101,8 +86,6 @@ export interface ScrapeResult {
   finalUrl?: string | null;
   /** Firecrawl renderer-extracted branding data — highest-confidence design tokens. */
   branding: BrandingProfile | null;
-  /** Firecrawl LLM-extracted design tokens (requires FIRECRAWL_EXTRACT_ENABLED=true). */
-  designExtract: FirecrawlDesignExtract | null;
   /** In-browser measurement (measure-page.ts). Null when the capture ran without
    *  actions (timeout/plain fallbacks) or the script returned nothing usable. */
   measured?: PageMeasurement | null;
@@ -401,21 +384,6 @@ export async function scrapeUrlSmart(
   return { ...primary, markdown: merged };
 }
 
-// Opt-in feature flag: run Firecrawl's LLM extract pass for richer design token
-// pre-extraction. Adds ~4 Firecrawl credits per generation. Disabled by default.
-// Enable via FIRECRAWL_EXTRACT_ENABLED=true in Vercel environment variables.
-const EXTRACT_ENABLED = env.FIRECRAWL_EXTRACT_ENABLED;
-
-const EXTRACT_PROMPT =
-  'Extract design system tokens from this page: ' +
-  '(1) colors — all brand colors with hex codes (#RRGGBB) and their semantic role (primary, secondary, surface, on-surface, outline, error, etc.); ' +
-  '(2) typography — each visible type level with font family, font size in px or rem, and font weight; ' +
-  '(3) spacing — spacing scale values with names (xs/sm/md/lg/xl or specific roles like gutter, container-padding); ' +
-  '(4) rounded — border-radius values with scale names (sm/md/lg/full); ' +
-  '(5) shadows — box-shadow values with semantic names (sm/md/lg/xl or card/dialog/tooltip/overlay) and the full CSS box-shadow string for each; ' +
-  '(6) animations — CSS transition and animation values: duration values in ms and easing functions (cubic-bezier or keyword), each with a name (duration-short, duration-medium, easing-standard, etc.). ' +
-  'Prioritize values observable in CSS variables and computed styles over visual guesses.';
-
 // ─── Screenshot capture config ───────────────────────────────
 //
 // Capture at a 1440×900 desktop viewport (16:10). This is the breakpoint the
@@ -599,14 +567,7 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
   //   • timeout (JS-heavy site)       → fast markdown-only pass
   //   • anything else (e.g. a plan that gates executeJavascript) → retry once
   //     without actions, so we never regress below a plain screenshot.
-  //
-  // v2 JSON-format syntax: when extract is enabled we pass a JsonFormat
-  // object `{ type: 'json', prompt }` inside the formats array. The
-  // response surfaces the result on `doc.json`. (v1 used a sibling
-  // `extract: { prompt }` top-level option — that path is gone.)
-  const primaryFormats: FormatOption[] = EXTRACT_ENABLED
-    ? ['markdown', 'html', SCREENSHOT_FORMAT, 'branding', { type: 'json', prompt: EXTRACT_PROMPT }]
-    : ['markdown', 'html', SCREENSHOT_FORMAT, 'branding'];
+  const primaryFormats: FormatOption[] = ['markdown', 'html', SCREENSHOT_FORMAT, 'branding'];
 
   // Rich capture: dismiss-overlay actions + a real desktop viewport. waitFor is
   // the pre-action settle; PREP_ACTIONS add ~2.6s more of wait/dismiss. timeout
@@ -774,8 +735,6 @@ async function scrapeUrlOnce(
   const html = doc.html ?? null;
   const metadata = doc.metadata ?? {};
   const branding = doc.branding ?? null;
-  const designExtract =
-    doc.json != null ? (doc.json as FirecrawlDesignExtract) : null;
   const measured = opts.actions ? readMeasurement(doc) : null;
 
   const ogImageUrl = typeof metadata.ogImage === 'string' ? metadata.ogImage : null;
@@ -799,7 +758,6 @@ async function scrapeUrlOnce(
     statusCode: typeof metadata.statusCode === 'number' ? metadata.statusCode : null,
     finalUrl: typeof metadata.url === 'string' ? metadata.url : null,
     branding,
-    designExtract,
     measured,
   };
 }

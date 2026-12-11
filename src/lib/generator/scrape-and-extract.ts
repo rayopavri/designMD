@@ -174,7 +174,6 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
       language: null,
       statusCode: null,
       branding: null,
-      designExtract: null,
       measured: null,
     };
 
@@ -271,7 +270,6 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
         computed,
         measuredFacts: facts ? factsForExtraction(facts) : null,
         branding: scrape.branding,
-        designExtract: scrape.designExtract,
         gapHints,
         userFeedback: feedback,
       });

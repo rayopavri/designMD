@@ -80,7 +80,7 @@ interface SiteResult {
     authorThoughts?: number;
     authorOutput?: number;
   };
-  scrape?: { markdownChars: number; htmlChars: number; subpages: number; hasScreenshot: boolean; hasBranding: boolean; designExtract?: boolean };
+  scrape?: { markdownChars: number; htmlChars: number; subpages: number; hasScreenshot: boolean; hasBranding: boolean };
   measured?: { present: boolean; ms?: number; chars?: number; absent?: number; upgraded?: number; downgraded?: number };
   brand?: { colors: number; typography: number; components: number; spacing: number; rounded: number; motion: number };
   designMd?: { chars: number; sections: number; optional?: number };
@@ -168,7 +168,6 @@ async function runSite(url: string): Promise<SiteResult> {
       subpages: num(batch?.fields.pages) ?? 0,
       hasScreenshot: Boolean(scrape.screenshotUrl),
       hasBranding: Boolean(scrape.branding),
-      designExtract: Boolean(scrape.designExtract),
     };
 
     step = 'extract';
@@ -188,7 +187,6 @@ async function runSite(url: string): Promise<SiteResult> {
       computed,
       ...(facts && analysis ? { measuredFacts: analysis.factsForExtraction(facts) } : {}),
       branding: scrape.branding,
-      designExtract: scrape.designExtract,
     });
     let brand = resolveOrphans(extracted);
     if (measured && confidence) {
@@ -320,7 +318,6 @@ const METRICS: Array<[string, MetricFn]> = [
   ['author thinking tok', (r) => r.tokens.authorThoughts],
   ['author output tok', (r) => r.tokens.authorOutput],
   ['subpages scraped', (r) => r.scrape?.subpages],
-  ['firecrawl extract (1=yes)', (r) => (r.scrape?.designExtract === undefined ? undefined : Number(r.scrape.designExtract))],
   ['measured (1=yes)', (r) => (r.measured ? Number(r.measured.present) : undefined)],
   ['measure ms', (r) => r.measured?.ms],
   ['optional sections', (r) => r.designMd?.optional],
@@ -412,7 +409,6 @@ async function main() {
           aiProvider: process.env.AI_PROVIDER ?? 'google',
           extractThinking: process.env.GEMINI_EXTRACT_THINKING ?? 'default',
           jev: Boolean(process.env.TYPESAFE_API_KEY),
-          firecrawlExtract: process.env.FIRECRAWL_EXTRACT_ENABLED === 'true',
         },
         firecrawlCreditsUsed,
         results,

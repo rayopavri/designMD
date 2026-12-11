@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { missingProductionKeys } from './env-check';
 
+// z.coerce.boolean() would read "false" as true; envBoolean reads it right.
 const envBoolean = z.preprocess((value) => {
   if (value === 'true') return true;
   if (value === 'false') return false;
@@ -92,9 +93,6 @@ const EnvSchema = z.object({
   // Local/test-only worker dispatch. Production always uses signed QStash
   // delivery, so opt-in is required outside those environments as well.
   INLINE_TASKS: envBoolean.default(false),
-  // Feature flags
-  // z.coerce.boolean() would read "false" as true; envBoolean reads it right.
-  FIRECRAWL_EXTRACT_ENABLED: envBoolean.default(false),
   // Spend controls for /api/generate and owner re-runs (editors exempt).
   // GENERATION_DISABLED=true pauses every new run at once. The daily cap is
   // the most runs the whole site starts per UTC day; an email goes to
