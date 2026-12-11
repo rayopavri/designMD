@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-11** (QA 3 batches 1-2)
+> Last updated: **2026-12-11** (QA 3 batches 1-3)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- **2026-12-11 — QA 3 batch 3 (ops)** (`63d8e32`): warm-db only fails never-dispatched queued runs (the supervisor owns running ones, so the two crons stop racing); unhandled server errors email ALERT_EMAIL at most every 15 min without depending on the database (`instrumentation.ts`), plus `error.tsx`/`global-error.tsx`; sign-in logs Firebase failures and returns 503 for non-token errors; published skills refresh library, home and search after auto-publish, re-runs, companion regenerate and screenshots; companion version increments in SQL and a failed re-run keeps a working companion; migrate.ts runs phases in transactions under advisory locks; route-guard tests cover all admin/internal/cron handlers; CI database job migrates twice on a throwaway Postgres and runs `pnpm db:check`; `docs/RESTORE.md`.
 - **2026-12-11 — QA 3 batch 2 (CI + user-facing)** (`10fe21b`): GitHub CI runs typecheck, lint, tests and a critical-level production audit on every push; claiming drafts refreshes the draft page and account list, and the banner resets for new drafts; sign-in (Google and magic link) returns to the current page; /account placeholder replaced; /generate shows "can't reach UIUXskills, still trying" and gives up after 8 min; background refresh failures keep the loaded page; sign-out syncs across tabs; clearing a run only clears that run; reopening /generate hands ended runs to the pill; upload runs can stop watching; failed library search falls back to the client filter.
 - **2026-12-11 — QA 3 batch 1 (security, cost, data)** (`2775028`): Next 16.4.6 + patched transitive deps (audit 0 critical, 2 known highs: zod 3, unused firestore grpc); image optimizer off and a 9.5KB header logo; OG route rate-limited, validated and CDN-cached; IPv6 rate limits by /64; anonymous runs capped at half the daily budget; rate limits on bundles list, related, session and claim; free-run refund only when the stored job failed; workers stop writing after cancel/finish; bulk-upload cancel is final; shared hard-delete (admin delete refuses live runs, removes screenshots); account deletion removes private drafts and screenshots; editor status changes guard against races; welcome page saves before leaving.
 - **2026-12-11 — QA 2 batch 4 (polish)** (`a0f1fb4`): "Stopped · see why" shows that run's reason; the pill stops double-checking a run /generate watches and backs off on errors; draft pages refresh owner buttons after sign-in or claiming; same image can be re-chosen; two error-hiding fallback queries removed; QStash messages tied to their worker; shared worker set-up helper; CSP reports logged at `/api/csp-report`; `middleware.ts` → `proxy.ts`; finished job rows deleted after 90 days; unused files removed.
