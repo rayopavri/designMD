@@ -1,63 +1,110 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   BORDER,
   BORDER_SOFT,
   INK,
   INK_ON_LIGHT,
-  LIME,
-  MONO,
-  MUTED,
   SUB,
-  VIOLET,
 } from "@/lib/ui-data/tokens";
 
+/** Each brand arrives in its own primary colour: the library's content, not ours. */
 const ROTATING_BRANDS = [
-  "Linear", "Stripe", "Vercel", "Airbnb",
-  "Spotify", "Ferrari", "Kraken",
+  { name: "Linear", color: "#5E6AD2" },
+  { name: "Stripe", color: "#635BFF" },
+  { name: "Vercel", color: INK },
+  { name: "Airbnb", color: "#FF385C" },
+  { name: "Spotify", color: "#1ED760" },
+  { name: "Ferrari", color: "#DA291C" },
+  { name: "Kraken", color: "#7132F5" },
 ];
+
+const ARRIVE = [0.16, 1, 0.3, 1] as const;
+const LEAVE = [0.7, 0, 0.84, 0] as const;
+
+// Two swaps, 1.8s apart, then the word holds. The last swap settles about 4.3s after
+// hydration, so the headline is not auto-updating content that needs a pause control
+// (WCAG 2.2.2). Hovering the headline also holds it.
+const SWAP_MS = 1800;
+const MAX_SWAPS = 2;
+const EXIT_S = 0.22;
+const ENTER_S = 0.48;
 
 function RotatingBrand() {
   const [index, setIndex] = useState(0);
+  const reduceMotion = useReducedMotion();
+  const ref = useRef<HTMLSpanElement>(null);
+  // Survive effect re-runs (e.g. reduced motion toggled mid-visit): never more than MAX_SWAPS.
+  const swaps = useRef(0);
+  const order = useRef<number[] | null>(null);
 
+  // Advances only while the headline is on screen, the tab is visible and the pointer is
+  // not on the headline (it has nothing focusable). Reduced motion never starts it.
   useEffect(() => {
-    const t = setInterval(
-      () => setIndex(i => (i + 1) % ROTATING_BRANDS.length),
-      1800,
-    );
-    return () => clearInterval(t);
-  }, []);
+    if (reduceMotion || swaps.current >= MAX_SWAPS) return;
+    const el = ref.current;
+    const headline = el?.closest("h1") ?? null;
+    let onScreen = true;
+    let hovered = false;
+    const onEnter = () => { hovered = true; };
+    const onLeave = () => { hovered = false; };
+    const io = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+    });
+    if (el) io.observe(el);
+    headline?.addEventListener("pointerenter", onEnter);
+    headline?.addEventListener("pointerleave", onLeave);
+    // Visit order: the first brand, then two others picked per visit.
+    order.current ??= ROTATING_BRANDS.map((_, i) => i).slice(1).sort(() => Math.random() - 0.5);
+    const t = setInterval(() => {
+      if (!onScreen || hovered || document.visibilityState !== "visible") return;
+      setIndex(order.current![swaps.current]);
+      swaps.current += 1;
+      if (swaps.current >= MAX_SWAPS) clearInterval(t);
+    }, SWAP_MS);
+    return () => {
+      clearInterval(t);
+      io.disconnect();
+      headline?.removeEventListener("pointerenter", onEnter);
+      headline?.removeEventListener("pointerleave", onLeave);
+    };
+  }, [reduceMotion]);
+
+  const brand = ROTATING_BRANDS[index];
+  // If reduced motion switches on mid-swap, the word fades without vertical travel.
+  const travel = reduceMotion ? "0%" : "100%";
 
   return (
     <span
-      className="relative inline-grid overflow-hidden"
-      style={{ verticalAlign: "text-bottom" }}
+      ref={ref}
+      className="relative inline-grid"
+      // clip-path, not overflow:hidden: an overflow-clipped inline box takes its
+      // baseline from its bottom edge and would drop the word below the line.
+      style={{ clipPath: "inset(-0.05em -0.1em 0 -0.1em)" }}
     >
       {/* All brands stacked invisibly so the grid cell locks to the widest word */}
-      {ROTATING_BRANDS.map(brand => (
+      {ROTATING_BRANDS.map((b) => (
         <span
-          key={brand}
+          key={b.name}
           className="col-start-1 row-start-1 invisible select-none pointer-events-none"
-          aria-hidden
         >
-          {brand}
+          {b.name}
         </span>
       ))}
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
-          key={ROTATING_BRANDS[index]}
+          key={brand.name}
           className="col-start-1 row-start-1 text-center"
-          initial={{ y: "110%" }}
-          animate={{ y: 0 }}
-          exit={{ y: "-110%" }}
-          transition={{ duration: 0.4, ease: "easeIn" }}
-          style={{ color: LIME }}
+          initial={{ y: travel, opacity: 0 }}
+          animate={{ y: 0, opacity: 1, transition: { duration: reduceMotion ? 0.25 : ENTER_S, ease: ARRIVE } }}
+          exit={{ y: reduceMotion ? "0%" : "-100%", opacity: 0, transition: { duration: reduceMotion ? 0.2 : EXIT_S, ease: LEAVE } }}
+          style={{ color: brand.color }}
         >
-          {ROTATING_BRANDS[index]}
+          {brand.name}
         </motion.span>
       </AnimatePresence>
     </span>
@@ -78,8 +125,12 @@ export function HomeHero() {
             className="text-[46px] sm:text-[62px] lg:text-[76px] leading-[1.02] font-medium tracking-[-0.025em] mb-7"
             style={{ color: INK }}
           >
-            <span className="block lg:whitespace-nowrap">What does <RotatingBrand /> tell AI</span>
-            <span className="block lg:whitespace-nowrap">about how to design?</span>
+            {/* Screen readers get one stable sentence; the rotating word is visual only. */}
+            <span className="sr-only">What does a brand&apos;s design system tell AI about how to design?</span>
+            <span aria-hidden="true">
+              <span className="block lg:whitespace-nowrap">What does <RotatingBrand /> tell AI</span>
+              <span className="block lg:whitespace-nowrap">about how to design?</span>
+            </span>
           </h1>
 
           {/* Subheadline */}
