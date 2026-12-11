@@ -8,6 +8,13 @@ import { createJevClient, type JevClient } from './jev-client';
 import type { QualityReport } from './evaluate-design-md';
 import type { RoundLog } from './refine-loop';
 import type { TokenChange } from './verify-tokens';
+import type { AuthorFacts } from '@/lib/generator/measure-analysis';
+
+function withoutSectionList(facts: AuthorFacts): Omit<AuthorFacts, 'sections'> {
+  const { sections: _sections, ...rest } = facts;
+  void _sections;
+  return rest;
+}
 
 /** Null when no TYPESAFE_API_KEY is configured: callers fall back silently. */
 export function jevClientFromEnv(timeoutMs = 20_000): JevClient | null {
@@ -16,9 +23,13 @@ export function jevClientFromEnv(timeoutMs = 20_000): JevClient | null {
 }
 
 /** Facts the rewrite model may use, so it doesn't invent an audience or states. */
-export function brandFacts(brand: ExtractedBrand | null | undefined): Record<string, unknown> {
-  if (!brand) return {};
+export function brandFacts(
+  brand: ExtractedBrand | null | undefined,
+  measured?: AuthorFacts | null,
+): Record<string, unknown> {
+  if (!brand) return measured ? { measuredOnPage: withoutSectionList(measured) } : {};
   return {
+    ...(measured ? { measuredOnPage: withoutSectionList(measured) } : {}),
     name: brand.name,
     tagline: brand.tagline,
     overview: brand.overview,
@@ -45,6 +56,10 @@ const LABEL: Record<string, string> = {
   dosDonts: "Do's & Don'ts",
   contentStyle: 'Content Style',
   imagery: 'Imagery',
+  motion: 'Motion',
+  responsive: 'Responsive',
+  accessibility: 'Accessibility',
+  brandAssets: 'Brand Assets',
 };
 
 /** Plain-text report appended to review_notes after the lint summary. */

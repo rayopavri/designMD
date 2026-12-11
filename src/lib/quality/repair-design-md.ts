@@ -41,6 +41,10 @@ RULES:
   look, its states (hover, focus, disabled or status) and when to use it. A
   state that the YAML or brand facts don't show must be a conservative default
   marked "(inferred)", e.g. "Disabled (inferred): 50% opacity".
+- Motion, Responsive, Accessibility and Brand Assets & Channels may only state
+  values found in measuredOnPage (durations, easings, breakpoints, contrast,
+  contrastFixes, brandAssets). In Accessibility, never recommend a failing
+  colour pair: give the replacement from contrastFixes as a deviation.
 - Plain designer language. No emojis. No words like stunning, beautiful, modern,
   seamless, sophisticated or world-class.`;
 

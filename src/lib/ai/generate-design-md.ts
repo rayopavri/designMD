@@ -76,8 +76,8 @@ voice. No tokens here.>
 
 <1 short intro paragraph explaining the color strategy.>
 
-<Bulleted list of the most important colors with their hex and role. Reference the YAML
-token name in the prose, e.g. "Primary (#1A1C1E): Deep ink for headlines.">
+<One bullet per color token in the YAML: name, hex, then one sentence naming the exact
+elements that use it, e.g. "Primary (#1A1C1E): headlines and the main navigation links.">
 
 <When a color has a boundary, end its bullet with that observed scope as a short "keep it
 to" clause: "Primary (#1B4DFF): CTAs and active states. Keep it to interactive elements."
@@ -97,21 +97,31 @@ sizes — the tokens have those. Apply the same "(inferred)" rule as Colors. Whe
 a boundary, add that observed scope as a short "keep it to" clause, e.g. "display-lg: hero
 and page titles. Keep it to page-level headings." Do not broaden it into a prohibition.>
 
+<When measured facts are given: name the scale ratio (typeScale), the letter-spacing at
+display sizes (tracking, in em), and for each family where it is served from (fonts[].source).
+When a family is not on Google Fonts (Adobe Fonts, Monotype, Hoefler&Co, or a self-hosted
+commercial face), add one "Free fallback (suggested): <closest Google Fonts family>" line.>
+
 ## Layout
 
-<1 paragraph or 3-5 bullets on grid + spacing strategy. Reference the spacing scale by
-name when relevant ("8px base unit", "16px gutter"). When pagePatterns is provided, also
-cover: the observed section order top-to-bottom (one line listing the slugs), the hero
-composition pattern, and any responsive behaviour notes. Keep all of this tight — 1
-paragraph total or 5-7 bullets max.>
+<1 short paragraph on grid + spacing strategy (base unit, content max width, columns).
+Then a "Purpose | Token | Value" table mapping each spacing token in the YAML to what it
+spaces, e.g. "| Inside buttons | \`{spacing.sm}\` | 8px |", "| Between page sections |
+\`{spacing.3xl}\` | 96px |". Only tokens that exist in the YAML. When pagePatterns is
+provided, add one line with the observed section order and one on the hero composition.
+When ## Responsive is written, breakpoint detail goes there; otherwise add one line on
+how the layout adapts on small screens.>
 
 ## Elevation & Depth
 
 <The elevation YAML key is always present (at minimum sm/md/lg). Open with one sentence
 naming the shadow weight — e.g. "Subtle single-layer shadows across three levels." Then
 list each token's use case: "elevation.sm — card lift; elevation.md — dropdown/popover;
-elevation.lg — modal/drawer overlay." Reference token names, not raw CSS values. If
-elevationNotes states the values were inferred, note that briefly.>
+elevation.lg — modal/drawer overlay." When measured elevation levels are given, quote each
+level's exact shadow string in backticks next to its token. When measured elevation is
+flat, open with the flat rule instead ("Flat: no shadows on the page; surfaces separate by
+border and background colour") and say the elevation tokens are only for floating layers
+(menus, dialogs). If elevationNotes states the values were inferred, note that briefly.>
 
 ## Shapes
 
@@ -124,10 +134,13 @@ elevationNotes states the values were inferred, note that briefly.>
 > source (Storybook story, metadata file, or component spec):
 > \`→ Deep reference: src/components/Button/metadata.ts\`
 
-<For each major component listed in the YAML, 2-3 sentences on its anatomy, states, and
-"use when" rule. Use ### subheadings for each component. When the component has a usage
-field, base its "use when" rule on that observed use; do not invent rules for when to
-use a different component.>
+<For each major component listed in the YAML, a ### subheading, 1-2 sentences on its
+anatomy (token names) and its "use when" rule, then a "State | Change" table with rows for
+Default, Hover, Focus and Disabled (plus Active/Selected/Error when they apply). Use the
+measured interaction states when given; mark any state they do not show "(inferred)" and
+keep it conservative, e.g. "| Disabled (inferred) | 50% opacity, no hover change |". When
+the component has a usage field, base its "use when" rule on that observed use; do not
+invent rules for when to use a different component.>
 
 ## Do's and Don'ts
 
@@ -142,6 +155,26 @@ and spacing patterns visible in the YAML.>
 | --- | --- |
 | <specific rule> | <opposite> |
 | ... | ... |
+
+## Motion  (optional — only when listed in "Write these optional sections")
+
+<3-5 bullets from the measured motion: duration tokens (fast/base/slow in ms), the easing
+curves with their names, which properties animate, and whether prefers-reduced-motion is
+respected. If the site animates without reduced-motion rules, add: "Wrap every transition
+in a prefers-reduced-motion check (deviation: the source site does not).">
+
+## Responsive  (optional — only when listed)
+
+<The measured breakpoints as a "Breakpoint | Width | What changes" table (what changes may
+come from pagePatterns; otherwise write "(inferred)" next to the change), plus one line on
+fluid type when fluidType is true.>
+
+## Accessibility  (optional — only when listed)
+
+<3-6 bullets: focus-visible styles present or not, touch-target size, landmarks/headings,
+and the contrast result. For each entry in contrastFixes write a deviation, never a copy of
+the failing pair: "Deviation: #8A8F98 on #FFFFFF is 3.3:1 on the source site; use #6E737B
+(4.6:1) for small text." State what the brand does well too, from the measured facts.>
 
 ## Content Style
 
@@ -160,13 +193,23 @@ and spacing patterns visible in the YAML.>
 abstract / minimal-icons / mixed) plus icon shape language, illustration style, photo
 treatment, and any logo lockup constraints from the imageryStyle.notes field.>
 
+## Brand Assets & Channels  (optional — only when listed)
+
+<2-4 bullets from brandAssets only: theme-color (the browser UI colour; name the matching
+colour token if one equals it), whether a web app manifest exists, the social/share image,
+and the official channels in socials (list the domains, e.g. "x.com, linkedin.com"). No
+invented channels or URLs.>
+
 RULES:
 - No emojis. No marketing copy. No "stunning", "beautiful", "modern".
 - Reference token names (e.g. \`{colors.primary}\` or "primary") rather than restating hex
   values whenever possible — the YAML is the source of truth.
 - The reader is an LLM; write like you'd write to a junior dev.
 - Section order is fixed: Overview → Colors → Typography → Layout → Elevation & Depth →
-  Shapes → Components → Do's and Don'ts → Content Style → Imagery & Icons.
+  Shapes → Components → Do's and Don'ts → [Motion] → [Responsive] → [Accessibility] →
+  Content Style → Imagery & Icons → [Brand Assets & Channels]. Bracketed sections are
+  written only when the prompt lists them under "Write these optional sections"; never
+  write one that is not listed. Write their headings without the "(optional …)" note.
 - DO NOT output YAML or --- delimiters. Just the markdown body.
 
 BEFORE YOU FINISH, verify your output contains ALL EIGHT of these headings,
@@ -205,7 +248,7 @@ interface Input {
    *  breakpoints, absences). When present, replaces most of the raw page text. */
   measuredFacts?: AuthorFacts | null;
   /** Where the tokens came from; written as comments atop the front matter. */
-  provenance?: Omit<Provenance, 'tokensObserved' | 'tokensRated'>;
+  provenance?: Omit<Provenance, 'tokensObserved' | 'tokensRated' | 'measured'>;
 }
 
 const MAX_OUTPUT_TOKENS = 16_384;
@@ -222,7 +265,7 @@ export async function generateDesignMd(input: Input): Promise<GeneratedDesignMd>
   const body = appendReservedStatusRows(await generateMarkdownBody(input, yaml), input.brand.colors);
 
   const header = input.provenance
-    ? buildProvenanceHeader({ ...input.provenance, ...tokenCounts(input.brand) })
+    ? buildProvenanceHeader({ ...input.provenance, ...tokenCounts(input.brand), measured: Boolean(input.measuredFacts) })
     : '';
   const content = `---\n${header}${yaml}---\n\n${body.trim()}\n`;
   return { content, yamlFrontMatter: yaml };
@@ -467,22 +510,28 @@ const MEASURED_MARKDOWN_CHARS = 3_000;
 
 /** Measured facts for the author prompt, with how to use them. */
 export function measuredFactsBlock(facts: AuthorFacts): string[] {
+  const { sections = [], ...rest } = facts;
   return [
     '',
     'Measured on the live page (facts, not guesses — never contradict them):',
     '```json',
-    JSON.stringify(facts),
+    JSON.stringify(rest),
     '```',
+    sections.length > 0
+      ? `Write these optional sections (and no others): ${sections.map((s) => `## ${s}`).join(', ')}.`
+      : 'Write no optional sections (no Motion, Responsive, Accessibility or Brand Assets & Channels).',
     'How to use the measured facts:',
     '- ## Content Style: base casing, CTA verbs, sentence length and person on `copy`, and quote',
     '  2–4 of `copy.quotes` exactly as written. Do not invent example copy.',
-    '- ## Layout: name the breakpoints and the spacing base unit when given; if fluidType is true,',
-    '  say headings scale with the viewport.',
-    '- ## Typography: if typeScale is given, name the ratio (e.g. "Major Third, 1.25").',
-    '- Motion, when given, belongs in Components (hover/press behaviour) or Layout; say whether',
-    '  only transform/opacity animate and whether prefers-reduced-motion is respected.',
-    '- Accessibility: never copy a failing contrast pair into a rule. If `accessibility.contrast`',
-    '  has failing pairs involving a brand colour, add a Don\'t that keeps that colour off small text.',
+    '- ## Layout: name the spacing base unit and content width when given.',
+    '- ## Typography: name the typeScale ratio (e.g. "Major Third, 1.25"), the display tracking and',
+    '  each family\'s source from `fonts`.',
+    '- ## Elevation & Depth: quote `elevation.levels[].shadow` exactly, or state the flat rule.',
+    '- ## Components: build each state table from `states` (selector, state, changes).',
+    '- Motion, breakpoints and accessibility go in their own sections when listed above;',
+    '  otherwise mention them in one line under Components or Layout.',
+    '- Accessibility: never copy a failing contrast pair into a rule. Use `contrastFixes`: each is',
+    '  the brand\'s failing pair plus the nearest passing colour; record it as a deviation.',
     '- Every sentence in `absent` was checked and not found: state it plainly where it belongs',
     '  (e.g. Elevation & Depth: "No shadows: depth comes from borders.") and never describe the',
     '  missing thing as if it existed.',

@@ -31,7 +31,22 @@ describe('provenance header', () => {
       language: 'fr-FR',
       tokensObserved: 9,
       tokensRated: 12,
+      measured: false,
     });
+  });
+
+  it('records when observed tokens were checked by a browser measurement', () => {
+    const header = buildProvenanceHeader({
+      kind: 'url',
+      sourceUrl: 'https://acme.com',
+      capturedUrl: null,
+      generated: '2026-12-10',
+      tokensObserved: 9,
+      tokensRated: 12,
+      measured: true,
+    });
+    assert.match(header, /observed-by: browser measurement/);
+    assert.equal(parseProvenance(wrap(header))?.measured, true);
   });
 
   it('omits the captured URL when it only differs by www or a trailing slash', () => {

@@ -15,7 +15,11 @@ export type SectionKey =
   | 'components'
   | 'dosDonts'
   | 'contentStyle'
-  | 'imagery';
+  | 'imagery'
+  | 'motion'
+  | 'responsive'
+  | 'accessibility'
+  | 'brandAssets';
 
 /** Canonical order and the heading spellings each section is known by. */
 export const SECTION_HEADINGS: Array<[SectionKey, RegExp]> = [
@@ -29,6 +33,11 @@ export const SECTION_HEADINGS: Array<[SectionKey, RegExp]> = [
   ['dosDonts', /^do['’]?s\s+(and|&)\s+don['’]?ts/i],
   ['contentStyle', /^content\s+style/i],
   ['imagery', /^imagery/i],
+  // Optional sections, written only when the browser measurement supports them.
+  ['motion', /^motion\b/i],
+  ['responsive', /^responsive|^breakpoints/i],
+  ['accessibility', /^accessibility/i],
+  ['brandAssets', /^brand\s+assets/i],
 ];
 
 export interface DesignMdSection {

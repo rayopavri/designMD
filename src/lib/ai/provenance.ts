@@ -19,6 +19,9 @@ export interface Provenance {
   language?: string | null;
   tokensObserved: number;
   tokensRated: number;
+  /** True when the tokens were checked against a live-browser measurement,
+   *  so "observed" means measured in the rendered page. */
+  measured?: boolean;
 }
 
 const HEADER_PREFIX = '# uiuxskills ';
@@ -83,6 +86,7 @@ export function buildProvenanceHeader(p: Provenance): string {
   if (language) lines.push(`${HEADER_PREFIX}page-language: ${language}`);
   if (p.tokensRated > 0) {
     lines.push(`${HEADER_PREFIX}tokens-observed: ${p.tokensObserved} of ${p.tokensRated}`);
+    if (p.measured) lines.push(`${HEADER_PREFIX}observed-by: browser measurement`);
     if (p.tokensObserved < p.tokensRated) {
       lines.push('# Tokens ending in "# inferred" were estimated from the screenshot, not read from the site\'s CSS.');
     }
@@ -98,6 +102,8 @@ export interface ParsedProvenance {
   language: string | null;
   tokensObserved: number | null;
   tokensRated: number | null;
+  /** Observed tokens were checked against the rendered page's computed styles. */
+  measured: boolean;
 }
 
 /** Reads the provenance header back from a DESIGN.md; null when absent. */
@@ -123,5 +129,6 @@ export function parseProvenance(designMd: string | null | undefined): ParsedProv
     language: normalizePageLanguage(fields.get('page-language')),
     tokensObserved: tokens ? Number(tokens[1]) : null,
     tokensRated: tokens ? Number(tokens[2]) : null,
+    measured: fields.get('observed-by') === 'browser measurement',
   };
 }

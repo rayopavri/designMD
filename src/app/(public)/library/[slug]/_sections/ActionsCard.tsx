@@ -63,7 +63,7 @@ function ProvenanceLine({ provenance }: { provenance: ParsedProvenance }) {
           <span style={{ color: INK }}>
             {provenance.tokensObserved} of {provenance.tokensRated}
           </span>{" "}
-          tokens seen on the page
+          {provenance.measured ? "tokens measured in the rendered page" : "tokens seen on the page"}
           {inferred ? ` · ${inferred} inferred (best guesses to check)` : ""}
         </div>
       ) : null}

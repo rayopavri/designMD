@@ -63,6 +63,10 @@ export const SECTION_WEIGHTS: Record<SectionKey, number> = {
   dosDonts: 1.6,
   contentStyle: 0.6,
   imagery: 0.5,
+  motion: 0.4,
+  responsive: 0.5,
+  accessibility: 0.6,
+  brandAssets: 0.3,
 };
 
 /** Placeholder lines the author writes when there was nothing to observe. */
@@ -160,12 +164,15 @@ export function buildBatteries(parts: DesignMdParts): SectionBattery[] {
             question: noul('Does `section` say how much space separates major page sections?'),
             fix: 'State the spacing token used between major page sections.',
           },
-          {
+        );
+        // With its own Responsive section, breakpoints live there instead.
+        if (!parts.sections.some((s) => s.key === 'responsive')) {
+          checks.push({
             id: 'responsive',
             question: noul('Does `section` describe how the layout changes on small screens?'),
             fix: 'Add how the layout adapts on mobile (stacking, navigation, spacing changes).',
-          },
-        );
+          });
+        }
         break;
 
       case 'elevation': {
@@ -293,6 +300,77 @@ export function buildBatteries(parts: DesignMdParts): SectionBattery[] {
             question: noul('Does `section` describe the style of the icons?'),
             fix: 'Describe the icon style (outline/filled, stroke weight, corner style).',
             weight: 0.5,
+          },
+        );
+        break;
+
+      case 'motion':
+        checks.push(
+          {
+            id: 'durations',
+            question: noul('Does `section` give animation durations in milliseconds or as named duration tokens?'),
+            fix: 'List the duration tokens (fast/base/slow) with their millisecond values.',
+          },
+          {
+            id: 'easing',
+            question: noul('Does `section` name the easing curve or curves to use?'),
+            fix: 'Name the easing curves (cubic-bezier values and what they are used for).',
+          },
+          {
+            id: 'reduced_motion',
+            question: noul('Does `section` say what to do for users who prefer reduced motion?'),
+            fix: 'Say how to handle prefers-reduced-motion (respected on the site, or a deviation to add it).',
+            weight: 0.7,
+          },
+        );
+        break;
+
+      case 'responsive':
+        checks.push(
+          {
+            id: 'breakpoints',
+            question: noul('Does `section` give breakpoint widths in pixels?'),
+            fix: 'List each breakpoint with its pixel width.',
+          },
+          {
+            id: 'what_changes',
+            question: noul('Does `section` say what changes in the layout at each breakpoint, such as columns, navigation or spacing?'),
+            fix: 'For each breakpoint, say what changes (columns, navigation, spacing, type size).',
+          },
+        );
+        break;
+
+      case 'accessibility':
+        checks.push(
+          {
+            id: 'contrast',
+            question: noul('Does `section` state contrast results for text colours, with ratios or a pass/fail verdict?'),
+            fix: 'State the measured contrast results for the main text colours, with ratios.',
+          },
+          {
+            id: 'fix_not_copy',
+            question: noul(
+              'Does `section` tell the developer what to use instead wherever the brand fails an accessibility check?',
+              'Gives a replacement colour, size or style for each failure, or says there are no failures',
+              'Mentions a failure without saying what to do instead, or recommends copying it',
+            ),
+            fix: 'For each failing pair, write a deviation naming the passing replacement colour and its ratio.',
+          },
+          {
+            id: 'focus',
+            question: noul('Does `section` say how keyboard focus is shown?'),
+            fix: 'Say how focus is shown (focus-visible ring token or outline), or add one as a deviation.',
+            weight: 0.7,
+          },
+        );
+        break;
+
+      case 'brandAssets':
+        checks.push(
+          {
+            id: 'names_assets',
+            question: noul('Does `section` name concrete brand assets or channels, such as the theme colour, share image or social accounts?'),
+            fix: 'Name the theme colour, share image and official channels that were found on the page.',
           },
         );
         break;

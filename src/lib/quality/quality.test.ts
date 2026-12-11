@@ -133,6 +133,51 @@ describe('parseDesignMd', () => {
   });
 });
 
+describe('optional measured sections', () => {
+  const withOptional = `${DOC}
+## Motion
+
+- Durations: fast 150ms, base 250ms.
+
+## Responsive
+
+| Breakpoint | Width | What changes |
+| --- | --- | --- |
+| md | 768px | Two columns |
+
+## Accessibility
+
+- Deviation: #8A8F98 on #FFFFFF is 3.3:1; use #6E737B.
+
+## Brand Assets & Channels
+
+- Theme colour #1B4DFF.
+`;
+
+  it('parses the four optional sections', () => {
+    const keys = parseDesignMd(withOptional).sections.map((s) => s.key);
+    for (const k of ['motion', 'responsive', 'accessibility', 'brandAssets'] as const) assert.ok(keys.includes(k), k);
+  });
+
+  it('asks Jev about each optional section and moves the small-screen check out of Layout', () => {
+    const batteries = buildBatteries(parseDesignMd(withOptional));
+    const ids = (key: string) => batteries.find((b) => b.key === key)?.checks.map((c) => c.id) ?? [];
+    assert.deepEqual(ids('motion'), ['durations', 'easing', 'reduced_motion']);
+    assert.deepEqual(ids('responsive'), ['breakpoints', 'what_changes']);
+    assert.deepEqual(ids('accessibility'), ['contrast', 'fix_not_copy', 'focus']);
+    assert.deepEqual(ids('brandAssets'), ['names_assets']);
+    assert.ok(!ids('layout').includes('responsive'));
+    // Without a Responsive section, Layout still asks about small screens.
+    const plain = buildBatteries(parseDesignMd(DOC)).find((b) => b.key === 'layout');
+    assert.ok(plain?.checks.some((c) => c.id === 'responsive'));
+  });
+
+  it('never marks optional sections as missing', async () => {
+    const report = await evaluateDesignMd(DOC, fakeJev(() => 0.9));
+    assert.ok(!report.sections.some((s) => ['motion', 'responsive', 'accessibility', 'brandAssets'].includes(s.key)));
+  });
+});
+
 describe('scoring', () => {
   it('maps probabilities to verdicts with the 0.7 / 0.3 bands', () => {
     assert.equal(verdictFor(0.71), 'pass');

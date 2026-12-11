@@ -7,6 +7,10 @@ import { parseMeasurement } from './measure-page';
 import {
   analyzeCopy,
   analyzeElevation,
+  contrastFix,
+  contrastFixes,
+  fontSource,
+  optionalSections,
   analyzeMeasurement,
   breakpoints,
   caseOf,
@@ -181,4 +185,66 @@ test('rgbToHex and tidyDeclarations normalise state rules', () => {
     'background-color': '#000000',
     outline: '2px solid red',
   });
+});
+
+test('contrastFix finds the nearest passing text colour', () => {
+  const fix = contrastFix('#8A8F98', '#FFFFFF', 4.5);
+  assert.ok(fix);
+  assert.ok(fix.ratio >= 4.5);
+  // Moves towards black on white, and only as far as needed.
+  assert.ok(fix.ratio < 5);
+  const onDark = contrastFix('#0000EE', '#0B0B0F', 4.5);
+  assert.ok(onDark && onDark.ratio >= 4.5);
+});
+
+test('contrastFixes keeps only failing pairs, once each, with large-text targets', () => {
+  const fixes = contrastFixes([
+    { fg: '#777777', bg: '#FFFFFF', ratio: 4.48, large: true, passes: true, sample: 'a' },
+    { fg: '#999999', bg: '#FFFFFF', ratio: 2.85, large: false, passes: false, sample: 'b' },
+    { fg: '#999999', bg: '#FFFFFF', ratio: 2.85, large: false, passes: false, sample: 'c' },
+    { fg: '#AAAAAA', bg: '#FFFFFF', ratio: 2.32, large: true, passes: false, sample: 'd' },
+  ]);
+  assert.equal(fixes.length, 2);
+  assert.ok(fixes[0].fixedRatio! >= 4.5);
+  assert.ok(fixes[1].fixedRatio! >= 3 && fixes[1].fixedRatio! < 4.5);
+});
+
+test('fontSource names one licence source or none', () => {
+  assert.equal(fontSource(['fonts.gstatic.com']), 'Google Fonts');
+  assert.equal(fontSource(['use.typekit.net', 'p.typekit.net']), 'Adobe Fonts');
+  assert.equal(fontSource(['self-hosted']), 'self-hosted');
+  assert.equal(fontSource(['fonts.gstatic.com', 'use.typekit.net']), 'unknown');
+  assert.equal(fontSource([]), 'unknown');
+});
+
+test('optional sections follow the evidence', () => {
+  const accessibility = analyzeMeasurement(fixture).accessibility;
+  const none = optionalSections({
+    motion: null,
+    breakpoints: [],
+    fluidType: false,
+    accessibility: { ...accessibility, contrast: [], focusVisible: null, smallTargets: null },
+    brandAssets: null,
+  });
+  assert.deepEqual(none, []);
+  const some = optionalSections({
+    motion: null,
+    breakpoints: [768],
+    fluidType: false,
+    accessibility,
+    brandAssets: { themeColors: [], ogImage: null, siteName: 'Acme', slogan: null, socials: [], hasManifest: false },
+  });
+  assert.deepEqual(some, ['Responsive', 'Accessibility']);
+});
+
+test('author facts carry exact shadows, tracking, states and contrast fixes', () => {
+  const a = factsForAuthor(analyzeMeasurement(fixture));
+  assert.equal(a.elevation?.flat, false);
+  assert.match(a.elevation!.levels[0].shadow, /px/);
+  assert.ok((a.tracking ?? []).length > 0);
+  assert.ok((a.states ?? []).length > 0);
+  assert.ok((a.contrastFixes ?? []).every((c) => c.fixedRatio === null || c.fixedRatio >= 3));
+  assert.ok(a.sections!.includes('Accessibility'));
+  // Unknown sources are left out rather than written as "unknown".
+  assert.ok(a.fonts!.every((f) => f.source !== 'unknown'));
 });

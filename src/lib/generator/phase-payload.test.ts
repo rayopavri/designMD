@@ -31,7 +31,14 @@ test('payloads without measured facts still parse', () => {
 
 test('the author block carries the facts and the usage rules', () => {
   const block = measuredFactsBlock(facts).join('\n');
-  assert.ok(block.includes(JSON.stringify(facts)));
+  const { sections, ...rest } = facts;
+  assert.ok(block.includes(JSON.stringify(rest)));
+  assert.match(block, new RegExp(`Write these optional sections \\(and no others\\): ${sections!.map((s) => `## ${s}`).join(', ')}`));
   assert.match(block, /## Content Style/);
   assert.match(block, /absent/);
+});
+
+test('without a section list the author is told to write no optional sections', () => {
+  const block = measuredFactsBlock({ ...facts, sections: [] }).join('\n');
+  assert.match(block, /Write no optional sections/);
 });

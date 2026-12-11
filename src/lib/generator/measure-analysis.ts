@@ -782,10 +782,118 @@ export interface AuthorFacts {
   libraries: MeasuredFacts['libraries'];
   brandAssets: MeasuredFacts['brandAssets'];
   absent: string[];
+  /** Exact shadow strings by level, or flat. Older payloads lack it. */
+  elevation?: { flat: boolean; levels: Array<{ level: number; shadow: string }>; rings: string[] } | null;
+  /** Letter-spacing in em at display sizes. */
+  tracking?: Array<{ size: number; em: number }>;
+  /** Where each family is served from, so the author can name the licence source. */
+  fonts?: Array<{ family: string; roles: string[]; source?: FontSource }>;
+  /** Hover/focus/active/disabled rules read from the CSS. */
+  states?: Array<{ selector: string; state: string; changes: Record<string, string> }>;
+  /** The brand's failing contrast pairs, each with the nearest passing text colour. */
+  contrastFixes?: ContrastFix[];
+  /** Optional sections the measurement supports; the author writes exactly these. */
+  sections?: OptionalSection[];
 }
 
+export type FontSource = 'Google Fonts' | 'Adobe Fonts' | 'Bunny Fonts' | 'Monotype' | 'Hoefler&Co' | 'self-hosted' | 'unknown';
+export type OptionalSection = 'Motion' | 'Responsive' | 'Accessibility' | 'Brand Assets & Channels';
+
+export interface ContrastFix {
+  fg: string;
+  bg: string;
+  ratio: number;
+  large: boolean;
+  /** Closest colour to fg (same hue, darker or lighter) that passes on bg. */
+  fixedFg: string | null;
+  fixedRatio: number | null;
+}
+
+const FONT_HOSTS: Array<[RegExp, FontSource]> = [
+  [/fonts\.(googleapis|gstatic)\.com$/, 'Google Fonts'],
+  [/typekit\.(net|com)$/, 'Adobe Fonts'],
+  [/fonts\.bunny\.net$/, 'Bunny Fonts'],
+  [/fonts\.net$|fonts\.com$/, 'Monotype'],
+  [/typography\.com$/, 'Hoefler&Co'],
+];
+
+/** One licence source for the whole page: a single known host, else self-hosted/unknown. */
+export function fontSource(hosts: string[]): FontSource {
+  const known = new Set<FontSource>();
+  for (const h of hosts) {
+    if (h === 'self-hosted') continue;
+    const hit = FONT_HOSTS.find(([re]) => re.test(h));
+    known.add(hit ? hit[1] : 'unknown');
+  }
+  if (known.size === 1) return [...known][0];
+  if (known.size === 0) return hosts.includes('self-hosted') ? 'self-hosted' : 'unknown';
+  return 'unknown';
+}
+
+function toHex(r: number, g: number, b: number): string {
+  const h = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}`.toUpperCase();
+}
+
+/**
+ * The smallest move of `fg` towards black or white (whichever direction can
+ * pass) that reaches the WCAG target on `bg`. Null when neither can.
+ */
+export function contrastFix(fg: string, bg: string, target: number): { hex: string; ratio: number } | null {
+  const rgb = parseHex(fg);
+  if (!rgb) return null;
+  const candidates: Array<{ hex: string; ratio: number; step: number }> = [];
+  for (const end of [0, 255]) {
+    for (let step = 1; step <= 100; step++) {
+      const t = step / 100;
+      const hex = toHex(rgb.r + (end - rgb.r) * t, rgb.g + (end - rgb.g) * t, rgb.b + (end - rgb.b) * t);
+      const ratio = contrastRatio(hex, bg) ?? 0;
+      if (ratio >= target) {
+        candidates.push({ hex, ratio: round2(ratio), step });
+        break;
+      }
+    }
+  }
+  candidates.sort((a, b) => a.step - b.step);
+  return candidates[0] ? { hex: candidates[0].hex, ratio: candidates[0].ratio } : null;
+}
+
+export function contrastFixes(pairs: MeasuredFacts['accessibility']['contrast']): ContrastFix[] {
+  const seen = new Set<string>();
+  const out: ContrastFix[] = [];
+  for (const p of pairs) {
+    if (p.passes) continue;
+    const key = `${p.fg}|${p.bg}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const fix = contrastFix(p.fg, p.bg, p.large ? 3 : 4.5);
+    out.push({ fg: p.fg, bg: p.bg, ratio: p.ratio, large: p.large, fixedFg: fix?.hex ?? null, fixedRatio: fix?.ratio ?? null });
+  }
+  return out.slice(0, 4);
+}
+
+/**
+ * Which optional DESIGN.md sections the measurement supports. Code decides,
+ * so the author never writes a section from guesses.
+ */
+export function optionalSections(f: Pick<AuthorFacts, 'motion' | 'breakpoints' | 'fluidType' | 'accessibility' | 'brandAssets'>): OptionalSection[] {
+  const out: OptionalSection[] = [];
+  const m = f.motion;
+  if (m && (m.durations.fast || m.durations.base || m.durations.slow || m.easings.length > 0 || m.keyframes.length > 0)) {
+    out.push('Motion');
+  }
+  if (f.breakpoints.length > 0 || f.fluidType) out.push('Responsive');
+  const a = f.accessibility;
+  if (a.contrast.length > 0 || a.focusVisible !== null || a.smallTargets !== null) out.push('Accessibility');
+  const b = f.brandAssets;
+  if (b && (b.themeColors.length > 0 || b.ogImage || b.socials.length > 0 || b.hasManifest)) out.push('Brand Assets & Channels');
+  return out;
+}
+
+const MAX_AUTHOR_STATES = 10;
+
 export function factsForAuthor(f: MeasuredFacts): AuthorFacts {
-  return {
+  const base = {
     copy: f.copy,
     accessibility: { ...f.accessibility, contrast: f.accessibility.contrast.slice(0, 6) },
     motion: f.motion,
@@ -796,5 +904,21 @@ export function factsForAuthor(f: MeasuredFacts): AuthorFacts {
     libraries: f.libraries,
     brandAssets: f.brandAssets,
     absent: f.absent,
+  };
+  const source = fontSource(f.typography.hosts);
+  return {
+    ...base,
+    elevation: {
+      flat: f.elevation.flat,
+      levels: f.elevation.levels.map((l) => ({ level: l.level, shadow: l.shadow })),
+      rings: f.elevation.rings,
+    },
+    tracking: f.typography.tracking,
+    fonts: f.typography.families
+      .slice(0, 3)
+      .map((fam) => ({ family: fam.family, roles: fam.roles, ...(source !== 'unknown' ? { source } : {}) })),
+    states: f.states.slice(0, MAX_AUTHOR_STATES),
+    contrastFixes: contrastFixes(f.accessibility.contrast),
+    sections: optionalSections(base),
   };
 }

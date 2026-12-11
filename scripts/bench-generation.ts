@@ -82,7 +82,7 @@ interface SiteResult {
   scrape?: { markdownChars: number; htmlChars: number; subpages: number; hasScreenshot: boolean; hasBranding: boolean };
   measured?: { present: boolean; ms?: number; chars?: number; absent?: number; upgraded?: number; downgraded?: number };
   brand?: { colors: number; typography: number; components: number; spacing: number; rounded: number; motion: number };
-  designMd?: { chars: number; sections: number };
+  designMd?: { chars: number; sections: number; optional?: number };
   lint?: { errors: number; warnings: number };
   jev?: { score: number; sections: Record<string, number> };
   perf: PerfLine[];
@@ -221,7 +221,11 @@ async function runSite(url: string): Promise<SiteResult> {
     });
     result.ms.author = Date.now() - t;
     const md = generated.content;
-    result.designMd = { chars: md.length, sections: (md.match(/^## /gm) ?? []).length };
+    result.designMd = {
+      chars: md.length,
+      sections: (md.match(/^## /gm) ?? []).length,
+      optional: (md.match(/^## (Motion|Responsive|Accessibility|Brand Assets)/gm) ?? []).length,
+    };
 
     step = 'lint';
     t = Date.now();
@@ -306,6 +310,7 @@ const METRICS: Array<[string, MetricFn]> = [
   ['subpages scraped', (r) => r.scrape?.subpages],
   ['measured (1=yes)', (r) => (r.measured ? Number(r.measured.present) : undefined)],
   ['measure ms', (r) => r.measured?.ms],
+  ['optional sections', (r) => r.designMd?.optional],
   ['labels → observed', (r) => r.measured?.upgraded],
   ['labels → inferred', (r) => r.measured?.downgraded],
   ['colors', (r) => r.brand?.colors],

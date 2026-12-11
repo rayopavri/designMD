@@ -30,6 +30,7 @@ import { applyRepair, buildRepairPrompt, parseRepairOutput, REPAIR_SYSTEM_PROMPT
 import { brandFacts, jevClientFromEnv, renderQualitySummary } from '@/lib/quality/server';
 import type { ExtractedBrand } from '@/lib/ai/gemini';
 import type { TokenChange } from '@/lib/quality/verify-tokens';
+import type { AuthorFacts } from '@/lib/generator/measure-analysis';
 
 const TAG = 'refine-design-md';
 /** Stop starting rewrite rounds this long after start (watchdog fires at 290s). */
@@ -67,14 +68,16 @@ export async function runRefineDesignMd(payload: RefineDesignMdPayload): Promise
     .limit(1);
   let brand: ExtractedBrand | null = null;
   let tokenChanges: TokenChange[] | undefined;
+  let measured: AuthorFacts | null = null;
   try {
     const hydrated = parseAuthorPhasePayload(job?.phasePayload);
     brand = hydrated.brand;
     tokenChanges = hydrated.tokenCheck?.changes;
+    measured = hydrated.measuredFacts ?? null;
   } catch {
     brand = null;
   }
-  const facts = brandFacts(brand);
+  const facts = brandFacts(brand, measured);
 
   const result = await refineDesignMd(
     original,
