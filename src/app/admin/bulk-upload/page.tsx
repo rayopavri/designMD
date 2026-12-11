@@ -32,6 +32,7 @@ import {
   SURFACE_2,
   VIOLET,
 } from "@/lib/ui-data/tokens";
+import { RUN_LEASE_MS } from "@/lib/generator/run-timing";
 
 // ── URL parsing ──────────────────────────────────────────────────────────────
 
@@ -676,10 +677,9 @@ function BatchStatusView({
   }, [batchStatus.running]);
 
   // Show "unstick" affordance only when at least one running job has gone
-  // stale (>4min since last update). Workers run on Vercel Hobby (60s cap) with
-  // a 54s watchdog and the supervisor reaps stalled rows at 3 min, so anything
-  // older than 4 min is dead rather than a healthy run.
-  const STALE_THRESHOLD_MS = 4 * 60 * 1000;
+  // quiet for longer than the run lease (a worker can legitimately run for
+  // up to 5 min), so anything older is dead rather than a healthy run.
+  const STALE_THRESHOLD_MS = RUN_LEASE_MS;
   const now = Date.now();
   const hasStuckRunning = batchStatus.jobs.some(
     (j) =>

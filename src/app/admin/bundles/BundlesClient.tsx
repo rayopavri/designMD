@@ -28,6 +28,7 @@ import type {
   ListRow,
   LoadState,
 } from "./types";
+import { RUN_LEASE_MS } from "@/lib/generator/run-timing";
 
 export default function AdminBundlesPage({ modelLabel }: { modelLabel: string }) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
@@ -326,9 +327,8 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
   }, [selectedSlug, loadJobStatus]);
 
   // Auto-poll job status while the latest job is still in flight. Stops as
-  // soon as the server reports `completed` or `failed`, or the job has been
-  // stuck (no updatedAt change) for more than 4 minutes — workers cap at 60s on
-  // Hobby and the supervisor reaps stalled rows at 3 min, so older = dead.
+  // soon as the server reports `completed` or `failed`, or the job has had no
+  // progress for longer than the run lease (the supervisor reaps it then).
   // loadDetail is NOT called here — see the completion effect below.
   useEffect(() => {
     if (!selectedSlug) return;
@@ -336,7 +336,7 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
     if (latestJob.status !== "queued" && latestJob.status !== "running") return;
     if (latestJob.status === "running") {
       const ageMs = Date.now() - new Date(latestJob.updatedAt).getTime();
-      if (ageMs > 4 * 60 * 1000) return;
+      if (ageMs > RUN_LEASE_MS) return;
     }
 
     const handle = window.setInterval(() => {

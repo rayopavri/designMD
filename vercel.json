@@ -9,6 +9,10 @@
     {
       "path": "/api/cron/supervise-batches",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/warm-db",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

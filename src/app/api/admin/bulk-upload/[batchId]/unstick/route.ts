@@ -20,6 +20,7 @@ import { db } from '@/lib/db/client';
 import { generationJobs } from '@/lib/db/schema';
 import { dispatchReady } from '@/lib/generator/batch';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -28,7 +29,8 @@ export const maxDuration = 30;
 // substage timeout and intentionally offers a manual escape before the
 // supervisor's 7-minute stale lease. The 300s scrape/author platform budgets
 // are last-resort caps; live workers advance updatedAt between phases.
-const UNSTUCK_THRESHOLD_MS = 4 * 60 * 1000;
+// Same as the supervisor's lease: anything quieter than this is still alive.
+const UNSTUCK_THRESHOLD_MS = RUN_LEASE_MS;
 
 export async function POST(
   _req: NextRequest,

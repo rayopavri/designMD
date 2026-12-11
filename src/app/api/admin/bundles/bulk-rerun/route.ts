@@ -19,12 +19,13 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { and, eq, inArray, isNotNull, sql, notLike } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, or, sql, notLike } from 'drizzle-orm';
 import { requireEditor } from '@/lib/auth/session';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { enqueueTask } from '@/lib/queue';
 import { bulkRerunEnqueueFailureUpdate } from '@/lib/generator/bulk-rerun-failure';
+import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -144,16 +145,21 @@ export async function POST(req: NextRequest) {
   const candidateIds = rows.map((r) => r.id);
   const inFlight = candidateIds.length
     ? await db
-        .select({ targetBundleId: generationJobs.targetBundleId })
+        .select({ targetBundleId: generationJobs.targetBundleId, resultBundleId: generationJobs.resultBundleId })
         .from(generationJobs)
         .where(
           and(
-            inArray(generationJobs.targetBundleId, candidateIds),
+            // A re-run, or the first run still writing the draft.
+            or(inArray(generationJobs.targetBundleId, candidateIds), inArray(generationJobs.resultBundleId, candidateIds)),
             inArray(generationJobs.status, ['queued', 'running']),
+            // Dead runs (silent past the lease) don't block.
+            gt(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
           ),
         )
     : [];
-  const inFlightSet = new Set(inFlight.map((r) => r.targetBundleId).filter(Boolean) as string[]);
+  const inFlightSet = new Set(
+    inFlight.flatMap((r) => [r.targetBundleId, r.resultBundleId]).filter(Boolean) as string[],
+  );
 
   // Filter into the actual enqueue list, preserving stable order so the
   // staggered delays line up with response order.

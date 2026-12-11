@@ -36,6 +36,7 @@ import { normalizeUrl } from '@/lib/generator/url';
 import { prefetchBrandNames } from '@/lib/generator/prefetch-names';
 import { env } from '@/lib/env';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -170,10 +171,10 @@ export async function POST(req: NextRequest) {
   // meant that a URL sitting queued in another batch — or from another user's
   // single-generate — would block re-submission here even though it has no
   // relation to this batch.
-  // Exclude stuck jobs (updatedAt unchanged >4 min) so a SIGKILL-stranded
-  // row doesn't permanently block the same URL from re-submission.
-  const STALE_JOB_MS = 4 * 60 * 1000;
-  const staleCutoff = new Date(Date.now() - STALE_JOB_MS);
+  // Exclude dead jobs (no progress within the run lease) so a SIGKILL-stranded
+  // row doesn't permanently block the same URL from re-submission. A shorter
+  // cutoff would let a live run's URL be submitted again (a second paid run).
+  const staleCutoff = new Date(Date.now() - RUN_LEASE_MS);
   const inFlightJobs = await db
     .select({ normalizedUrl: generationJobs.normalizedUrl, updatedAt: generationJobs.updatedAt })
     .from(generationJobs)

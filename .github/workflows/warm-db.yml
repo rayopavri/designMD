@@ -1,5 +1,8 @@
 name: warm-db
-# Hits /api/cron/warm-db every 5 minutes. Historically this kept Neon from
+# Backup trigger: Vercel cron (vercel.json) is the primary caller of
+# /api/cron/warm-db every 5 minutes, because GitHub schedules are best-effort
+# and sometimes skipped. Every step is idempotent, so running from both is
+# safe. Hits /api/cron/warm-db every 5 minutes. Historically this kept Neon from
 # autosuspending; the project now runs on Supabase Postgres, which only pauses
 # after 7 days of inactivity, so the warmer is largely cosmetic. The load-bearing
 # job in this cron is the stuck-single-generate watchdog: it fails any

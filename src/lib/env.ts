@@ -3,6 +3,7 @@
  * Always import from here; never use process.env.X directly in app code.
  */
 import { z } from 'zod';
+import { missingProductionKeys } from './env-check';
 
 const envBoolean = z.preprocess((value) => {
   if (value === 'true') return true;
@@ -177,3 +178,16 @@ const rawEnv = Object.fromEntries(
 );
 export const env = EnvSchema.parse(rawEnv);
 export type Env = z.infer<typeof EnvSchema>;
+
+// Keys the live site needs but local development can skip: not a build error
+// (that would block every later deploy), but said loudly in the logs once per
+// server start, and reported by the deep health check (/api/health?deep=1).
+// The build phase is skipped: only a running server should report.
+if (env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+  const missing = missingProductionKeys(env);
+  if (missing.length > 0) {
+    console.error(
+      '[env] missing production keys: ' + missing.map((m) => `${m.key} (needed for ${m.neededFor})`).join('; '),
+    );
+  }
+}

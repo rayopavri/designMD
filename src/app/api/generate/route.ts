@@ -22,7 +22,7 @@
  */
 import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
@@ -199,8 +199,8 @@ async function handleUrl(
   // This visitor already has a run going for this website (signed in: by
   // account; anonymous: by the browser token)? Hand that run back so the page
   // resumes watching it, instead of linking to its half-written draft or
-  // starting a second one. Skip runs silent for 4+ min: they exceed every
-  // provider timeout and the supervisor's 7-min lease takes over from there.
+  // starting a second one. Skip runs silent past the run lease (7 min):
+  // they are dead and the supervisor reaps them.
   const viewerJobs = userId
     ? eq(generationJobs.userId, userId)
     : anonToken
@@ -393,6 +393,8 @@ async function handleUpload(
             eq(generationJobs.userId, userId),
             eq(generationJobs.imageHash, hash),
             inArray(generationJobs.status, ['queued', 'running']),
+            // A run silent past the lease is dead: don't hand it back.
+            gt(generationJobs.updatedAt, new Date(Date.now() - RUN_LEASE_MS)),
           ),
         )
         .limit(1);

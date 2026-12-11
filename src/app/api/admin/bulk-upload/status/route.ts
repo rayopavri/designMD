@@ -11,6 +11,7 @@ import { requireEditor } from '@/lib/auth/session';
 import { db } from '@/lib/db/client';
 import { bundles, generationJobs } from '@/lib/db/schema';
 import { safePersistedGenerationErrorDetail } from '@/lib/security/diagnostics';
+import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 
 export const runtime = 'nodejs';
 
@@ -19,7 +20,8 @@ export const runtime = 'nodejs';
 // it). Surface it as failed so the UI shows the real state. Queued jobs are
 // excluded — they may be legitimately waiting their turn in a sequential batch
 // and should not be falsely failed.
-const STALE_JOB_MS = 4 * 60 * 1000;
+// A running job with no progress within the run lease is reported as dead.
+const STALE_JOB_MS = RUN_LEASE_MS;
 
 export async function GET(req: NextRequest) {
   try {

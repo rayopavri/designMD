@@ -25,7 +25,8 @@ import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { checkDailyVolume, checkGenerationFailures } from '@/lib/generator/failure-alert';
 
 export const runtime = 'nodejs';
-export const maxDuration = 15;
+// Room for the two alert checks (each may send an email) after the cleanup.
+export const maxDuration = 30;
 
 // Workers now have in-process timeouts (90s on Gemini, 150s on the design.md
 // author, 70s on Anthropic) that throw inside the try/catch so failJob runs

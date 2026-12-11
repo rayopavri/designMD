@@ -28,6 +28,7 @@ import {
 import { RERUN_PHASES, rerunPhaseIndex } from "./constants";
 import { StatusPill } from "./StatusPill";
 import type { ActionState, DetailRow, LatestJob } from "./types";
+import { RUN_LEASE_MS } from "@/lib/generator/run-timing";
 
 export interface BundleDetailPanelProps {
   modelLabel: string;
@@ -254,7 +255,8 @@ export function BundleDetailPanel({
     !showProgress && latestJob?.status === "failed" && rerunStatus !== "completed";
   const isStuck =
     latestJob?.status === "running" &&
-    Date.now() - new Date(latestJob.updatedAt).getTime() > 12 * 60 * 1000;
+    // Same as the server's run lease: past it, a re-run replaces this job.
+    Date.now() - new Date(latestJob.updatedAt).getTime() > RUN_LEASE_MS;
 
   const [showRerunPanel, setShowRerunPanel] = useState(false);
   const [rerunFeedback, setRerunFeedback] = useState("");
@@ -617,7 +619,7 @@ export function BundleDetailPanel({
               fontFamily: MONO,
             }}
           >
-            Job appears stuck — no update in over 4 min. You can re-run again to replace it.
+            Job appears stuck — no update in over 7 min. You can re-run again to replace it.
           </div>
         ) : null}
         {showFailureBanner && latestJob ? (
