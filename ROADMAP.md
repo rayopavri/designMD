@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-12** - Phase 2 discovery live (GitHub source, Haiku classifier, weekly cron, /admin/discovery), B-5 transactional emails, and Firebase error codes in sign-in-link logs (6bfb9cf)
 - **2026-12-13 — Phase 2 discovery + B-5 emails + sign-in diagnostics:** GitHub source (keyless repo search, homepage as the candidate URL), Haiku classifier and worker, weekly `/api/cron/discover`, `/admin/discovery` review page with Generate/Reject, transactional emails (welcome, approved, rejected, weekly discovery summary). `/api/auth/email-link` now logs Firebase's error code (e.g. `auth/unauthorized-continue-uri`), so the 4 unexplained `generateSignInWithEmailLink` failures on 2026-12-11/12 show their cause next time; the client already falls back to Firebase's own email on that error.
 
 - **2026-12-11 — Anti-slop UI pass 2** (`d4db67b`…`41f93b3`): re-audit rose from 11/20 to 15/20; follow-up fixes: no sideways scroll at 320–375px (12-column grid gaps) and a category select on phones; `/login` h1 at every width, long one-word brand names break inside their box, tool picker fits at 320; OG card in Schibsted Grotesk with token colours and the sign-in email on the site's ink pill (no kicker, readable footer); loading spinners breathe instead of freezing under reduced motion; admin monospace limited to real data, sentence-case admin labels, font credits on /legal/attribution.
