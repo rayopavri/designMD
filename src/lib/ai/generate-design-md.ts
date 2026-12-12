@@ -175,11 +175,18 @@ in a prefers-reduced-motion check (deviation: the source site does not).">
 
 ## Responsive  (optional — only when listed)
 
-<Code puts a measured desktop-vs-phone table at the top of this section when \`mobile\` is
-given; do not repeat it. Then the measured breakpoints as a "Breakpoint | Width | What changes"
-table: take what changes from \`mobile.rows\` when given (e.g. the header collapses to a menu
-button, H1 drops from 64px to 36px), else from pagePatterns, else write "(inferred)" next to the
-change. One line on fluid type when fluidType is true. Never contradict \`mobile.rows\`.>
+<Write exactly one table, in this shape, one row per measured breakpoint (smallest first), using the measured widths, never the example's:
+
+| Breakpoint | Width | What changes |
+| --- | --- | --- |
+| Phone | below <smallest measured breakpoint>px | Header links collapse to a menu button; H1 drops from 64px to 36px; cards stack 1 per row |
+
+Every row must say what changes in the layout (navigation, columns, spacing, type size).
+Take the changes from \`mobile.rows\` when given, else from pagePatterns; when neither covers a
+breakpoint, write the likely change followed by "(inferred)". Never a bare list of widths.
+Code adds a separate measured desktop-vs-phone comparison above your table: never write a
+Desktop/Mobile or Desktop/Phone comparison table yourself. One line on fluid type when
+fluidType is true. Never contradict \`mobile.rows\`.>
 
 ## Accessibility  (optional — only when listed)
 
@@ -826,7 +833,26 @@ export function insertResponsiveFacts(markdown: string, facts: AuthorFacts | nul
   const m = /^## (?:Responsive|Breakpoints)[^\n]*\n/m.exec(markdown);
   if (!m) return markdown;
   const at = m.index + m[0].length;
-  return `${markdown.slice(0, at)}\n${table}\n${markdown.slice(at)}`;
+  const next = markdown.slice(at).search(/^## /m);
+  const end = next === -1 ? markdown.length : at + next;
+  const body = stripComparisonTables(markdown.slice(at, end));
+  return `${markdown.slice(0, at)}\n${table}\n${body}${markdown.slice(end)}`;
+}
+
+/** Drops a model-written desktop-vs-mobile table: code's measured one replaces it. */
+function stripComparisonTables(section: string): string {
+  const lines = section.split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const header = lines[i];
+    if (/^\s*\|/.test(header) && /desktop/i.test(header) && /mobile|phone/i.test(header)) {
+      while (i + 1 < lines.length && /^\s*\|/.test(lines[i + 1])) i++;
+      if (i + 1 < lines.length && lines[i + 1].trim() === '' && out.at(-1)?.trim() === '') i++;
+      continue;
+    }
+    out.push(header);
+  }
+  return out.join('\n');
 }
 
 /** Puts the measured accessibility bullets at the top of the Accessibility section. */

@@ -41,3 +41,17 @@ test('responsive table is written into the Responsive section by code', () => {
   assert.equal(insertResponsiveFacts('## Layout\n', facts), '## Layout\n');
   assert.ok(optionalSections({ motion: null, breakpoints: [], fluidType: false, accessibility: { contrast: [] } as never, brandAssets: null, mobile: facts.mobile }).includes('Responsive'));
 });
+
+test('a model-written desktop-vs-mobile table is replaced by the measured one', () => {
+  const facts = { mobile: { viewport: 360, rows: [{ aspect: 'H1 size', desktop: '54px', mobile: '36px' }] } } as AuthorFacts;
+  const md = [
+    '## Responsive', '',
+    '| Aspect | Desktop | Mobile |', '| --- | --- | --- |', '| H1 size | 54px | 36px |', '',
+    '| Breakpoint | Width | What changes |', '| --- | --- | --- |', '| Phone | below 810px | H1 drops to 36px |', '',
+    '## Accessibility', '', 'x', '',
+  ].join('\n');
+  const out = insertResponsiveFacts(md, facts);
+  assert.equal(out.match(/\| H1 size \|/g)?.length, 1);
+  assert.match(out, /\| Phone \| below 810px \|/);
+  assert.match(out, /## Accessibility\n\nx/);
+});
