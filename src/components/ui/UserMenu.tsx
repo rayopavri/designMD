@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Heart, LayoutDashboard, LayoutList, LogOut, ShieldCheck, Upload, User as UserIcon } from "lucide-react";
+import { ChevronDown, Compass, Heart, LayoutDashboard, LayoutList, LogOut, ShieldCheck, Upload, User as UserIcon } from "lucide-react";
 import { BORDER, INK, MONO, MUTED, SUB, SURFACE, SURFACE_2 } from "@/lib/ui-data/tokens";
 import { signOut, useAuth } from "@/lib/ui-data/mockAuth";
 
@@ -11,6 +11,7 @@ const ADMIN_LINKS = [
   { href: "/admin/users", label: "Admin dashboard", Icon: LayoutDashboard },
   { href: "/admin/bundles", label: "Manage bundles", Icon: LayoutList },
   { href: "/admin/queue", label: "Reviewer queue", Icon: ShieldCheck },
+  { href: "/admin/discovery", label: "Discovery", Icon: Compass },
   { href: "/admin/bulk-upload", label: "Bulk upload", Icon: Upload },
 ] as const;
 

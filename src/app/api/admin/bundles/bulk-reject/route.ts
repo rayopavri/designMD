@@ -8,13 +8,14 @@
  *
  * Response: { ok: true, rejected: number, skipped: number, notFound: string[] }
  */
-import { NextResponse, type NextRequest } from 'next/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { inArray } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
 import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
+import { notifyBundlesReviewed } from '@/lib/email/notify';
 
 export const runtime = 'nodejs';
 
@@ -79,6 +80,7 @@ export async function POST(req: NextRequest) {
       })
       .where(inArray(bundles.id, ids));
     refreshAfterBundleChange(toReject.map((r) => r.slug));
+    after(() => notifyBundlesReviewed(ids, editor.id, { status: 'rejected', reason: reviewNotes }));
   }
 
   return NextResponse.json({ ok: true, rejected: toReject.length, skipped, notFound });

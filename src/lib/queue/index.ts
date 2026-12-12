@@ -27,7 +27,8 @@ export type TaskName =
   | 'generate-companion'
   | 'capture-screenshot'
   | 'backfill-screenshot'
-  | 'discover-fetch';
+  | 'discover-fetch'
+  | 'discover-classify';
 
 export interface EnqueueResult {
   inline: boolean;

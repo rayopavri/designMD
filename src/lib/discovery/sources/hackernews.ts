@@ -10,13 +10,9 @@
  * Parsing is split from fetching so the mapper stays pure and testable.
  */
 
-export interface RawCandidate {
-  sourceId: string;
-  sourceUrl: string;
-  rawContent: string;
-  authorHandle: string | null;
-  authorUrl: string | null;
-}
+import type { RawCandidate } from './types';
+
+export type { RawCandidate } from './types';
 
 interface AlgoliaHit {
   objectID?: string;

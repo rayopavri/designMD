@@ -28,6 +28,24 @@ export function safeDiagnosticErrorDetail(error: unknown): string {
   return `diagnostic_error type=${errorType(error)}`;
 }
 
+const PROVIDER_ERROR_CODE = /^[a-z][a-z0-9-]{0,31}\/[a-z0-9][a-z0-9-]{0,63}$/;
+
+/**
+ * Like safeDiagnosticErrorDetail, plus a provider error code when the error
+ * carries one in the `namespace/kebab-case` shape (Firebase's
+ * `auth/unauthorized-continue-uri`, for example). Codes are fixed enum values
+ * from the SDK, not user data, so they are safe to log; anything else in that
+ * field (messages, emails, URLs) fails the pattern and is dropped.
+ */
+export function safeDiagnosticErrorDetailWithCode(error: unknown): string {
+  const base = safeDiagnosticErrorDetail(error);
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? (error as { code: unknown }).code
+      : undefined;
+  return typeof code === 'string' && PROVIDER_ERROR_CODE.test(code) ? `${base} code=${code}` : base;
+}
+
 /** Backwards-compatible generation-specific form for persisted job diagnostics. */
 export function safeGenerationErrorDetail(error: unknown): string {
   return `generation_error type=${errorType(error)}`;

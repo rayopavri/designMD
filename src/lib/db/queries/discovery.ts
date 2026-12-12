@@ -5,11 +5,12 @@
  * worker, the (future) classifier, and the /admin/discovery surface share one
  * access layer — mirrors queries/bundles.ts. All discovery writes go here.
  */
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import {
   bundleStatus,
   bundles,
+  users,
   candidateStatus,
   discoveryCandidates,
   discoverySourceState,
@@ -143,4 +144,260 @@ export async function recordSourceRun(source: string, result: SourceRunResult): 
     .insert(discoverySourceState)
     .values({ source, ...fields })
     .onConflictDoUpdate({ target: discoverySourceState.source, set: fields });
+}
+
+// ── Classification (P2-2) ────────────────────────────────────────────────────
+
+export interface CandidateForClassify {
+  id: string;
+  source: string;
+  sourceUrl: string;
+  rawContent: string | null;
+  status: CandidateStatus;
+}
+
+export async function getCandidateForClassify(id: string): Promise<CandidateForClassify | null> {
+  const rows = await db
+    .select({
+      id: discoveryCandidates.id,
+      source: discoveryCandidates.source,
+      sourceUrl: discoveryCandidates.sourceUrl,
+      rawContent: discoveryCandidates.rawContent,
+      status: discoveryCandidates.status,
+    })
+    .from(discoveryCandidates)
+    .where(eq(discoveryCandidates.id, id))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export interface ClassificationWrite {
+  isSafe: boolean;
+  isRelevant: boolean;
+  isAiGenerated: boolean;
+  contentQuality: number;
+  specificityScore: number;
+  compositeScore: number;
+  suggestedCategory: string | null;
+  suggestedStyle: string[];
+  classifierNotes: string;
+  /** Set to reject the candidate outright (unsafe / irrelevant). */
+  rejectedReason: string | null;
+}
+
+/**
+ * Store a classification. Only an `unclassified` row is updated, so a repeated
+ * delivery or an editor who already acted on the row can't be overwritten.
+ * Returns false when nothing was updated.
+ */
+export async function saveClassification(id: string, result: ClassificationWrite): Promise<boolean> {
+  const rows = await db
+    .update(discoveryCandidates)
+    .set({
+      classifiedAt: new Date(),
+      isSafe: result.isSafe,
+      isRelevant: result.isRelevant,
+      isAiGenerated: result.isAiGenerated,
+      contentQuality: result.contentQuality,
+      specificityScore: result.specificityScore,
+      compositeScore: result.compositeScore,
+      suggestedCategory: result.suggestedCategory,
+      suggestedStyle: result.suggestedStyle,
+      classifierNotes: result.classifierNotes,
+      status: result.rejectedReason ? 'rejected' : 'classified',
+      rejectedReason: result.rejectedReason,
+    })
+    .where(and(eq(discoveryCandidates.id, id), eq(discoveryCandidates.status, 'unclassified')))
+    .returning({ id: discoveryCandidates.id });
+  return rows.length > 0;
+}
+
+/**
+ * Candidates still waiting for the classifier, oldest first. Bounded to recent
+ * discoveries so a row that keeps failing stops costing money after a while.
+ */
+export async function listUnclassifiedIds(maxAgeDays: number, limit: number): Promise<string[]> {
+  const since = new Date(Date.now() - maxAgeDays * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select({ id: discoveryCandidates.id })
+    .from(discoveryCandidates)
+    .where(and(eq(discoveryCandidates.status, 'unclassified'), gte(discoveryCandidates.discoveredAt, since)))
+    .orderBy(asc(discoveryCandidates.discoveredAt))
+    .limit(limit);
+  return rows.map((r) => r.id);
+}
+
+// ── Review surface (P2-3) ────────────────────────────────────────────────────
+
+export type ReviewCandidate = Pick<
+  DiscoveryCandidate,
+  | 'id'
+  | 'source'
+  | 'sourceUrl'
+  | 'rawContent'
+  | 'authorHandle'
+  | 'authorUrl'
+  | 'license'
+  | 'discoveredAt'
+  | 'classifiedAt'
+  | 'isAiGenerated'
+  | 'contentQuality'
+  | 'specificityScore'
+  | 'compositeScore'
+  | 'suggestedCategory'
+  | 'suggestedStyle'
+  | 'classifierNotes'
+  | 'status'
+  | 'rejectedReason'
+  | 'reviewedAt'
+  | 'promotedToBundleId'
+>;
+
+/** Candidates in one status for the admin page. Classified rows rank by score. */
+export async function listCandidatesForReview(status: CandidateStatus, limit = 100): Promise<ReviewCandidate[]> {
+  const order =
+    status === 'classified'
+      ? [sql`${discoveryCandidates.compositeScore} desc nulls last`, desc(discoveryCandidates.discoveredAt)]
+      : [desc(sql`coalesce(${discoveryCandidates.reviewedAt}, ${discoveryCandidates.classifiedAt}, ${discoveryCandidates.discoveredAt})`)];
+  return db
+    .select({
+      id: discoveryCandidates.id,
+      source: discoveryCandidates.source,
+      sourceUrl: discoveryCandidates.sourceUrl,
+      rawContent: discoveryCandidates.rawContent,
+      authorHandle: discoveryCandidates.authorHandle,
+      authorUrl: discoveryCandidates.authorUrl,
+      license: discoveryCandidates.license,
+      discoveredAt: discoveryCandidates.discoveredAt,
+      classifiedAt: discoveryCandidates.classifiedAt,
+      isAiGenerated: discoveryCandidates.isAiGenerated,
+      contentQuality: discoveryCandidates.contentQuality,
+      specificityScore: discoveryCandidates.specificityScore,
+      compositeScore: discoveryCandidates.compositeScore,
+      suggestedCategory: discoveryCandidates.suggestedCategory,
+      suggestedStyle: discoveryCandidates.suggestedStyle,
+      classifierNotes: discoveryCandidates.classifierNotes,
+      status: discoveryCandidates.status,
+      rejectedReason: discoveryCandidates.rejectedReason,
+      reviewedAt: discoveryCandidates.reviewedAt,
+      promotedToBundleId: discoveryCandidates.promotedToBundleId,
+    })
+    .from(discoveryCandidates)
+    .where(eq(discoveryCandidates.status, status))
+    .orderBy(...order)
+    .limit(limit);
+}
+
+export async function countCandidatesByStatus(): Promise<Partial<Record<CandidateStatus, number>>> {
+  const rows = await db
+    .select({ status: discoveryCandidates.status, n: count() })
+    .from(discoveryCandidates)
+    .groupBy(discoveryCandidates.status);
+  return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
+}
+
+export async function listSourceStates() {
+  return db.select().from(discoverySourceState).orderBy(asc(discoverySourceState.source));
+}
+
+export async function getCandidateById(id: string): Promise<DiscoveryCandidate | null> {
+  const rows = await db.select().from(discoveryCandidates).where(eq(discoveryCandidates.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * Record an editor's decision. Only rows still awaiting review change, so two
+ * editors clicking at once can't both act. Returns false when nothing changed.
+ */
+export async function recordCandidateReview(
+  id: string,
+  editorId: string,
+  decision: { status: 'approved' } | { status: 'rejected'; reason: string },
+): Promise<boolean> {
+  const rows = await db
+    .update(discoveryCandidates)
+    .set({
+      status: decision.status,
+      rejectedReason: decision.status === 'rejected' ? decision.reason : null,
+      reviewedBy: editorId,
+      reviewedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(discoveryCandidates.id, id),
+        inArray(discoveryCandidates.status, ['unclassified', 'classified', 'auto_drafted', 'queued_for_review']),
+      ),
+    )
+    .returning({ id: discoveryCandidates.id });
+  return rows.length > 0;
+}
+
+/**
+ * Link approved candidates to the bundle their generation produced, matched by
+ * normalized source URL. Called when the review page loads, so the link
+ * appears once the pipeline has written the bundle.
+ */
+export async function linkApprovedCandidatesToBundles(
+  pairs: { candidateId: string; normalizedUrl: string }[],
+): Promise<void> {
+  if (pairs.length === 0) return;
+  const found = await db
+    .select({ id: bundles.id, normalized: bundles.sourceUrlNormalized })
+    .from(bundles)
+    .where(
+      and(
+        inArray(
+          bundles.sourceUrlNormalized,
+          pairs.map((p) => p.normalizedUrl),
+        ),
+        inArray(bundles.status, ACTIVE_BUNDLE_STATUSES),
+      ),
+    );
+  const byUrl = new Map(found.map((b) => [b.normalized, b.id]));
+  for (const pair of pairs) {
+    const bundleId = byUrl.get(pair.normalizedUrl);
+    if (!bundleId) continue;
+    await db
+      .update(discoveryCandidates)
+      .set({ promotedToBundleId: bundleId })
+      .where(and(eq(discoveryCandidates.id, pair.candidateId), isNull(discoveryCandidates.promotedToBundleId)));
+  }
+}
+
+// ── Weekly summary (P2-3 / B-5) ──────────────────────────────────────────────
+
+export interface DiscoveryWeekStats {
+  newSince: number;
+  rejectedSince: number;
+  awaitingReview: number;
+}
+
+export async function discoveryStatsSince(since: Date): Promise<DiscoveryWeekStats> {
+  const [row] = await db
+    .select({
+      newSince: sql<number>`count(*) filter (where ${discoveryCandidates.discoveredAt} >= ${since})`,
+      rejectedSince: sql<number>`count(*) filter (where ${discoveryCandidates.status} = 'rejected' and coalesce(${discoveryCandidates.reviewedAt}, ${discoveryCandidates.classifiedAt}) >= ${since})`,
+      awaitingReview: sql<number>`count(*) filter (where ${discoveryCandidates.status} = 'classified')`,
+    })
+    .from(discoveryCandidates);
+  return {
+    newSince: Number(row?.newSince ?? 0),
+    rejectedSince: Number(row?.rejectedSince ?? 0),
+    awaitingReview: Number(row?.awaitingReview ?? 0),
+  };
+}
+
+export async function listEditorEmails(): Promise<string[]> {
+  const rows = await db.select({ email: users.email }).from(users).where(eq(users.isEditor, true));
+  return rows.map((r) => r.email).filter(Boolean);
+}
+
+/** Slug and status for bundles discovery candidates point at, keyed by id. */
+export async function bundleLinksById(ids: string[]): Promise<Map<string, { slug: string; status: string }>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: bundles.id, slug: bundles.slug, status: bundles.status })
+    .from(bundles)
+    .where(inArray(bundles.id, ids));
+  return new Map(rows.map((r) => [r.id, { slug: r.slug, status: r.status }]));
 }

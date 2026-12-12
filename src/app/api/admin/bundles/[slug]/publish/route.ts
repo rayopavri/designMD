@@ -9,13 +9,14 @@
  */
 import { activeRunForBundle } from '@/lib/generator/active-run';
 import { publishedSlug } from '@/lib/generator/slug';
-import { NextResponse, type NextRequest } from 'next/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
 import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
+import { notifyBundlesReviewed } from '@/lib/email/notify';
 
 export const runtime = 'nodejs';
 
@@ -117,5 +118,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   // the "draft" banner disappears as soon as the editor confirms, and refresh
   // the listings and search so it shows up there too.
   refreshAfterBundleChange([slug, finalSlug]);
+  // Tell the creator (unless the editor published their own draft).
+  after(() => notifyBundlesReviewed([existing.id], editor.id, { status: 'approved' }));
   return NextResponse.json({ ok: true, slug: finalSlug });
 }

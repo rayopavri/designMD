@@ -16,6 +16,7 @@ const TABS: Tab[] = [
   { label: "Dashboard", href: "/admin/users", match: (p) => p.startsWith("/admin/users") },
   { label: "Bundles", href: "/admin/bundles", match: (p) => p.startsWith("/admin/bundles") },
   { label: "Reviewer queue", href: "/admin/queue", match: (p) => p.startsWith("/admin/queue") },
+  { label: "Discovery", href: "/admin/discovery", match: (p) => p.startsWith("/admin/discovery") },
   { label: "Bulk upload", href: "/admin/bulk-upload", match: (p) => p.startsWith("/admin/bulk-upload") },
   { label: "Screenshots", href: "/admin/backfill-screenshots", match: (p) => p.startsWith("/admin/backfill-screenshots") },
 ];

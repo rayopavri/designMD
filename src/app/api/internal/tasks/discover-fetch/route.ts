@@ -4,13 +4,15 @@
  * Auth: assertTaskAuth handles both QStash signature (production) and
  * x-internal-task-token (local dev) — same as the generation workers.
  *
- * This only fans out HTTP fetches + DB writes (no AI), so it is explicitly
- * bounded at maxDuration 60 even though the production plan allows more.
+ * This only does HTTP fetches + DB writes (no AI), so it is explicitly
+ * bounded at maxDuration 60 even though the production plan allows more. It
+ * then queues one discover-classify task per new candidate.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { readTaskRequest } from '@/lib/queue/task-request';
 import { DISCOVERY_SOURCES, runDiscoverFetch } from '@/lib/discovery/run-fetch';
+import { enqueueClassify } from '@/lib/discovery/run-classify';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 
 export const runtime = 'nodejs';
@@ -31,7 +33,18 @@ export async function POST(req: NextRequest) {
       source: parsed.source as (typeof DISCOVERY_SOURCES)[number],
       limit: parsed.limit,
     });
-    return NextResponse.json({ ok: true, summary });
+    // Classification runs as its own per-candidate tasks. A failure to queue
+    // them is not fatal: the next discovery run re-queues the backlog.
+    let classifyQueued = 0;
+    try {
+      classifyQueued = await enqueueClassify(summary.insertedIds);
+    } catch (err) {
+      console.error('[task:discover-fetch] queueing classification failed:', safeGenerationErrorDetail(err));
+    }
+    return NextResponse.json({
+      ok: true,
+      summary: { ...summary, insertedIds: undefined, classifyQueued },
+    });
   } catch (err) {
     console.error('[task:discover-fetch] uncaught:', safeGenerationErrorDetail(err));
     return NextResponse.json({ error: 'internal_worker_failed' }, { status: 500 });

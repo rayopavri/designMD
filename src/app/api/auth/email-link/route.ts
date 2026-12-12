@@ -26,7 +26,7 @@ import { resendClient, EMAIL_FROM } from '@/lib/email/resend';
 import { SIGN_IN_SUBJECT, signInEmailHtml, signInEmailText } from '@/lib/email/sign-in-email';
 import { env } from '@/lib/env';
 import { rateLimitEmailLink } from '@/lib/rate-limit/auth-email';
-import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { safeDiagnosticErrorDetail, safeDiagnosticErrorDetailWithCode } from '@/lib/security/diagnostics';
 import { readJsonBodyWithinLimit } from '@/lib/security/request-body';
 import { safeInternalPath } from '@/lib/security/redirects';
 
@@ -75,7 +75,9 @@ export async function POST(req: NextRequest) {
       handleCodeInApp: true,
     });
   } catch (err) {
-    console.error('[auth/email-link] generateSignInWithEmailLink failed:', safeDiagnosticErrorDetail(err));
+    // The Firebase error code (e.g. auth/unauthorized-continue-uri) is the only
+    // way to tell a config problem from a quota or per-address failure.
+    console.error('[auth/email-link] generateSignInWithEmailLink failed:', safeDiagnosticErrorDetailWithCode(err));
     return NextResponse.json({ error: 'Could not create sign-in link' }, { status: 500 });
   }
 

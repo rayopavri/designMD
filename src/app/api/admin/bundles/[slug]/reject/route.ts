@@ -5,13 +5,14 @@
  *
  * Body: { reviewNotes: string }
  */
-import { NextResponse, type NextRequest } from 'next/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { requireEditor } from '@/lib/auth/session';
 import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
+import { notifyBundlesReviewed } from '@/lib/email/notify';
 
 export const runtime = 'nodejs';
 
@@ -76,5 +77,8 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   refreshAfterBundleChange([slug]);
+  after(() =>
+    notifyBundlesReviewed([existing.id], editor.id, { status: 'rejected', reason: body.reviewNotes }),
+  );
   return NextResponse.json({ ok: true, slug });
 }

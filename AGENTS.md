@@ -102,7 +102,7 @@ Google sign-in uses `signInWithRedirect` (not popup — see the comment in `src/
 
 ## Feature flags
 
-The previous `PHASE_2_SHELVES_ENABLED` flag (formerly in `src/lib/ui-data/featureFlags.ts`) has been removed. Phase 2 surfaces (CLI shelf, skills/agents/MCPs) are currently not rendered. The `discovery_candidates` schema, Hacker News fetcher, pre-guardrail, query layer, and authenticated `discover-fetch` worker exist, but the worker is operationally inert until the classifier, scheduler/cron, and admin review UI are added — see `ROADMAP.md`.
+The previous `PHASE_2_SHELVES_ENABLED` flag (formerly in `src/lib/ui-data/featureFlags.ts`) has been removed. Phase 2 surfaces (CLI shelf, skills/agents/MCPs) are currently not rendered. The discovery pipeline is live: `/api/cron/discover` (Vercel cron, Mondays) queues a `discover-fetch` per source (Hacker News, GitHub; Reddit not wired), each new candidate gets a `discover-classify` Claude Haiku call (`src/lib/discovery/classify.ts`), and editors review ranked candidates at `/admin/discovery`, where Generate starts the normal pipeline as the editor's private draft (`autoPublish: false`).
 
 ## Search
 
@@ -132,6 +132,8 @@ Upstash Redis gates `/api/generate`: anonymous clients receive one free generati
 | Database security / RLS | `docs/DATABASE-SECURITY.md` |
 | Restoring the database | `docs/RESTORE.md` |
 | Server error alerts | `src/instrumentation.ts`, `src/lib/monitoring/error-alert.ts` |
+| Discovery (sources, classifier, review) | `src/lib/discovery/`, `src/app/admin/discovery/` |
+| Transactional email | `src/lib/email/` (`notify.ts` decides who gets what) |
 | CI | `.github/workflows/ci.yml` |
 
 ---

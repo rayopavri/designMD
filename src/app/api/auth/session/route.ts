@@ -5,12 +5,13 @@
  *                    sets a session cookie, and returns the user.
  * DELETE → clears the session cookie.
  */
-import { NextResponse, type NextRequest } from 'next/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { adminAuth } from '@/lib/auth/firebase-admin';
 import { isAccountLinkRequiredError } from '@/lib/auth/account-linking';
 import { SESSION_COOKIE, SESSION_DURATION_MS } from '@/lib/auth/session';
 import { upsertUserFromFirebase } from '@/lib/db/queries/users';
+import { isNewlyCreatedUser, sendWelcomeEmail } from '@/lib/email/notify';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { rateLimitByIp, tooManyRequests } from '@/lib/rate-limit/by-ip';
 
@@ -109,6 +110,12 @@ export async function POST(req: NextRequest) {
     }
     console.error('[auth/session] failed to upsert user row:', safeDiagnosticErrorDetail(err));
     return NextResponse.json({ error: 'Failed to create user record' }, { status: 500 });
+  }
+
+  // First sign-in: send the welcome email once the response is out.
+  if (isNewlyCreatedUser(user)) {
+    const welcomeTo = { email: user.email, displayName: user.displayName };
+    after(() => sendWelcomeEmail(welcomeTo));
   }
 
   // 4. Set the session cookie.

@@ -234,11 +234,11 @@ domain, `src/lib/email/sign-in-email.ts`) — none of the above concerns it.
 ## Phase 2 surfaces
 
 The CLI shelf and skills/agents/MCP surfaces are not currently rendered. The
-old `PHASE_2_SHELVES_ENABLED` feature flag has been removed. The
-`discovery_candidates` schema, Hacker News fetcher, pre-guardrail, query layer,
-and authenticated `discover-fetch` worker exist; the worker remains
-operationally inert until the classifier, scheduler/cron, and admin review UI
-are implemented. See `ROADMAP.md` for the active plan.
+old `PHASE_2_SHELVES_ENABLED` feature flag has been removed. Discovery is live:
+a weekly Vercel cron (`/api/cron/discover`) fetches Hacker News Show HN posts and
+rising GitHub repositories with a homepage, screens them (`guardrail.ts`), scores
+each with Claude Haiku (`classify.ts`, worker `discover-classify`), and lists
+them for editors at `/admin/discovery`. See `ROADMAP.md` (P2-1 to P2-3).
 
 ---
 

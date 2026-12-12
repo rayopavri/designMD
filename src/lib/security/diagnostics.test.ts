@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   safeDiagnosticErrorDetail,
+  safeDiagnosticErrorDetailWithCode,
   safeDiagnosticUrl,
   safePersistedGenerationErrorDetail,
   safePerfDiagnosticValue,
@@ -18,6 +19,21 @@ describe('diagnostic redaction', () => {
 
     assert.equal(detail, 'diagnostic_error type=TypeError');
     assert.doesNotMatch(detail, /prompt|authorization|token|secret|private\.example|api\.example/i);
+  });
+
+  it('keeps a namespaced provider error code but drops anything else in that field', () => {
+    const firebase = Object.assign(new Error(providerPayload), { code: 'auth/unauthorized-continue-uri' });
+    assert.equal(
+      safeDiagnosticErrorDetailWithCode(firebase),
+      'diagnostic_error type=Error code=auth/unauthorized-continue-uri',
+    );
+    for (const code of ['someone@example.test', 'auth/bad code', 'https://x.test/a', 42, 'auth/x\nforged=1']) {
+      assert.equal(
+        safeDiagnosticErrorDetailWithCode(Object.assign(new Error('x'), { code })),
+        'diagnostic_error type=Error',
+      );
+    }
+    assert.equal(safeDiagnosticErrorDetailWithCode('thrown string'), 'diagnostic_error type=non_error_throw');
   });
 
   it('reduces URLs to their origin and rejects malformed values', () => {
