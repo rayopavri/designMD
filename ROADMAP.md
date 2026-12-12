@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-13** (Phase 2 discovery pipeline live: GitHub source, Haiku classifier, weekly cron, /admin/discovery; B-5 email templates)
+> Last updated: **2026-12-12** (Phase 2 discovery pipeline live: GitHub source, Haiku classifier, weekly cron, /admin/discovery; B-5 email templates)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -190,7 +190,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 - **Priority:** HIGH — entry point (feeds P2-2/P2-3)
 - **Effort:** ~5 hr (HN slice ~2 hr; GitHub + Reddit adapters after)
-- **Status:** `[x]` — shipped 2026-12-13 (HN 2026-06-01, GitHub 2026-12-13). Reddit deferred: it needs OAuth credentials; the schema and worker already accept it.
+- **Status:** `[x]` — shipped 2026-12-12 (HN 2026-06-01, GitHub 2026-12-12). Reddit deferred: it needs OAuth credentials; the schema and worker already accept it.
 - **Acceptance criteria:**
   - `discover-fetch` worker (per source) writes `unclassified` candidates with `source`, `source_id`, `source_url`, `raw_content`, attribution (`author_*`), `content_fingerprint`
   - Pre-guardrail before insert: `domain_blocklist` check + fingerprint/source dedup + dedup vs active bundles; skips logged to `guardrail_rejections` (`workflow='discovery'`)
@@ -202,7 +202,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 - **Priority:** MEDIUM (depends on P2-1)
 - **Effort:** ~3 hr
-- **Status:** `[x]` — shipped 2026-12-13. `src/lib/discovery/classify.ts` (forced tool call, Zod-validated; composite score computed in code: 0.55 × quality + 0.45 × specificity − 20 if it reads as a template, 0 if unsafe/irrelevant). Haiku sees the feed data plus the page's `<title>`/meta description via `safeFetchHtml`. Worker `discover-classify`, one task per candidate, staggered 3s; the backlog of unclassified rows (≤21 days, ≤100) is re-queued by each discovery run.
+- **Status:** `[x]` — shipped 2026-12-12. `src/lib/discovery/classify.ts` (forced tool call, Zod-validated; composite score computed in code: 0.55 × quality + 0.45 × specificity − 20 if it reads as a template, 0 if unsafe/irrelevant). Haiku sees the feed data plus the page's `<title>`/meta description via `safeFetchHtml`. Worker `discover-classify`, one task per candidate, staggered 3s; the backlog of unclassified rows (≤21 days, ≤100) is re-queued by each discovery run.
 - **Why:** Rank candidates worth generating. `claude-haiku-4-5` is already defined in `src/lib/ai/anthropic.ts` (its docblock literally names it "the discovery classifier") but is never called.
 - **Acceptance criteria:**
   - Worker reads `unclassified` candidates; one Haiku call per candidate returns structured output — `is_safe` / `is_relevant` / `is_ai_generated` + `content_quality` / `specificity_score` / `composite_score` + `suggested_category` (enum-constrained to the 9 canonical slugs) + `suggested_style[]` + `classifier_notes`; status → `classified`
@@ -214,7 +214,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 - **Priority:** MEDIUM (depends on P2-1 + P2-2)
 - **Effort:** ~3 hr
-- **Status:** `[x]` — shipped 2026-12-13. Vercel cron `/api/cron/discover` Mondays 14:23 UTC (the project is on Pro, so Vercel cron replaces the GitHub Actions plan). `/admin/discovery` lists candidates by status, ranked by score, with Generate (one-job batch, `autoPublish: false`, lands as the editor's private draft) / Reject and a "Run discovery now" button. Weekly editor summary email shipped with B-5.
+- **Status:** `[x]` — shipped 2026-12-12. Vercel cron `/api/cron/discover` Mondays 14:23 UTC (the project is on Pro, so Vercel cron replaces the GitHub Actions plan). `/admin/discovery` lists candidates by status, ranked by score, with Generate (one-job batch, `autoPublish: false`, lands as the editor's private draft) / Reject and a "Run discovery now" button. Weekly editor summary email shipped with B-5.
 - **Acceptance criteria:**
   - GitHub Actions workflow fires weekly → `CRON_SECRET`-protected `/api/cron/discover` → enqueues per-source fetch → supervisor reconciles classify work (model on `supervise-batches.yml` + its route)
   - `/admin/discovery` (modeled on `/admin/queue`) lists candidates by status with composite score, suggested category/style, source attribution, and one-click **Generate** (→ existing pipeline) / **Reject**
@@ -238,7 +238,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 - **Priority:** UNSCHEDULED (depends on Phase 2 + B-4)
 - **Effort:** ~4 hr
-- **Status:** `[x]` — shipped 2026-12-13. Shared layout `src/lib/email/layout.ts` (escapes every dynamic value), templates in `templates.ts`, triggers in `notify.ts`, sent after the response with `after()`. Welcome fires on first sign-in; approved/rejected go to the bundle's creator (not when the editor acted on their own bundle), from publish, reject and bulk-reject. Needs the Resend sending domain verified to reach addresses other than the account owner's.
+- **Status:** `[x]` — shipped 2026-12-12. Shared layout `src/lib/email/layout.ts` (escapes every dynamic value), templates in `templates.ts`, triggers in `notify.ts`, sent after the response with `after()`. Welcome fires on first sign-in; approved/rejected go to the bundle's creator (not when the editor acted on their own bundle), from publish, reject and bulk-reject. Needs the Resend sending domain verified to reach addresses other than the account owner's.
 - **Templates needed:**
   - Welcome (on first sign-in)
   - Bundle approved (when editor publishes a pending_review bundle)
@@ -257,7 +257,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 Most-recent first.
 
 - [x] **2026-12-12** - Phase 2 discovery live (GitHub source, Haiku classifier, weekly cron, /admin/discovery), B-5 transactional emails, and Firebase error codes in sign-in-link logs (6bfb9cf)
-- **2026-12-13 — Phase 2 discovery + B-5 emails + sign-in diagnostics:** GitHub source (keyless repo search, homepage as the candidate URL), Haiku classifier and worker, weekly `/api/cron/discover`, `/admin/discovery` review page with Generate/Reject, transactional emails (welcome, approved, rejected, weekly discovery summary). `/api/auth/email-link` now logs Firebase's error code (e.g. `auth/unauthorized-continue-uri`), so the 4 unexplained `generateSignInWithEmailLink` failures on 2026-12-11/12 show their cause next time; the client already falls back to Firebase's own email on that error.
+- **2026-12-12 — Phase 2 discovery + B-5 emails + sign-in diagnostics:** GitHub source (keyless repo search, homepage as the candidate URL), Haiku classifier and worker, weekly `/api/cron/discover`, `/admin/discovery` review page with Generate/Reject, transactional emails (welcome, approved, rejected, weekly discovery summary). `/api/auth/email-link` now logs Firebase's error code (e.g. `auth/unauthorized-continue-uri`), so the 4 unexplained `generateSignInWithEmailLink` failures on 2026-12-11/12 show their cause next time; the client already falls back to Firebase's own email on that error.
 
 - **2026-12-11 — Anti-slop UI pass 2** (`d4db67b`…`41f93b3`): re-audit rose from 11/20 to 15/20; follow-up fixes: no sideways scroll at 320–375px (12-column grid gaps) and a category select on phones; `/login` h1 at every width, long one-word brand names break inside their box, tool picker fits at 320; OG card in Schibsted Grotesk with token colours and the sign-in email on the site's ink pill (no kicker, readable footer); loading spinners breathe instead of freezing under reduced motion; admin monospace limited to real data, sentence-case admin labels, font credits on /legal/attribution.
 - **2026-12-11 — Anti-slop UI pass** (`3abff1d`…`4e7d5b0`): Impeccable audit (11/20) fixed in eight steps. Fake signals and kicker labels removed (seed no longer writes vote counts); self-hosted Schibsted Grotesk + JetBrains Mono with a 12px floor and mono only for data; preview-toggle contrast and muted gray lifted; coloured glows and decorative dots removed; plainer copy and an honest "Coverage by section" label; a bounded hero brand swap that respects reduced motion (WCAG 2.2.2); `DESIGN.md` for the site's own UI with a token-parity test; polish of the hero slot width, featured-grid container, ActionsCard height and mobile palette.
