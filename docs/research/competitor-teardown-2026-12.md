@@ -181,17 +181,106 @@ None of the five does all of these. Keep them:
 
 \* written only when measured.
 
-## 5. Suggested order of work
+## 5. Review by Codex and Jev (2026-12-12)
 
-1. State-rule filter (correctness, small): `measure-page.ts`.
-2. `## Known Gaps` built in code from `absent` + fixed not-captured list.
-3. Quick reference + Iteration Guide appended in code; Why-clauses on Don'ts; avoid lists from
-   contrast and painted area.
-4. Companion: section map, precedence rule, TODO marker, pass/fail gates.
-5. Font features + tabular role; section padding and grid columns; per-section background map.
-6. Signature-component recipe.
-7. shadcn + CSS-variable exports; setup snippets; then MCP/CLI; then conformance grading.
+Both reviewed sections 1–4 with an evidence pack: this note, the cited code
+(`measure-page.ts` state collection and typography, `measure-analysis.ts` absences, the
+authoring and companion prompts) and verbatim competitor excerpts. Codex
+(`gpt-5.3-codex`, high reasoning) wrote a free-text review. Jev (`jev-1.14.0`) answered
+calibrated questions on each recommendation: impact on agent output (score 1–5), whether
+it can be derived from measurement (P), whether competitor evidence supports it (P), and
+whether the risk of misleading content is low (P).
 
-Run `pnpm bench` before and after items 2–6 and compare Jev scores.
+### Findings
+
+- **State-rule contamination is real** (Codex: confirmed; Jev 0.72). Codex added that the
+  bias is two-stage: up to 60 rules in stylesheet order, then only the **first 8** reach the
+  author (`measure-analysis.ts:737`). It judged the proposed denylist + `querySelector`
+  check right in direction but **not sufficient**: denylists go stale, and a visible match does
+  not make an element a primary component. Better fix: start from visible interactive elements
+  (buttons, links, form controls, ARIA roles); exclude overlays by ancestor and geometry
+  (fixed position, high z-index, consent/chat roots); match rules with `element.matches()`; keep
+  the top N per component × state bucket instead of the first 8 overall; keep the selector
+  as provenance.
+- **Competitor facts.** Confirmed by Codex: the 47:1 and 4.8:1 contrast errors, the French
+  CTAs, "nothing inferred from screenshots" vs 14 "(inferred from screenshot)" values. Jev
+  confirmed the cookie-banner state sources (0.92). It stayed unsure on 47:1 (0.48), which is
+  arithmetic and outside what Jev is for. Codex marked some claims "unsupported" only because
+  the pack lacked the lines. Re-checked in the repo and scrapes: contrast is computed in code
+  (`contrastRatio`, `measure-analysis.ts:251,529`); language handling exists
+  (`generate-design-md.ts:738`); designmd.cc's Stripe display is 48px/300 in DESIGN.md vs
+  40px/700 in SKILL.md; neither designmd.cc's nor designmd.co's DESIGN.md has a voice section.
+  The "French IP" cause stays a guess.
+- **Correction.** "We don't measure section padding or grid columns" is too strong: they are
+  measured globally among all paddings, just not per section.
+
+### Missed by the report (from Codex, checked)
+
+1. **Blocked stylesheets lower confidence.** `css.blocked` is counted but not surfaced. When
+   many sheets are cross-origin, absences ("no dark theme", "no focus styles") are uncertain.
+   Known Gaps must say so.
+2. **New sections vs the fixed heading contract.** Known Gaps and the quick reference should be
+   appended in code after the model's sections, not added to the model's checklist.
+3. **The "at least 8 Do/Don't rows" rule invites filler** on sparse brands. Allow fewer rows
+   when evidence is thin.
+4. **`STATE_PROPS` misses `cursor`, `pointer-events` and `border-width`**, so disabled and
+   interactive states are under-captured.
+5. **Context-split motion policy** (designmd.co: no springs in Dashboard/Checkout, springs
+   allowed in marketing demos) is a reusable pattern for Motion.
+
+### Scores per recommendation
+
+| # | Recommendation | Codex verdict | Codex effect | Jev impact (1–5) | Jev measurable | Jev low-risk |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Known Gaps | Do now | High | 2.90 | 0.93 | **0.68** |
+| 2 | Why on Don'ts | Change | Med | 3.01 | 0.61 | 0.42 |
+| 3 | Avoid lists | Do now | Med | 2.80 | 0.88 | 0.59 |
+| 4 | Quick ref + iteration guide | Change | High | 3.01 | 0.81 | 0.48 |
+| 5 | Section map + precedence | Do now | High | 3.11 | 0.49 | 0.42 |
+| 6 | Pass/fail gates | Change | Med | 3.23 | 0.75 | 0.41 |
+| 7 | Font features / `tnum` | Do now | Med–High | 2.49 | 0.91 | 0.48 |
+| 8 | State-rule filter | Do now | High | 2.67 | 0.89 | 0.44 |
+| 9 | Signature recipes | Later | High | 3.30 | 0.72 | 0.46 |
+| 10 | Page blueprint | Later | Med–High | 3.16 | 0.83 | 0.41 |
+| 11 | Layout tokens | Later | Med | 2.77 | 0.93 | 0.53 |
+| 12 | Motion recipes | Later | Med | 3.17 | 0.80 | 0.41 |
+| 13 | Mobile measurement | **Do now** | High | 2.65 | 0.87 | 0.47 |
+| 14 | More exports | Later | Low | 3.28 | 0.87 | 0.42 |
+| 15 | MCP + CLI | Later | Low | 2.77 | 0.73 | 0.35 |
+| 16 | Conformance check | Later | Med | 3.28 | 0.85 | 0.38 |
+| 17 | Setup snippets | Later | Low | 3.25 | 0.50 | 0.51 |
+
+How to read Jev: impact scores sit in a narrow 2.5–3.3 band (confidence 0.43–0.81). The
+column separates weakly and is a tie-breaker, not a ranking. The useful signals are the
+"measurable" column (items 5 and 17 rely most on model judgement) and low-risk (only Known
+Gaps clearly clears 0.5 among the content changes). Jev rated items 2 (0.21), 5 (0.37), 8
+(0.34) and 10 (0.22) low on competitor evidence. That is fair: their support is our own code
+or a single competitor. For item 8 the evidence is our own bug, not a competitor feature.
+
+### Codex's changes to the recommendations
+
+- **2:** only measurable reasons (contrast, measured weight range, frequency); otherwise none.
+- **4:** append in code, outside the model-written sections.
+- **5:** one explicit chain: product team's files > YAML > prose > inference.
+- **6:** pass/fail checklist; the current short self-check can't hold it.
+- **7:** mint a `tnum` role only above a frequency threshold, on numeric text.
+- **13:** promoted to "do now": the largest lift that no competitor has.
+- **14:** never synthesise `.dark`.
+
+## 6. Order of work (after review)
+
+1. **State-rule extraction redesign** (`measure-page.ts`, `measure-analysis.ts`): element-centric
+   matching, overlay exclusion, per component × state buckets, add `cursor` / `pointer-events` /
+   `border-width` to `STATE_PROPS`.
+2. **Known Gaps, built in code**: `absent[]` + fixed not-captured list + blocked-stylesheet share.
+3. **One 390px measurement pass** with a strict time budget and a non-fatal fallback.
+4. **Companion prompt**: precedence chain, task → section map, pass/fail gates; relax the
+   8-row Do/Don't minimum.
+5. **Font features + `tnum` role**, then a code-built quick reference appended to DESIGN.md and
+   mechanical avoid lists.
+6. Later: signature recipes, page blueprint, per-section layout tokens, motion recipes with
+   context split, shadcn/CSS exports, MCP/CLI, conformance check, setup snippets.
+
+Run `pnpm bench` before and after items 1–5 and compare Jev scores.
 
 Raw scrapes used for this note were kept in the session scratchpad, not the repo.
