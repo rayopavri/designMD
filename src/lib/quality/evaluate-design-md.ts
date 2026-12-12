@@ -130,14 +130,17 @@ export function overallScore(sections: SectionReport[], codeFindingCount = 0): n
   return Math.max(0, Math.min(100, Math.round(base - 2 * Math.min(codeFindingCount, 10))));
 }
 
+/** Fewest authored Do's/Don'ts rows. Thin evidence gets fewer rows, not filler. */
+export const MIN_DOS_DONTS_ROWS = 5;
+
 const BANNED = /\b(stunning|beautiful|world-class|seamless|cutting-edge|sleek)\b/i;
 
 /** Checks code can make exactly; never sent to Jev. */
 export function deterministicFindings(parts: DesignMdParts): Array<{ section: SectionKey; fix: string }> {
   const out: Array<{ section: SectionKey; fix: string }> = [];
   const authoredRows = parts.dosDontsRows.filter((r) => !r.generated);
-  if (parts.sections.some((s) => s.key === 'dosDonts') && authoredRows.length < 8) {
-    out.push({ section: 'dosDonts', fix: `The Do's and Don'ts table has ${authoredRows.length} rows; write at least 8.` });
+  if (parts.sections.some((s) => s.key === 'dosDonts') && authoredRows.length < MIN_DOS_DONTS_ROWS) {
+    out.push({ section: 'dosDonts', fix: `The Do's and Don'ts table has ${authoredRows.length} rows; write at least ${MIN_DOS_DONTS_ROWS}.` });
   }
   for (const r of authoredRows) {
     if (!/\{?[a-z-]+\.[a-z0-9-]+\}?/i.test(`${r.doText} ${r.dontText}`)) {

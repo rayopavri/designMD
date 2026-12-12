@@ -43,6 +43,7 @@ import {
   type MeasuredFacts,
 } from '@/lib/generator/measure-analysis';
 import { collectEvidence, verifyConfidence } from '@/lib/generator/verify-confidence';
+import { applyFontFeatures } from '@/lib/generator/font-features';
 import { extractDomain } from '@/lib/generator/url';
 import { draftSlug } from '@/lib/generator/slug';
 import type { AuthorPhasePayload, RerunBundleFields } from '@/lib/generator/phase-payload';
@@ -239,7 +240,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     if (scrape.measured) {
       const t0 = Date.now();
       try {
-        facts = analyzeMeasurement(scrape.measured);
+        facts = analyzeMeasurement(scrape.measured, scrape.mobileMeasured);
         perf('extract.facts', 'ok', Date.now() - t0, {
           jobId,
           colors: facts.colors.length,
@@ -284,6 +285,9 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   // linter warning category.
   await setJobStep(jobId, 'resolving-orphans', { geminiExtractDoneAt: new Date() });
   try {
+    // Measured OpenType features (ss01, tnum…) onto the type tokens, before
+    // orphan resolution so a new tabular level gets a component too.
+    if (scrape.measured) brand = applyFontFeatures(brand, scrape.measured);
     brand = resolveOrphans(brand);
   } catch (err) {
     return failJob(jobId, 'resolving-orphans', err, job.batchId);

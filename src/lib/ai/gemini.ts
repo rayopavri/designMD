@@ -237,6 +237,8 @@ export interface ExtractedTypography {
   /** Dimension OR unitless multiplier (e.g. "1.5", "24px"). */
   lineHeight?: string;
   letterSpacing?: string;
+  /** OpenType features in CSS form (e.g. `'ss01', 'tnum'`), set from the measurement, never by the model. */
+  fontFeature?: string;
   /** Plain-language role for this level. */
   rationale: string;
   /** Where this level must NOT be used (e.g. "Never inside cards or tables"). Optional. */

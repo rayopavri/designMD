@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<style>
+  /* Third-party CSS first, as consent and chat scripts often inject it early. */
+  .CookieSettings_Button__a91Gb { background: #0a2540; color: #fff; padding: 10px 16px; border: 0; border-radius: 4px; }
+  .CookieSettings_Button__a91Gb:hover { background-color: #123456; }
+  .CookieSettings_Button__a91Gb:active { background-color: #0a2540; }
+  .CookieSettings_Button__a91Gb:disabled { background-color: #0a2540; pointer-events: none; }
+  .chat-launcher button:hover { background-color: #ff00ff; }
+  .unused-widget:hover { color: #00ff00; }
+  /* A parent hover changes the icon, not the card itself. */
+  .feature:hover .feature-icon { color: #ff6118; }
+
+  body { margin: 0; font-family: system-ui, sans-serif; color: #111; background: #fff; }
+  header { display: flex; gap: 24px; padding: 16px 32px; }
+  .nav-link { color: #333; text-decoration: none; }
+  .nav-link:hover { color: #533afd; text-decoration: underline; }
+  .btn { display: inline-block; padding: 12px 20px; border-radius: 8px; border: 1px solid transparent; font-size: 16px; cursor: pointer; }
+  .btn-primary { background: #533afd; color: #fff; }
+  .btn-primary:hover { background-color: #4434d4; }
+  .btn-primary:focus-visible { outline: 2px solid #533afd; outline-offset: 2px; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: #533afd; border-color: #533afd; }
+  .btn-ghost:hover { background-color: #f0eeff; }
+  input.field { padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; }
+  input.field:focus { border-color: #533afd; border-width: 2px; }
+  .cookie-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 16px; background: #fff; box-shadow: 0 -2px 8px rgba(0,0,0,.1); }
+  .chat-launcher { position: fixed; right: 16px; bottom: 16px; }
+  .chat-launcher button { width: 56px; height: 56px; border-radius: 50%; background: #0055ff; color: #fff; border: 0; }
+</style>
+</head>
+<body>
+  <header>
+    <a class="nav-link" href="/product">Product</a>
+    <a class="nav-link" href="/pricing">Pricing</a>
+  </header>
+  <main>
+    <h1>Payments infrastructure</h1>
+    <button class="btn btn-primary">Start now</button>
+    <button class="btn btn-primary">Get started</button>
+    <a class="btn btn-ghost" href="/contact">Contact sales</a>
+    <input class="field" type="email" placeholder="Email">
+    <div class="feature"><span class="feature-icon">★</span><p>Feature text that is long enough to count.</p></div>
+  </main>
+  <div class="cookie-bar" id="onetrust-banner-sdk">
+    <button class="CookieSettings_Button__a91Gb">Accept all</button>
+    <button class="CookieSettings_Button__a91Gb">Settings</button>
+  </div>
+  <div class="chat-launcher"><button aria-label="Open chat">?</button></div>
+</body>
+</html>

@@ -128,7 +128,7 @@ export interface MeasuredFacts {
     inputs: Array<Record<string, string | number>>;
     cards: Array<Record<string, string | number>>;
   };
-  states: Array<{ selector: string; state: string; changes: Record<string, string> }>;
+  states: MeasuredState[];
   motion: {
     durations: { fast?: string; base?: string; slow?: string };
     easings: Array<{ value: string; name: string }>;
@@ -169,6 +169,8 @@ export interface MeasuredFacts {
   copy: CopyFacts | null;
   absent: string[];
   coverage: { sheets: number; blockedSheets: number; elements: number; truncated: boolean };
+  /** Desktop vs phone-width comparison, when the mobile pass returned a measurement. */
+  mobile: MobileFacts | null;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────
@@ -667,7 +669,7 @@ export function tidyDeclarations(decl: Record<string, string>): Record<string, s
 
 // ─── Everything ──────────────────────────────────────────────
 
-export function analyzeMeasurement(m: PageMeasurement): MeasuredFacts {
+export function analyzeMeasurement(m: PageMeasurement, mobile?: PageMeasurement | null): MeasuredFacts {
   const { colors, theme } = analyzeColors(m);
   const typography = analyzeTypography(m);
   const elevation = analyzeElevation(m);
@@ -734,7 +736,7 @@ export function analyzeMeasurement(m: PageMeasurement): MeasuredFacts {
       inputs: (m.components?.inputs ?? []).slice(0, 2),
       cards: (m.components?.cards ?? []).slice(0, 2),
     },
-    states: (m.css?.states ?? []).slice(0, 8).map((s) => ({ selector: s.sel, state: s.state, changes: tidyDeclarations(s.decl) })),
+    states: selectStates(m.css?.states ?? []),
     motion,
     breakpoints: bps,
     fluidType: (m.css?.fluidType ?? 0) > 0,
@@ -754,7 +756,92 @@ export function analyzeMeasurement(m: PageMeasurement): MeasuredFacts {
       elements: m.sampled?.visible ?? 0,
       truncated: m.sampled?.truncated ?? false,
     },
+    mobile: mobile ? compareViewports(m, mobile) : null,
   };
+}
+
+/** What changes between the desktop and the phone-width measurement. */
+export interface MobileFacts {
+  /** Phone viewport width the second pass ran at. */
+  viewport: number;
+  rows: Array<{ aspect: string; desktop: string; mobile: string }>;
+}
+
+const navText = (l: NonNullable<PageMeasurement['layout']>) =>
+  `${l.navLinks} header link${l.navLinks === 1 ? '' : 's'}${l.menuButton ? ' + menu button' : ''}`;
+const pxText = (n: number | null | undefined) => (n === null || n === undefined ? null : `${n}px`);
+/** "3 per row" when one count dominates, else the two most frequent counts. */
+function columnsText(cols: Record<string, number> | undefined): string | null {
+  const entries = sortedEntries(cols);
+  if (entries.length === 0) return null;
+  const label = ([n]: [string, number]) => `${n} per row`;
+  if (entries.length === 1 || entries[0][1] >= 3 * entries[1][1]) return `mostly ${label(entries[0])}`;
+  return `mostly ${label(entries[0])}, some ${label(entries[1])}`;
+}
+
+/**
+ * What changes between the desktop capture and the phone-width pass, from
+ * the measurements alone. Rows appear only when both sides were measured; the
+ * comparison is dropped unless at least two rows survive.
+ */
+export function compareViewports(desktop: PageMeasurement, mobile: PageMeasurement): MobileFacts | null {
+  const dw = desktop.viewport?.w;
+  const mw = mobile.viewport?.w;
+  const d = desktop.layout;
+  const m = mobile.layout;
+  if (!dw || !mw || mw >= dw) return null;
+  const rows: MobileFacts['rows'] = [];
+  const add = (aspect: string, a: string | null, b: string | null) => {
+    if (a !== null && b !== null) rows.push({ aspect, desktop: a, mobile: b });
+  };
+  if (d && m) {
+    add('Header navigation', navText(d), navText(m));
+    add('H1 size', pxText(d.h1Size), pxText(m.h1Size));
+  }
+  add('Body text size', pxText(analyzeTypography(desktop).baseSize), pxText(analyzeTypography(mobile).baseSize));
+  if (d && m) {
+    add('Side margin (at the H1)', pxText(d.h1Left), pxText(m.h1Left));
+    add('Section top padding', pxText(d.sectionPad), pxText(m.sectionPad));
+    add('Rows of repeated items', columnsText(d.columns), columnsText(m.columns));
+  }
+  return rows.length >= 2 ? { viewport: mw, rows } : null;
+}
+
+/** A hover/focus/active/disabled rule from the CSS, and the component it was matched to. */
+export interface MeasuredState {
+  selector: string;
+  state: string;
+  changes: Record<string, string>;
+  /** button | input | link when the rule matched visible elements; absent in older payloads. */
+  component?: string;
+  /** How many sampled elements the rule matched. */
+  matches?: number;
+}
+
+const MAX_STATES = 12;
+
+/**
+ * The state rules to describe. New payloads arrive matched to visible
+ * components and ordered by component and state; this keeps at most two per
+ * component × state so one busy bucket can't crowd out the rest. Older payloads
+ * (no `comp`) keep their first rules, as before.
+ */
+export function selectStates(raw: NonNullable<PageMeasurement['css']>['states']): MeasuredState[] {
+  const perBucket = new Map<string, number>();
+  const out: MeasuredState[] = [];
+  for (const s of raw) {
+    if (s.comp) {
+      const key = `${s.comp}|${s.state}`;
+      const n = perBucket.get(key) ?? 0;
+      if (n >= 2) continue;
+      perBucket.set(key, n + 1);
+    }
+    const changes = tidyDeclarations(s.decl);
+    if (Object.keys(changes).length === 0) continue;
+    out.push({ selector: s.sel, state: s.state, changes, ...(s.comp ? { component: s.comp, matches: s.n } : {}) });
+    if (out.length >= (s.comp ? MAX_STATES : 8)) break;
+  }
+  return out;
 }
 
 // ─── Prompt blocks ───────────────────────────────────────────
@@ -808,11 +895,15 @@ export interface AuthorFacts {
   /** Where each family is served from, so the author can name the licence source. */
   fonts?: Array<{ family: string; roles: string[]; source?: FontSource }>;
   /** Hover/focus/active/disabled rules read from the CSS. */
-  states?: Array<{ selector: string; state: string; changes: Record<string, string> }>;
+  states?: MeasuredState[];
   /** The brand's failing contrast pairs, each with the nearest passing text colour. */
   contrastFixes?: ContrastFix[];
   /** Optional sections the measurement supports; the author writes exactly these. */
   sections?: OptionalSection[];
+  /** Desktop vs phone-width measurement, when the mobile pass ran. */
+  mobile?: MobileFacts | null;
+  /** Stylesheets seen and how many the browser would not let us read (cross-origin). */
+  coverage?: { sheets: number; blockedSheets: number };
 }
 
 export type FontSource = 'Google Fonts' | 'Adobe Fonts' | 'Bunny Fonts' | 'Monotype' | 'Hoefler&Co' | 'self-hosted' | 'unknown';
@@ -895,13 +986,15 @@ export function contrastFixes(pairs: MeasuredFacts['accessibility']['contrast'])
  * Which optional DESIGN.md sections the measurement supports. Code decides,
  * so the author never writes a section from guesses.
  */
-export function optionalSections(f: Pick<AuthorFacts, 'motion' | 'breakpoints' | 'fluidType' | 'accessibility' | 'brandAssets'>): OptionalSection[] {
+export function optionalSections(
+  f: Pick<AuthorFacts, 'motion' | 'breakpoints' | 'fluidType' | 'accessibility' | 'brandAssets' | 'mobile'>,
+): OptionalSection[] {
   const out: OptionalSection[] = [];
   const m = f.motion;
   if (m && (m.durations.fast || m.durations.base || m.durations.slow || m.easings.length > 0 || m.keyframes.length > 0)) {
     out.push('Motion');
   }
-  if (f.breakpoints.length > 0 || f.fluidType) out.push('Responsive');
+  if (f.breakpoints.length > 0 || f.fluidType || f.mobile) out.push('Responsive');
   const a = f.accessibility;
   // Contrast is the core of the section; without measured pairs it has little to say.
   if (a.contrast.length > 0) out.push('Accessibility');
@@ -910,7 +1003,7 @@ export function optionalSections(f: Pick<AuthorFacts, 'motion' | 'breakpoints' |
   return out;
 }
 
-const MAX_AUTHOR_STATES = 10;
+const MAX_AUTHOR_STATES = 12;
 
 export function factsForAuthor(f: MeasuredFacts): AuthorFacts {
   const base = {
@@ -924,6 +1017,7 @@ export function factsForAuthor(f: MeasuredFacts): AuthorFacts {
     libraries: f.libraries,
     brandAssets: f.brandAssets,
     absent: f.absent,
+    mobile: f.mobile,
   };
   const source = fontSource(f.typography.hosts);
   return {
@@ -940,5 +1034,6 @@ export function factsForAuthor(f: MeasuredFacts): AuthorFacts {
     states: f.states.slice(0, MAX_AUTHOR_STATES),
     contrastFixes: contrastFixes(f.accessibility.contrast),
     sections: optionalSections(base),
+    coverage: { sheets: f.coverage.sheets, blockedSheets: f.coverage.blockedSheets },
   };
 }

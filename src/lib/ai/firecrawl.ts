@@ -89,6 +89,9 @@ export interface ScrapeResult {
   /** In-browser measurement (measure-page.ts). Null when the capture ran without
    *  actions (timeout/plain fallbacks) or the script returned nothing usable. */
   measured?: PageMeasurement | null;
+  /** The same measurement at phone width (scrapeUrlSmart's mobile pass). Null when
+   *  it failed, timed out or did not run at a phone-sized viewport. */
+  mobileMeasured?: PageMeasurement | null;
 }
 
 const MAX_MARKDOWN_CHARS = 80_000; // ~20k tokens; Gemini Flash handles plenty more, but we cap for cost/safety
@@ -233,6 +236,64 @@ export function mergePageText(
  * of the enrichment path.
  */
 export async function scrapeUrlSmart(
+  url: string,
+  opts?: { searchQuery?: string },
+): Promise<ScrapeResult> {
+  // The phone-width measurement runs alongside the desktop capture, so it
+  // adds a Firecrawl credit but no wall time unless it is the slower of the
+  // two (its own client timeout caps that). It never fails the run.
+  const mobile = scrapeMobileMeasurement(url);
+  const desktop = await scrapeUrlSmartDesktop(url, opts);
+  return { ...desktop, mobileMeasured: await mobile };
+}
+
+/** Widest viewport we accept as a phone measurement. */
+const MAX_MOBILE_VIEWPORT = 600;
+const MOBILE_TIMEOUT_MS = 25_000;
+const MOBILE_VIEWPORT_FORMAT: FormatOption = { type: 'screenshot', viewport: { width: 390, height: 844 }, quality: 50 };
+
+/**
+ * Runs the measurement script once more with Firecrawl's mobile emulation
+ * (markdown only: no screenshot or branding), for the Responsive section's
+ * desktop-vs-phone comparison. Returns null on any failure.
+ */
+export async function scrapeMobileMeasurement(url: string): Promise<PageMeasurement | null> {
+  const start = Date.now();
+  try {
+    const doc: Document = await withClientTimeout(
+      () =>
+        client().scrape(url, {
+          // The screenshot is not kept: its viewport is what sets the page
+          // width, since the mobile flag alone leaves some sites at 1440px.
+          formats: ['markdown', MOBILE_VIEWPORT_FORMAT],
+          onlyMainContent: true,
+          waitFor: 1_000,
+          timeout: MOBILE_TIMEOUT_MS,
+          blockAds: true,
+          mobile: true,
+          // A cached copy can be the desktop render of the same URL.
+          maxAge: 0,
+          actions: CAPTURE_ACTIONS,
+        }),
+      MOBILE_TIMEOUT_MS + 5_000,
+      `firecrawl mobile scrape(${url})`,
+    );
+    const actions = (doc as { actions?: { javascriptReturns?: Array<{ type?: string; value?: unknown }> } }).actions;
+    const measured = parseMeasurement(actions?.javascriptReturns);
+    const width = measured?.viewport?.w ?? 0;
+    if (!measured || width <= 0 || width > MAX_MOBILE_VIEWPORT) {
+      perf('scrape.mobile', 'skip', Date.now() - start, { width });
+      return null;
+    }
+    perf('scrape.mobile', 'ok', Date.now() - start, { width });
+    return measured;
+  } catch (err) {
+    perf('scrape.mobile', 'err', Date.now() - start, { error: safeDiagnosticErrorDetail(err) });
+    return null;
+  }
+}
+
+async function scrapeUrlSmartDesktop(
   url: string,
   opts?: { searchQuery?: string },
 ): Promise<ScrapeResult> {

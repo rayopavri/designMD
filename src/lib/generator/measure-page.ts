@@ -81,7 +81,11 @@ export interface PageMeasurement {
     focusVisibleRules: number;
     outlineNoneRules: number;
     fluidType: number;
-    states: Array<{ sel: string; state: string; decl: Record<string, string> }>;
+    /** State rules that match visible components outside overlays, strongest first per component × state.
+     *  comp: which kind of element the rule matched; n: how many sampled elements it matched. */
+    states: Array<{ sel: string; state: string; decl: Record<string, string>; comp?: string; n?: number }>;
+    /** State rules found before matching, and how many matched a visible component. */
+    stateRules?: { found: number; matched: number; candidates: number };
   };
   contrast?: Array<{ fg: string; bg: string; large: boolean; count: number; sample: string }>;
   targets?: { total: number; small: number };
@@ -108,6 +112,19 @@ export interface PageMeasurement {
     org: { name?: string; logo?: string; slogan?: string; sameAs?: string[] } | null;
   };
   copy?: { headings: Array<{ level: number; text: string }>; ctas: string[]; nav: string[]; paragraphs: string[] };
+  /** Page-level layout, compared between the desktop and phone-width passes. */
+  layout?: {
+    /** Visible links in the site header, and whether it shows a menu button. */
+    navLinks: number;
+    menuButton: boolean;
+    /** First visible h1: font size and distance from the viewport's left edge, in px. */
+    h1Size: number | null;
+    h1Left: number | null;
+    /** Median top padding of full-width page sections, in px. */
+    sectionPad: number | null;
+    /** Column counts of rows of repeated items (cards, features, logos), by frequency. */
+    columns: Record<string, number>;
+  };
 }
 
 /** Largest JSON string the script returns. */
@@ -226,6 +243,39 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
   var backdropBlur = 0;
   var visible = 0;
 
+  // Interactive elements the CSS state rules are matched against. Elements in
+  // consent banners, chat widgets and modals are left out: their buttons are
+  // third-party chrome, not the brand's components.
+  var OVERLAY_NAME = /cookie|consent|gdpr|onetrust|ot-sdk|cookiebot|cybot|didomi|usercentrics|osano|trustarc|truste|qc-cmp|klaro|termly|iubenda|intercom|drift-|crisp|zendesk|zEWidget|livechat|chat-widget|tawk|freshchat|olark|helpscout|hubspot-messages/i;
+  var overlayCache = new WeakMap();
+  function inOverlay(el) {
+    var node = el;
+    var seen = [];
+    for (var i = 0; node && node.nodeType === 1 && node !== document.body && i < 25; i++) {
+      if (overlayCache.has(node)) { var hit = overlayCache.get(node); seen.forEach(function (n) { overlayCache.set(n, hit); }); return hit; }
+      seen.push(node);
+      var name = (node.id || '') + ' ' + (typeof node.className === 'string' ? node.className : '');
+      var role = node.getAttribute('role');
+      var over = OVERLAY_NAME.test(name) || role === 'dialog' || role === 'alertdialog' || node.getAttribute('aria-modal') === 'true';
+      if (!over) {
+        var ncs = getComputedStyle(node);
+        if (ncs.position === 'fixed') {
+          // A fixed bar at the top is the site header; anything else fixed
+          // (bottom bars, corner launchers, centred panels) is an overlay.
+          var nr = node.getBoundingClientRect();
+          var header = /^(HEADER|NAV)$/.test(node.tagName) || role === 'banner' || role === 'navigation' || (nr.top <= 4 && nr.height <= 160);
+          if (!header) over = true;
+        }
+      }
+      if (over) { seen.forEach(function (n) { overlayCache.set(n, true); }); return true; }
+      node = node.parentElement;
+    }
+    seen.forEach(function (n) { overlayCache.set(n, false); });
+    return false;
+  }
+  var candidates = [];
+  var linkCandidates = 0;
+
   var all = document.body ? document.body.getElementsByTagName('*') : [];
   // Large pages are sampled evenly from top to bottom, not just the first
   // MAX_ELEMENTS, so lower sections and the footer are represented too.
@@ -246,6 +296,9 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
       visible++;
       var area = Math.min(rect.width, vw) * Math.min(rect.height, docH);
       var role = roleOf(el, cs, rect);
+      var overlay = (role === 'button' || role === 'input' || role === 'link') && inOverlay(el);
+      if (!overlay && (role === 'button' || role === 'input') && candidates.length < 200) candidates.push({ el: el, role: role });
+      else if (!overlay && role === 'link' && linkCandidates < 80) { candidates.push({ el: el, role: role }); linkCandidates++; }
 
       var bg = toHex(cs.backgroundColor);
       if (bg) {
@@ -313,14 +366,14 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
       });
       if (cs.animationName && cs.animationName !== 'none') bump(motion.animations, cs.animationName.split(',')[0].trim());
 
-      if (role === 'button' && text) {
+      if (role === 'button' && text && !overlay) {
         var bsig = { bg: bg || 'transparent', color: toHex(cs.color) || '', border: px(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none' ? round(px(cs.borderTopWidth), 0.5) + 'px ' + (toHex(cs.borderTopColor) || '') : 'none',
           radius: cs.borderTopLeftRadius, padY: cs.paddingTop, padX: cs.paddingLeft, height: Math.round(rect.height), fontSize: cs.fontSize, fontWeight: cs.fontWeight,
           family: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), transform: cs.textTransform, shadow: cs.boxShadow === 'none' ? 'none' : cs.boxShadow.slice(0, 120) };
         var bk = JSON.stringify(bsig);
         (buttons[bk] || (buttons[bk] = Object.assign({ count: 0, sample: clean(text, 30) }, bsig))).count++;
       }
-      if (role === 'input') {
+      if (role === 'input' && !overlay) {
         var isig = { bg: bg || 'transparent', color: toHex(cs.color) || '', border: cs.borderTopWidth + ' ' + (toHex(cs.borderTopColor) || ''), radius: cs.borderTopLeftRadius,
           padY: cs.paddingTop, padX: cs.paddingLeft, height: Math.round(rect.height), fontSize: cs.fontSize };
         var ik = JSON.stringify(isig);
@@ -379,8 +432,60 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
     var keyframes = {};
     var fontHosts = {};
     var STATE = /:(hover|focus-visible|focus|active|disabled)\b|\[aria-(?:expanded|selected|pressed|current|disabled)/;
-    var COMPONENT = /button|btn|\ba\b|link|input|select|textarea|card|nav|tab|menu|chip|badge|toggle|switch|checkbox/i;
-    var STATE_PROPS = ['color', 'background-color', 'background', 'border-color', 'box-shadow', 'outline', 'outline-color', 'outline-offset', 'transform', 'opacity', 'text-decoration', 'text-decoration-line', 'filter'];
+    var STATE_PROPS = ['color', 'background-color', 'background', 'border-color', 'border-width', 'box-shadow', 'outline', 'outline-color', 'outline-offset', 'transform', 'opacity', 'text-decoration', 'text-decoration-line', 'filter', 'cursor', 'pointer-events'];
+    var rawStates = [];
+    // A state rule describes a component only if its selector, minus the
+    // state, matches a visible interactive element outside any overlay. The
+    // strongest rules (most matched elements) win within each component ×
+    // state bucket, so the stylesheet's order no longer decides.
+    function baseSelector(part) {
+      return part
+        .replace(/::[a-z-]+(\([^)]*\))?/gi, '')
+        .replace(/:(before|after|first-line|first-letter|placeholder)\b/gi, '')
+        .replace(/:(hover|focus-visible|focus-within|focus|active|disabled|enabled)\b/gi, '')
+        .replace(/\[aria-(?:expanded|selected|pressed|current|disabled)(?:[~|^$*]?=[^\]]*)?\]/gi, '')
+        .replace(/[\s>+~]+$/, '')
+        .trim();
+    }
+    function matchStates(raw) {
+      var buckets = {};
+      var matched = 0;
+      for (var i = 0; i < raw.length; i++) {
+        if (i % 100 === 0 && performance.now() - T0 > BUDGET_MS + 1500) break;
+        var base = baseSelector(raw[i].sel);
+        if (!base || base === '*') continue;
+        var byRole = {};
+        var hits = 0;
+        for (var c = 0; c < candidates.length; c++) {
+          var ok = false;
+          try { ok = candidates[c].el.matches(base); } catch (e) { break; }
+          if (ok) { bump(byRole, candidates[c].role); hits++; }
+        }
+        if (!hits) continue;
+        matched++;
+        var comp = Object.keys(byRole).sort(function (a, b) { return byRole[b] - byRole[a]; })[0];
+        var key = comp + '|' + raw[i].state;
+        var list = buckets[key] || (buckets[key] = []);
+        var sig = JSON.stringify(raw[i].decl);
+        var dup = list.filter(function (x) { return x.sig === sig; })[0];
+        if (dup) { if (hits > dup.n) { dup.n = hits; dup.sel = raw[i].sel.slice(0, 90); } continue; }
+        list.push({ sel: raw[i].sel.slice(0, 90), state: raw[i].state, decl: raw[i].decl, comp: comp, n: hits, sig: sig });
+      }
+      var ORDER = ['button', 'input', 'link'];
+      var STATES = ['hover', 'focus-visible', 'focus', 'active', 'disabled', 'aria'];
+      var keys = Object.keys(buckets).sort(function (a, b) {
+        var pa = a.split('|'), pb = b.split('|');
+        return (ORDER.indexOf(pa[0]) - ORDER.indexOf(pb[0])) || (STATES.indexOf(pa[1]) - STATES.indexOf(pb[1]));
+      });
+      var res = [];
+      keys.forEach(function (k) {
+        buckets[k].sort(function (a, b) { return b.n - a.n; }).slice(0, 3).forEach(function (s) {
+          res.push({ sel: s.sel, state: s.state, decl: s.decl, comp: s.comp, n: s.n });
+        });
+      });
+      res.matched = matched;
+      return res;
+    }
     function toPx(v, unit) { var n = parseFloat(v); return unit === 'em' || unit === 'rem' ? n * 16 : n; }
     function walk(rules, depth) {
       if (!rules || depth > 6) return;
@@ -417,11 +522,19 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
           if (/(^|,|\s)(\.dark|\[data-theme=["']?dark|\[data-mode=["']?dark|\.theme-dark|\[data-color-mode=["']?dark)/.test(sel) && /--/.test(text)) css.darkScope = true;
           if (/:focus-visible/.test(sel)) css.focusVisibleRules++;
           if (/:focus\b/.test(sel) && /outline:\s*(none|0)(\s|;|$)/.test(text) && !/box-shadow|border/.test(text)) css.outlineNoneRules++;
-          var sm = STATE.exec(sel);
-          if (sm && COMPONENT.test(sel) && css.states.length < 60) {
-            var decl = {};
-            STATE_PROPS.forEach(function (p) { var v = r.style.getPropertyValue(p); if (v) decl[p] = v.slice(0, 80); });
-            if (Object.keys(decl).length) css.states.push({ sel: sel.slice(0, 90), state: sm[1] || 'aria', decl: decl });
+          if (STATE.test(sel) && rawStates.length < 1500) {
+            var decl = null;
+            STATE_PROPS.forEach(function (p) { var v = r.style.getPropertyValue(p); if (v) (decl || (decl = {}))[p] = v.slice(0, 80); });
+            if (decl) {
+              sel.split(/,(?![^(]*\))/).forEach(function (part) {
+                part = part.trim();
+                // Only states on the element itself: ".card:hover .icon" is a
+                // parent hover, not the icon's own state.
+                var last = part.split(/\s*[>+~]\s*|\s+(?![^(\[]*[)\]])/).pop() || '';
+                var sm = STATE.exec(last);
+                if (sm) rawStates.push({ sel: part, state: sm[1] || 'aria', decl: decl });
+              });
+            }
           }
           if (r.cssRules && r.cssRules.length) walk(r.cssRules, depth + 1);
         } else if (r.cssRules) {
@@ -437,11 +550,85 @@ export const MEASURE_PAGE_SCRIPT = String.raw`(() => { try {
       walk(rules, 0);
       if (timeUp()) break;
     }
+    css.states = matchStates(rawStates);
+    css.stateRules = { found: rawStates.length, matched: css.states.matched, candidates: candidates.length };
+    delete css.states.matched;
     css.minWidths = top(css.minWidths, 10);
     css.maxWidths = top(css.maxWidths, 10);
     out.css = css;
     out.fontHosts = Object.keys(fontHosts);
     if (out.motion) out.motion.keyframes = Object.keys(keyframes).slice(0, 20);
+  });
+
+  safe('layout', function () {
+    function shown(el) {
+      var r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return false;
+      var s = getComputedStyle(el);
+      return s.display !== 'none' && s.visibility !== 'hidden';
+    }
+    var header = document.querySelector('header, [role="banner"]') || document.querySelector('nav');
+    var navLinks = 0;
+    var menuButton = false;
+    if (header) {
+      Array.prototype.forEach.call(header.querySelectorAll('a[href]'), function (a) { if (shown(a)) navLinks++; });
+      Array.prototype.forEach.call(header.querySelectorAll('button, [role="button"], a'), function (b) {
+        if (menuButton || !shown(b)) return;
+        var label = (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '') + ' ' + (typeof b.className === 'string' ? b.className : '');
+        if (b.hasAttribute('aria-expanded') && /menu|nav|burger|toggle/i.test(label)) menuButton = true;
+        else if (/\b(menu|hamburger|burger|open navigation|toggle navigation|mobile-nav|nav-toggle)\b/i.test(label) && b.getBoundingClientRect().width <= 64) menuButton = true;
+      });
+    }
+    var h1 = Array.prototype.filter.call(document.querySelectorAll('h1'), shown)[0] || null;
+    var pads = [];
+    var blocks = document.querySelectorAll('body > *, main > *, body > * > section, main > * > section, section');
+    for (var i = 0; i < blocks.length && pads.length < 40; i++) {
+      var b = blocks[i];
+      var br = b.getBoundingClientRect();
+      if (br.width < vw * 0.95 || br.height < 150) continue;
+      var pt = px(getComputedStyle(b).paddingTop);
+      if (!pt && b.firstElementChild) pt = px(getComputedStyle(b.firstElementChild).paddingTop);
+      if (pt > 0 && pt <= 320) pads.push(pt);
+    }
+    pads.sort(function (a, b) { return a - b; });
+    var columns = {};
+    var boxes = document.body ? document.body.getElementsByTagName('*') : [];
+    for (var j = 0, seenRows = 0; j < boxes.length && seenRows < 400; j++) {
+      var c = boxes[j];
+      var kids = c.children;
+      if (kids.length < 2 || kids.length > 24) continue;
+      var d = getComputedStyle(c).display;
+      if (!/grid|flex/.test(d)) continue;
+      var cr = c.getBoundingClientRect();
+      if (cr.width < vw * 0.5 || cr.height < 40) continue;
+      seenRows++;
+      var firstTop = null;
+      var row = [];
+      for (var k = 0; k < kids.length; k++) {
+        var kr = kids[k].getBoundingClientRect();
+        if (kr.width < 1 || kr.height < 1) continue;
+        if (firstTop === null) firstTop = kr.top;
+        if (Math.abs(kr.top - firstTop) <= 4) row.push(kr.width);
+      }
+      if (row.length === 0) continue;
+      var visibleKids = 0;
+      for (var q = 0; q < kids.length; q++) { var qr = kids[q].getBoundingClientRect(); if (qr.width >= 1 && qr.height >= 1) visibleKids++; }
+      // Only rows of similar items: at least two visible children and widths
+      // within 25% of each other. One per row means the items stack.
+      if (visibleKids < 2) continue;
+      var wmax = Math.max.apply(null, row), wmin = Math.min.apply(null, row);
+      if (row.length >= 2 && (wmin < 80 || wmax / wmin > 1.25)) continue;
+      if (row.length === 1 && row[0] < cr.width * 0.8) continue;
+      bump(columns, String(row.length));
+    }
+    out.layout = {
+      navLinks: navLinks,
+      menuButton: menuButton,
+      h1Size: h1 ? round(px(getComputedStyle(h1).fontSize), 0.5) : null,
+      h1Left: h1 ? Math.round(h1.getBoundingClientRect().left) : null,
+      sectionPad: pads.length ? pads[Math.floor(pads.length / 2)] : null,
+      columns: top(columns, 6)
+    };
   });
 
   safe('fonts', function () {

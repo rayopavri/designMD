@@ -34,6 +34,7 @@ import {
 import { safePerfDiagnosticValue } from '@/lib/security/diagnostics';
 import type { AuthorFacts } from '@/lib/generator/measure-analysis';
 import { findDosAndDontsTable } from './dos-and-donts';
+import { appendKnownGaps } from './known-gaps';
 import {
   buildProvenanceHeader,
   countTokenConfidence,
@@ -152,7 +153,8 @@ invent rules for when to use a different component.>
 
 ## Do's and Don'ts
 
-<A 2-column table with at least 8 data rows. Every row MUST reference at least one
+<A 2-column table with 8 data rows when the inputs support that many, and never fewer than 5:
+do not pad it with rows that only restate a token's value. Every row MUST reference at least one
 specific token name from the YAML (e.g. \`{colors.primary}\`, \`elevation.md\`,
 \`rounded.full\`, \`typography.body-sm\`). Do not write abstract rules without a token
 anchor — they add no value to a codegen agent. Draw from the dos/donts arrays in the
@@ -173,9 +175,11 @@ in a prefers-reduced-motion check (deviation: the source site does not).">
 
 ## Responsive  (optional — only when listed)
 
-<The measured breakpoints as a "Breakpoint | Width | What changes" table (what changes may
-come from pagePatterns; otherwise write "(inferred)" next to the change), plus one line on
-fluid type when fluidType is true.>
+<Code puts a measured desktop-vs-phone table at the top of this section when \`mobile\` is
+given; do not repeat it. Then the measured breakpoints as a "Breakpoint | Width | What changes"
+table: take what changes from \`mobile.rows\` when given (e.g. the header collapses to a menu
+button, H1 drops from 64px to 36px), else from pagePatterns, else write "(inferred)" next to the
+change. One line on fluid type when fluidType is true. Never contradict \`mobile.rows\`.>
 
 ## Accessibility  (optional — only when listed)
 
@@ -250,7 +254,7 @@ If voiceAndContent or imageryStyle are provided in the brand context, ALSO inclu
   [ ] ## Imagery & Icons
 
 The "## Do's and Don'ts" section MUST include a markdown table with at least
-8 rows of concrete, specific guidance (not abstract preferences).`;
+5 rows (8 when the inputs support them) of concrete, specific guidance (not abstract preferences).`;
 
 export interface DesignMdInput {
   brand: ExtractedBrand;
@@ -281,8 +285,14 @@ export interface GeneratedDesignMd {
 
 export async function generateDesignMd(input: DesignMdInput): Promise<GeneratedDesignMd> {
   const yaml = buildYamlFrontMatter(input.brand);
-  const body = insertAccessibilityFacts(
-    appendReservedStatusRows(await generateMarkdownBody(input, yaml), input.brand.colors),
+  const body = appendKnownGaps(
+    insertResponsiveFacts(
+      insertAccessibilityFacts(
+        appendReservedStatusRows(await generateMarkdownBody(input, yaml), input.brand.colors),
+        input.measuredFacts ?? null,
+      ),
+      input.measuredFacts ?? null,
+    ),
     input.measuredFacts ?? null,
   );
 
@@ -437,6 +447,7 @@ function buildTypographyEntry(t: ExtractedTypography): Record<string, unknown> {
   if (lineHeight) out.lineHeight = lineHeight;
   const letterSpacing = specValue(t.letterSpacing, false);
   if (letterSpacing) out.letterSpacing = letterSpacing;
+  if (t.fontFeature) out.fontFeature = t.fontFeature;
   return out;
 }
 
@@ -580,9 +591,13 @@ export function measuredFactsBlock(facts: AuthorFacts): string[] {
     '  for lines from `copy.quotes.ctas`, never nav items. Do not invent example copy.',
     '- ## Layout: name the spacing base unit and content width when given.',
     '- ## Typography: name the typeScale ratio (e.g. "Major Third, 1.25"), the display tracking and',
-    '  each family\'s source from `fonts`.',
+    '  each family\'s source from `fonts`. When a YAML typography level has `fontFeature`, say which',
+    '  features it switches on and where they show (e.g. stylistic set ss01 on headings, tabular',
+    '  figures on prices), and tell the reader to keep them.',
     '- ## Elevation & Depth: quote `elevation.levels[].shadow` exactly, or state the flat rule.',
-    '- ## Components: build each state table from `states` (selector, state, changes).',
+    '- ## Components: build each state table from `states` (selector, state, changes). Each rule',
+    '  names the `component` it matched (button, input or link): put it only in that component\'s',
+    '  table, and never present a link rule as a button state.',
     '- Motion, breakpoints and accessibility go in their own sections when listed above;',
     '  otherwise mention them in one line under Components or Layout.',
     '- Accessibility: never copy a failing contrast pair into any rule elsewhere in the document.',
@@ -788,6 +803,30 @@ export function accessibilityLines(facts: AuthorFacts): string[] {
     );
   }
   return lines;
+}
+
+/** The desktop-vs-phone comparison as a markdown table, written in code. */
+export function mobileTable(facts: AuthorFacts | null): string {
+  const mobile = facts?.mobile;
+  if (!mobile || mobile.rows.length === 0) return '';
+  const cell = (s: string) => s.replace(/\|/g, '\\|');
+  return [
+    `Measured on the live page at 1440px and at ${mobile.viewport}px:`,
+    '',
+    `| | Desktop (1440px) | Phone (${mobile.viewport}px) |`,
+    '| --- | --- | --- |',
+    ...mobile.rows.map((r) => `| ${cell(r.aspect)} | ${cell(r.desktop)} | ${cell(r.mobile)} |`),
+  ].join('\n');
+}
+
+/** Puts the measured desktop-vs-phone table at the top of the Responsive section. */
+export function insertResponsiveFacts(markdown: string, facts: AuthorFacts | null): string {
+  const table = mobileTable(facts);
+  if (!table) return markdown;
+  const m = /^## (?:Responsive|Breakpoints)[^\n]*\n/m.exec(markdown);
+  if (!m) return markdown;
+  const at = m.index + m[0].length;
+  return `${markdown.slice(0, at)}\n${table}\n${markdown.slice(at)}`;
 }
 
 /** Puts the measured accessibility bullets at the top of the Accessibility section. */

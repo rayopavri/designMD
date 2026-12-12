@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 16px 48px; }
+  header nav { display: flex; gap: 24px; }
+  .menu-toggle { display: none; width: 40px; height: 40px; }
+  section { padding: 96px 48px; }
+  h1 { font-size: 64px; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .card { padding: 24px; border: 1px solid #ddd; border-radius: 12px; min-height: 120px; }
+  @media (max-width: 640px) {
+    header { padding: 12px 20px; }
+    header nav { display: none; }
+    .menu-toggle { display: block; }
+    section { padding: 48px 20px; }
+    h1 { font-size: 36px; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <a href="/">Logo</a>
+    <nav><a href="/a">Product</a><a href="/b">Pricing</a><a href="/c">Docs</a><a href="/d">Blog</a></nav>
+    <button class="menu-toggle" aria-label="Open menu" aria-expanded="false">≡</button>
+  </header>
+  <main>
+    <section><h1>Ship faster</h1><p>Lead paragraph with enough words to count as body copy here.</p></section>
+    <section>
+      <div class="grid">
+        <div class="card"><h3>One</h3><p>Card text one.</p></div>
+        <div class="card"><h3>Two</h3><p>Card text two.</p></div>
+        <div class="card"><h3>Three</h3><p>Card text three.</p></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

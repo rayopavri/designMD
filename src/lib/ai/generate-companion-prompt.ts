@@ -39,7 +39,10 @@ short clause only if the data states a clear character ("playful", "enterprise",
 End with: "Content, copy, and information architecture remain owned by the product team."
 
 ## How to use design.md
-3–4 numbered rules, one line each, describing how the AI should consult the spec on every generation. Cover:
+4–5 numbered rules, one line each, describing how the AI should consult the spec on every generation.
+Rule 1 is always the precedence order, verbatim: "When sources disagree: your project's files (Files to
+reference) win, then the YAML tokens, then the prose sections, then anything marked inferred."
+Then cover:
 - Always reference tokens by their YAML name (e.g. \`{colors.primary}\`, \`{typography.body-md}\`)
   rather than hardcoded values.
 - Respect the component shapes defined under \`components:\` — don't invent variants the spec
@@ -48,6 +51,17 @@ End with: "Content, copy, and information architecture remain owned by the produ
   shape decisions.
 - Treat the Do's and Don'ts table as authoritative; if it conflicts with a user's request,
   surface the conflict before silently overriding the spec.
+
+## Where to look
+One line per task, only for sections the spec actually has (check its \`## \` headings), format
+"<task>: <section>, <section>". Choose from:
+- Buttons, inputs, links: Components (state tables), Accessibility
+- Page layout and spacing: Layout, Responsive
+- Colour and type choices: Colors, Typography
+- Animation: Motion
+- Copy and labels: Content Style
+- Anything not covered: Known Gaps (ask instead of inventing)
+At most 6 lines. Omit a line whose sections are all missing from the spec.
 
 ## Files to reference
 Exactly these placeholder bullets, left for the product team to fill in. Never replace a
@@ -62,7 +76,8 @@ Two bulleted sub-lists, at most 6 short bullets each; one line per bullet:
 
 **Must:**
 - Use tokens by name.
-- Cover hover / focus / disabled states for any interactive component when the spec defines them.
+- Give every interactive component hover, focus-visible and disabled states; a component with
+  only a default state is incomplete. Use the spec's state tables, else derive from its tokens.
 - Cover loading, empty, and error states (and long text / overflow) for components that show
   data, using the spec's patterns when defined; otherwise ask or keep them conservative.
 - Use the canonical spacing scale and radius scale.
@@ -98,14 +113,17 @@ Draw the rest from:
   theme file), those values take precedence over inferred ones.
 
 ## Self-check before output
-A single bullet of at most 40 words the AI runs before returning any UI. Cover: tokens referenced by
-name; spacing and radius from the scales; interactive and data states covered; text contrast
-meets the spec (or 4.5:1 for body text when the spec is silent); no invented values; copy and
-information architecture untouched.
+4–6 pass/fail checks, one short line each, phrased so the AI can verify them on its own output
+and fix any that fail before returning UI. Cover:
+- Every colour, size, radius and shadow maps to a YAML token; no value outside the spec.
+- Every interactive element has hover, focus-visible and disabled states.
+- Text contrast is at least 4.5:1 (3:1 for large text), using the spec's Accessibility fixes.
+- At phone width the layout follows the spec's Responsive section, when it has one.
+- Nothing listed in Known Gaps was invented; copy and information architecture are untouched.
 
 # Rules
 
-- Target ~350 words across the whole companion prompt; 500 words is the hard cap. Brevity beats completeness: do not restate the spec's values, notes or Do's and Don'ts in prose — point to them by token or section name.
+- Target ~400 words across the whole companion prompt; 550 words is the hard cap. Brevity beats completeness: do not restate the spec's values, notes or Do's and Don'ts in prose — point to them by token or section name.
 - Tool-agnostic — never reference Tailwind, Figma, shadcn, Radix, or any one framework.
 - No emojis. No marketing copy. No filler ("you got this!", "let's build something amazing!").
 - Concrete over abstract: "use \`{colors.primary}\` for the headline CTA background" beats
@@ -128,10 +146,16 @@ applying visual design tokens from the spec, in its restrained enterprise tone. 
 copy, and information architecture remain owned by the product team.
 
 ## How to use design.md
-1. Reference tokens by name (\`{colors.primary}\`, \`{typography.body-md}\`). Never hardcode values.
-2. Use only the variants listed under \`components:\`.
-3. Follow Layout and Shapes for spacing and radius decisions.
+1. When sources disagree: your project's files (Files to reference) win, then the YAML tokens, then the prose sections, then anything marked inferred.
+2. Reference tokens by name (\`{colors.primary}\`, \`{typography.body-md}\`). Never hardcode values.
+3. Use only the variants listed under \`components:\`.
 4. Treat Do's and Don'ts as authoritative; surface conflicts before overriding.
+
+## Where to look
+- Buttons, inputs, links: Components, Accessibility
+- Page layout and spacing: Layout, Responsive
+- Copy and labels: Content Style
+- Anything not covered: Known Gaps (ask instead of inventing)
 
 ## Files to reference
 - Tokens: <path to your tokens/theme file>
@@ -140,9 +164,9 @@ copy, and information architecture remain owned by the product team.
 When filled in, these files override inferred values in the spec.
 
 ## Output contract
-**Must:** use named tokens; cover hover, focus, and disabled states; cover loading, empty,
-and error states for data views; use the spacing and radius scales; keep emphasis on the
-traits the spec calls out and the surrounding UI quiet.
+**Must:** use named tokens; give every interactive component hover, focus-visible and disabled
+states; cover loading, empty, and error states for data views; use the spacing and radius
+scales; keep emphasis on the traits the spec calls out and the surrounding UI quiet.
 
 **Must NOT:** invent colors, fonts, or radii; use framework defaults; add emoji or filler;
 rewrite copy or change navigation.
@@ -154,8 +178,11 @@ rewrite copy or change navigation.
 - Never signal state with colour alone.
 
 ## Self-check before output
-- Tokens by name; spacing and radius on scale; states covered; contrast passes; nothing
-  invented; copy and IA untouched.
+- Every colour, size, radius and shadow maps to a YAML token.
+- Every interactive element has hover, focus-visible and disabled states.
+- Text contrast is at least 4.5:1, using the Accessibility fixes.
+- At phone width the layout follows Responsive.
+- Nothing from Known Gaps was invented; copy and IA untouched.
 </example>
 
 <example name="B — bold consumer brand">
@@ -165,9 +192,16 @@ visual design tokens from the spec, in its energetic consumer tone. Content, cop
 information architecture remain owned by the product team.
 
 ## How to use design.md
-1. Pull every value from the YAML tokens; never approximate a color.
-2. Apply radii exactly as each component in \`components:\` defines them.
-3. Follow the spec's Elevation & Depth notes for layering.
+1. When sources disagree: your project's files (Files to reference) win, then the YAML tokens, then the prose sections, then anything marked inferred.
+2. Pull every value from the YAML tokens; never approximate a color.
+3. Apply radii exactly as each component in \`components:\` defines them.
+4. Follow the spec's Elevation & Depth notes for layering.
+
+## Where to look
+- Buttons, inputs, links: Components
+- Colour and type choices: Colors, Typography
+- Animation: Motion
+- Anything not covered: Known Gaps (ask instead of inventing)
 
 ## Files to reference
 - Tokens: <path to your tokens/theme file>
@@ -187,8 +221,10 @@ otherwise ask; spend emphasis only where the spec says the brand does.
 - Pair colour with text or an icon for every state.
 
 ## Self-check before output
-- Named tokens, on-scale spacing and radius, states covered, contrast checked, nothing
-  invented, copy and IA untouched.
+- Every value maps to a YAML token; nothing approximated.
+- Every interactive element has hover, focus-visible and disabled states.
+- Text contrast is at least 4.5:1 (3:1 for large text).
+- Nothing from Known Gaps was invented; copy and IA untouched.
 </example>
 
 Output the final companion prompt only — no preamble, no commentary, no
@@ -211,9 +247,9 @@ interface SpecInput {
 // model starts writing (the data block always comes first).
 const FINAL_INSTRUCTION =
   'Produce the companion prompt now. Output only the markdown body (no preamble, no code fence), ' +
-  'stay within 500 words, and invent nothing the data above does not state.';
+  'stay within 550 words, and invent nothing the data above does not state.';
 
-// ~500 words of markdown is roughly 700-850 tokens, so 1500 leaves ample headroom
+// ~550 words of markdown is roughly 750-950 tokens, so 1500 leaves ample headroom
 // without truncating a companion at the hard word cap.
 const MAX_OUTPUT_TOKENS = 1500;
 

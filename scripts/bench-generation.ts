@@ -81,7 +81,7 @@ interface SiteResult {
     authorOutput?: number;
   };
   scrape?: { markdownChars: number; htmlChars: number; subpages: number; hasScreenshot: boolean; hasBranding: boolean };
-  measured?: { present: boolean; ms?: number; chars?: number; absent?: number; upgraded?: number; downgraded?: number };
+  measured?: { present: boolean; ms?: number; chars?: number; absent?: number; mobileRows?: number; upgraded?: number; downgraded?: number };
   brand?: { colors: number; typography: number; components: number; spacing: number; rounded: number; motion: number };
   designMd?: { chars: number; sections: number; optional?: number };
   lint?: { errors: number; warnings: number };
@@ -174,9 +174,10 @@ async function runSite(url: string): Promise<SiteResult> {
     t = Date.now();
     const computed = extractComputedStyles(scrape.html ?? '');
     const measured = (scrape as { measured?: import('../src/lib/generator/measure-page').PageMeasurement | null }).measured ?? null;
-    const facts = measured && analysis ? analysis.analyzeMeasurement(measured) : null;
+    const mobileMeasured = (scrape as { mobileMeasured?: import('../src/lib/generator/measure-page').PageMeasurement | null }).mobileMeasured ?? null;
+    const facts = measured && analysis ? analysis.analyzeMeasurement(measured, mobileMeasured) : null;
     result.measured = measured
-      ? { present: true, ms: measured.ms, chars: JSON.stringify(measured).length, absent: facts?.absent.length }
+      ? { present: true, ms: measured.ms, chars: JSON.stringify(measured).length, absent: facts?.absent.length, mobileRows: facts?.mobile?.rows.length ?? 0 }
       : { present: false };
     const extracted = await extractBrandFromMarkdown({
       url,
@@ -188,7 +189,8 @@ async function runSite(url: string): Promise<SiteResult> {
       ...(facts && analysis ? { measuredFacts: analysis.factsForExtraction(facts) } : {}),
       branding: scrape.branding,
     });
-    let brand = resolveOrphans(extracted);
+    const { applyFontFeatures } = await import('../src/lib/generator/font-features');
+    let brand = resolveOrphans(measured ? applyFontFeatures(extracted, measured) : extracted);
     if (measured && confidence) {
       const checked = confidence.verifyConfidence(
         brand,
@@ -320,6 +322,7 @@ const METRICS: Array<[string, MetricFn]> = [
   ['subpages scraped', (r) => r.scrape?.subpages],
   ['measured (1=yes)', (r) => (r.measured ? Number(r.measured.present) : undefined)],
   ['measure ms', (r) => r.measured?.ms],
+  ['mobile rows', (r) => r.measured?.mobileRows],
   ['optional sections', (r) => r.designMd?.optional],
   ['labels → observed', (r) => r.measured?.upgraded],
   ['labels → inferred', (r) => r.measured?.downgraded],

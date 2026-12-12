@@ -86,9 +86,9 @@ describe('SYSTEM_PROMPT', () => {
     assert.match(SYSTEM_PROMPT, /Do not copy structure verbatim; adapt/);
   });
 
-  it('sets a ~350 word target with a 500 word hard cap', () => {
-    assert.match(SYSTEM_PROMPT, /~350 words/);
-    assert.match(SYSTEM_PROMPT, /500 words is the hard cap/);
+  it('sets a ~400 word target with a 550 word hard cap', () => {
+    assert.match(SYSTEM_PROMPT, /~400 words/);
+    assert.match(SYSTEM_PROMPT, /550 words is the hard cap/);
     assert.doesNotMatch(SYSTEM_PROMPT, /350 is the hard cap|450 words/);
   });
 
@@ -121,7 +121,7 @@ describe('companion user prompts', () => {
       const last = lines[lines.length - 1];
       assert.ok(prompt.lastIndexOf('```') < prompt.indexOf(last));
       assert.match(last, /Output only the markdown/);
-      assert.match(last, /500 words/);
+      assert.match(last, /550 words/);
       assert.match(last, /invent nothing/);
     });
   }
