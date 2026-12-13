@@ -2,6 +2,7 @@
  * Validated environment variables.
  * Always import from here; never use process.env.X directly in app code.
  */
+import { normalizeAppUrl } from './app-url';
 import { z } from 'zod';
 import { missingProductionKeys } from './env-check';
 
@@ -106,7 +107,7 @@ const EnvSchema = z.object({
   GCP_LOCATION: z.string().default('us-central1'),
 
   // App
-  NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
+  NEXT_PUBLIC_APP_URL: z.preprocess(normalizeAppUrl, z.string().url()).default('http://localhost:3000'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 }).superRefine((value, ctx) => {
   // Development and test intentionally retain the optional local fallbacks;
