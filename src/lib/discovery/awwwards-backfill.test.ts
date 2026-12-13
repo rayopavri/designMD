@@ -4,10 +4,12 @@ import {
   BACKFILL_DAILY_LIMIT,
   BACKFILL_LOOKBACK_DAYS,
   isBeforeWindow,
+  listingFailureStop,
+  MAX_RUN_ATTEMPTS,
   scoreDecision,
   startOfUtcDay,
 } from './awwwards-backfill';
-import { backfillAlertEmail, backfillAlertFor } from './backfill-alert';
+import { BACKFILL_BLOCKED_STATUS, BACKFILL_ERROR_STATUS, backfillAlertEmail, backfillAlertFor } from './backfill-alert';
 
 describe('awwwards backfill decisions', () => {
   it('starts 7.40 and above, records anything lower as below the bar', () => {
@@ -38,6 +40,19 @@ describe('awwwards backfill decisions', () => {
   });
 });
 
+describe('awwwards listing failures', () => {
+  it('ends the walk at a missing page or an empty later page, and calls a refusal blocked', () => {
+    assert.equal(listingFailureStop('missing', 4), 'listing_end');
+    assert.equal(listingFailureStop('no_content', 4), 'listing_end');
+    assert.equal(listingFailureStop('no_content', 1), 'awwwards_blocked');
+    assert.equal(listingFailureStop('refused', 4), 'awwwards_blocked');
+  });
+
+  it('gives a winner at most three generation runs', () => {
+    assert.equal(MAX_RUN_ATTEMPTS, 3);
+  });
+});
+
 describe('awwwards backfill alerts', () => {
   it('alerts on a failed run and on a missing editor', () => {
     assert.equal(backfillAlertFor('failed', 'ok'), 'failed');
@@ -47,8 +62,12 @@ describe('awwwards backfill alerts', () => {
   it('alerts only on the second blocked run in a row', () => {
     assert.equal(backfillAlertFor('blocked', 'ok'), null);
     assert.equal(backfillAlertFor('blocked', null), null);
-    assert.equal(backfillAlertFor('blocked', 'error'), 'blocked_twice');
-    assert.equal(backfillAlertFor('ok', 'error'), null);
+    assert.equal(backfillAlertFor('blocked', BACKFILL_BLOCKED_STATUS), 'blocked_twice');
+    assert.equal(backfillAlertFor('ok', BACKFILL_BLOCKED_STATUS), null);
+  });
+
+  it('does not call a failed run followed by a blocked one "blocked twice"', () => {
+    assert.equal(backfillAlertFor('blocked', BACKFILL_ERROR_STATUS), null);
   });
 
   it('writes a readable email with the error type when given', () => {

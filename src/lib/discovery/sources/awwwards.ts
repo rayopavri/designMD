@@ -162,7 +162,7 @@ export function parseAwwwardsScore(html: string): number | null {
 }
 
 /** The candidate for a card that cleared the score bar. */
-export function cardToCandidate(card: AwwwardsCard, score: number): RawCandidate {
+export function cardToCandidate(card: AwwwardsCard, score: number | null): RawCandidate {
   return {
     sourceId: card.id,
     sourceUrl: card.siteUrl,
@@ -191,16 +191,54 @@ export function isAwwwardsListing(html: string): boolean {
 
 // ── Network ──────────────────────────────────────────────────────────────────
 
+/**
+ * Why a page couldn't be read:
+ *   - 'missing'    the page doesn't exist (404/410): permanent, Firecrawl can't help;
+ *   - 'no_content' the page loaded but lacks what we parse (no cards, no score);
+ *   - 'refused'    Awwwards (or the network) refused us: a 403/429/5xx, a bot
+ *                  challenge, a timeout. Only this switches to Firecrawl.
+ */
+export type AwwwardsFetchFailure = 'missing' | 'no_content' | 'refused';
+
+export class AwwwardsFetchError extends Error {
+  constructor(readonly kind: AwwwardsFetchFailure, message: string) {
+    super(message);
+    this.name = 'AwwwardsFetchError';
+  }
+}
+
+const CHALLENGE_PATTERN = /cf-turnstile|challenge-platform|cf_chl_|just a moment\.\.\.|captcha|access denied|attention required/i;
+
+/** A bot-challenge or block page served instead of the real one. Pure. */
+export function isChallengePage(html: string): boolean {
+  return CHALLENGE_PATTERN.test(html.slice(0, 20_000));
+}
+
+/** Classifies a page that loaded but failed its check. Pure. */
+export function classifyLoadedPage(html: string): AwwwardsFetchFailure {
+  return isChallengePage(html) ? 'refused' : 'no_content';
+}
+
+/** Classifies a direct HTTP status that isn't OK. Pure. */
+export function classifyStatus(status: number): AwwwardsFetchFailure {
+  return status === 404 || status === 410 ? 'missing' : 'refused';
+}
+
 async function fetchDirect(url: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: {
-      accept: 'text/html,application/xhtml+xml',
-      'accept-language': 'en',
-      'user-agent': USER_AGENT,
-    },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`Awwwards fetch failed: ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: {
+        accept: 'text/html,application/xhtml+xml',
+        'accept-language': 'en',
+        'user-agent': USER_AGENT,
+      },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    throw new AwwwardsFetchError('refused', 'Awwwards fetch failed: network error or timeout');
+  }
+  if (!res.ok) throw new AwwwardsFetchError(classifyStatus(res.status), `Awwwards fetch failed: ${res.status}`);
   return res.text();
 }
 
@@ -213,8 +251,8 @@ async function firecrawlFetcher(): Promise<((url: string) => Promise<string>) | 
 
 export interface AwwwardsFetcher {
   /**
-   * Fetch one page and check it with `isValid` (a challenge page fails it).
-   * Throws when neither the direct fetch nor Firecrawl returns a valid page.
+   * Fetch one page and check it with `isValid`. Throws an AwwwardsFetchError
+   * saying why when no valid page came back.
    */
   get(url: string, isValid: (html: string) => boolean): Promise<string>;
   /** Requests sent so far (direct and Firecrawl). */
@@ -225,7 +263,10 @@ export interface AwwwardsFetcher {
 
 /**
  * A fetcher that sends one request at a time, at least `minIntervalMs` apart.
- * Once a direct fetch is refused, later pages go straight to Firecrawl.
+ * Direct fetches are free; only when Awwwards refuses one (a 403/429/5xx, a
+ * bot challenge, a timeout) does the run switch to Firecrawl, which costs a
+ * credit a page. A missing page or one without the expected content is
+ * reported as such and never switches.
  */
 export function createAwwwardsFetcher(opts: { minIntervalMs: number }): AwwwardsFetcher {
   let direct = true;
@@ -247,24 +288,43 @@ export function createAwwwardsFetcher(opts: { minIntervalMs: number }): Awwwards
       return !direct;
     },
     async get(url, isValid) {
-      let directErr: unknown = null;
       if (direct) {
         await pace();
+        let html: string;
         try {
-          const html = await fetchDirect(url);
-          if (isValid(html)) return html;
-          directErr = new Error('Awwwards page had no expected content');
+          html = await fetchDirect(url);
         } catch (err) {
-          directErr = err;
+          if (!(err instanceof AwwwardsFetchError) || err.kind !== 'refused') throw err;
+          direct = false;
+          return viaFirecrawl(url, isValid, err);
         }
+        if (isValid(html)) return html;
+        const kind = classifyLoadedPage(html);
+        if (kind !== 'refused') throw new AwwwardsFetchError(kind, 'Awwwards page had no expected content');
         direct = false;
+        return viaFirecrawl(url, isValid, new AwwwardsFetchError('refused', 'Awwwards served a bot challenge'));
       }
-      const firecrawl = await firecrawlFetcher();
-      if (!firecrawl) throw directErr ?? new Error('Awwwards refused the request and Firecrawl is not configured');
-      await pace();
-      const html = await firecrawl(url);
-      if (!isValid(html)) throw new Error('Awwwards page had no expected content');
-      return html;
+      return viaFirecrawl(url, isValid, null);
     },
   };
+
+  async function viaFirecrawl(
+    url: string,
+    isValid: (html: string) => boolean,
+    directErr: AwwwardsFetchError | null,
+  ): Promise<string> {
+    const firecrawl = await firecrawlFetcher();
+    if (!firecrawl) {
+      throw directErr ?? new AwwwardsFetchError('refused', 'Awwwards refused the request and Firecrawl is not configured');
+    }
+    await pace();
+    let html: string;
+    try {
+      html = await firecrawl(url);
+    } catch {
+      throw new AwwwardsFetchError('refused', 'Firecrawl could not fetch the Awwwards page');
+    }
+    if (isValid(html)) return html;
+    throw new AwwwardsFetchError(classifyLoadedPage(html), 'Awwwards page had no expected content');
+  }
 }

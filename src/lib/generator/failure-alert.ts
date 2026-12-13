@@ -21,7 +21,7 @@ const ALERT_LOCK_KEY = 'alert:generation-failures';
 const ALERT_LOCK_SECONDS = 60 * 60;
 
 // Failures caused by the website or the input, not by us: they don't count.
-const NOT_OUR_SIDE = [
+export const NOT_OUR_SIDE = [
   'scraping-blocked',
   'scraping-unsupported',
   'scraping-not-found',

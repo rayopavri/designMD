@@ -112,6 +112,19 @@ describe('Firecrawl refusal classification', () => {
     assert.equal(scrapeCalls, 1, 'no enhanced-proxy retry');
   });
 
+  it('keeps a Firecrawl rate limit (429) an ordinary failure on economy runs, not SITE_BLOCKED', async () => {
+    rejectScrapes(new SdkError('Rate limit exceeded', 429));
+    let message = '';
+    try {
+      await fc.scrapeUrl('https://busy.example', { escalateBlocked: false });
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+    assert.doesNotMatch(message, /^SITE_BLOCKED/);
+    assert.match(message, /Rate limit exceeded/);
+    assert.equal(scrapeCalls, 1, 'no enhanced-proxy retry');
+  });
+
   it('fails a soft-blocked page without a retry on economy runs', async () => {
     scrapeCalls = 0;
     Firecrawl.prototype.scrape = (async () => {

@@ -669,8 +669,13 @@ export async function scrapeUrl(
     // on Cloudflare/DataDome. If it is still refused, tag it SITE_BLOCKED.
     if (isAccessRefusedError(err) || scrapeErrorStatus(err) === 429 || /\b429\b/.test(msg)) {
       if (!escalateBlocked) {
-        console.warn(`[firecrawl] ${safeDiagnosticUrl(url)} looks bot-blocked; skipping (no proxy retry).`);
-        throw new Error(SITE_BLOCKED_MESSAGE);
+        // Economy run: no paid retry. Only a real refusal by the site is tagged
+        // SITE_BLOCKED; a 429 is Firecrawl rate-limiting our account, so it stays
+        // an ordinary failure (counted by the failure alert, retried later).
+        console.warn(
+          `[firecrawl] ${safeDiagnosticUrl(url)} refused or rate-limited (${scrapeFailureDetail(err)}); no proxy retry on economy runs.`,
+        );
+        throw classifyScrapeFailure(err);
       }
       console.warn(
         `[firecrawl] ${safeDiagnosticUrl(url)} looks bot-blocked (${scrapeFailureDetail(err)}); retrying with enhanced proxy.`,

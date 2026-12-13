@@ -5,8 +5,11 @@ import { githubSearchQuery, parseGitHubSearch } from './github';
 import {
   AWWWARDS_MIN_SCORE,
   AWWWARDS_SOTD_URL,
+  AwwwardsFetchError,
   awwwardsListingUrl,
   cardToCandidate,
+  classifyLoadedPage,
+  classifyStatus,
   createAwwwardsFetcher,
   isAwwwardsListing,
   parseAwwwardsListing,
@@ -165,6 +168,51 @@ describe('awwwards adapter', () => {
       assert.equal(fetcher.requests, 2);
       assert.equal(fetcher.viaFirecrawl, false);
       assert.ok(times[1] - times[0] >= 55, `gap ${times[1] - times[0]}ms`);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('tells a missing page, a refusal and a page without content apart', () => {
+    assert.equal(classifyStatus(404), 'missing');
+    assert.equal(classifyStatus(410), 'missing');
+    assert.equal(classifyStatus(403), 'refused');
+    assert.equal(classifyStatus(429), 'refused');
+    assert.equal(classifyStatus(503), 'refused');
+    assert.equal(classifyLoadedPage('<html><title>Just a moment...</title></html>'), 'refused');
+    assert.equal(classifyLoadedPage('<div class="cf-turnstile"></div>'), 'refused');
+    assert.equal(classifyLoadedPage('<html><h1>Some site</h1></html>'), 'no_content');
+  });
+
+  it('switches to Firecrawl only when Awwwards refuses, not for a missing or scoreless page', async () => {
+    const originalFetch = globalThis.fetch;
+    const responses: Record<string, Response> = {
+      '/sites/gone': new Response('not found', { status: 404 }),
+      '/sites/noscore': new Response('<html><h1>No score here</h1></html>', { status: 200 }),
+      '/sites/refused': new Response('forbidden', { status: 403 }),
+    };
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const path = new URL(String(input instanceof Request ? input.url : input)).pathname;
+      return responses[path] ?? new Response('', { status: 500 });
+    }) as typeof fetch;
+    const kindOf = async (p: Promise<unknown>) => {
+      try {
+        await p;
+        return 'ok';
+      } catch (err) {
+        return err instanceof AwwwardsFetchError ? err.kind : 'other';
+      }
+    };
+    try {
+      const fetcher = createAwwwardsFetcher({ minIntervalMs: 0 });
+      const valid = (html: string) => parseAwwwardsScore(html) != null;
+      assert.equal(await kindOf(fetcher.get('https://www.awwwards.com/sites/gone', valid)), 'missing');
+      assert.equal(fetcher.viaFirecrawl, false);
+      assert.equal(await kindOf(fetcher.get('https://www.awwwards.com/sites/noscore', valid)), 'no_content');
+      assert.equal(fetcher.viaFirecrawl, false);
+      // No Firecrawl key in tests: the refusal comes back as such, and the run has switched.
+      assert.equal(await kindOf(fetcher.get('https://www.awwwards.com/sites/refused', valid)), 'refused');
+      assert.equal(fetcher.viaFirecrawl, true);
     } finally {
       globalThis.fetch = originalFetch;
     }

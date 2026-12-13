@@ -14,8 +14,10 @@ import { env } from '@/lib/env';
 import { EMAIL_FROM, resendClient } from '@/lib/email/resend';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 
-/** discovery_source_state.last_run_status of a run that failed or was blocked. */
+/** discovery_source_state.last_run_status of a run that failed outright. */
 export const BACKFILL_ERROR_STATUS = 'error';
+/** discovery_source_state.last_run_status of a run Awwwards blocked. */
+export const BACKFILL_BLOCKED_STATUS = 'blocked';
 
 export type BackfillAlert = 'failed' | 'no_editor' | 'blocked_twice';
 
@@ -29,7 +31,7 @@ export function backfillAlertFor(
 ): BackfillAlert | null {
   if (outcome === 'failed') return 'failed';
   if (outcome === 'no_editor') return 'no_editor';
-  if (outcome === 'blocked' && previousStatus === BACKFILL_ERROR_STATUS) return 'blocked_twice';
+  if (outcome === 'blocked' && previousStatus === BACKFILL_BLOCKED_STATUS) return 'blocked_twice';
   return null;
 }
 

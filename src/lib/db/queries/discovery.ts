@@ -6,7 +6,7 @@
  * access layer — mirrors queries/bundles.ts. All discovery writes go here.
  */
 import { and, asc, count, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
-import { db } from '@/lib/db/client';
+import { db, rowsOf } from '@/lib/db/client';
 import {
   bundleStatus,
   bundles,
@@ -425,22 +425,79 @@ export async function existingCandidateSourceIds(source: string, sourceIds: stri
 }
 
 /**
- * Generations the backfill started since `since`: candidates of `source` it
- * approved itself (no reviewing editor).
+ * Generation jobs the backfill started since `since`: jobs whose batchId is a
+ * `source` candidate it approved itself (no reviewing editor). Counting jobs,
+ * not candidates, makes a re-queued winner count against the day too.
  */
-export async function countAutoStartedSince(source: string, since: Date): Promise<number> {
-  const [row] = await db
-    .select({ n: count() })
-    .from(discoveryCandidates)
-    .where(
-      and(
-        eq(discoveryCandidates.source, source),
-        eq(discoveryCandidates.status, 'approved'),
-        isNull(discoveryCandidates.reviewedBy),
-        gte(discoveryCandidates.reviewedAt, since),
-      ),
-    );
-  return Number(row?.n ?? 0);
+export async function countAutoStartedSince(
+  source: string,
+  since: Date,
+  executor: Pick<typeof db, 'execute'> = db,
+): Promise<number> {
+  const rows = rowsOf<{ n: number }>(
+    await executor.execute(sql`
+      SELECT count(*)::int AS n
+      FROM generation_jobs j
+      JOIN discovery_candidates c ON c.id = j.batch_id
+      WHERE c.source = ${source}
+        AND c.status = 'approved'
+        AND c.reviewed_by IS NULL
+        AND j.created_at >= ${since.toISOString()}
+    `),
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+export interface RetryableAutoRun {
+  candidateId: string;
+  url: string;
+  normalizedUrl: string;
+  attempts: number;
+}
+
+/**
+ * Winners the backfill approved whose latest generation failed on our side
+ * (not a site that blocked, vanished or had too little content, and not a
+ * cancel), with fewer than `maxAttempts` jobs so far and no job for the same
+ * site still queued or running. Oldest failure first.
+ */
+export async function listRetryableAutoRuns(
+  source: string,
+  notOurSideSteps: readonly string[],
+  maxAttempts: number,
+  limit: number,
+): Promise<RetryableAutoRun[]> {
+  const excluded = sql.join(notOurSideSteps.map((s) => sql`${s}`), sql`, `);
+  return rowsOf<RetryableAutoRun>(
+    await db.execute(sql`
+      SELECT * FROM (
+        SELECT DISTINCT ON (c.id)
+          c.id AS "candidateId",
+          j.url AS url,
+          j.normalized_url AS "normalizedUrl",
+          j.status AS status,
+          coalesce(j.error_step, '') AS step,
+          j.updated_at AS "failedAt",
+          (SELECT count(*)::int FROM generation_jobs j2 WHERE j2.batch_id = c.id) AS attempts
+        FROM discovery_candidates c
+        JOIN generation_jobs j ON j.batch_id = c.id
+        WHERE c.source = ${source}
+          AND c.status = 'approved'
+          AND c.reviewed_by IS NULL
+        ORDER BY c.id, j.created_at DESC
+      ) latest
+      WHERE latest.status = 'failed'
+        AND latest.step NOT IN (${excluded}, 'cancelled')
+        AND latest.attempts < ${maxAttempts}
+        AND latest."normalizedUrl" IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM generation_jobs a
+          WHERE a.normalized_url = latest."normalizedUrl" AND a.status IN ('queued', 'running')
+        )
+      ORDER BY latest."failedAt" ASC
+      LIMIT ${limit}
+    `),
+  ).map((r) => ({ candidateId: r.candidateId, url: r.url, normalizedUrl: r.normalizedUrl, attempts: Number(r.attempts) }));
 }
 
 /** The longest-standing editor, who owns generations the backfill starts. */

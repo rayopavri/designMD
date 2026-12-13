@@ -52,6 +52,9 @@ const config: PoolConfig = {
   // generation_jobs rows in `running` forever. 10s is generous for a healthy
   // connect (<1s typical) while still letting watchdogs fire.
   connectionTimeoutMillis: 10_000,
+  // A query the pooler never answers fails after 60s instead of holding the
+  // function until its 300s limit (the way /admin/users hung on postgres-js).
+  query_timeout: 60_000,
   // Supabase requires TLS; skip for local. Encrypted without verifying the
   // certificate chain, as postgres-js `ssl: 'require'` did before.
   ssl: isLocalDb ? undefined : { rejectUnauthorized: false },

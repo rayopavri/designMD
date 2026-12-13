@@ -17,8 +17,17 @@
  *   - otherwise                 → approved, no reviewing editor, and a
  *                                 generation job whose batchId is the
  *                                 candidate id (see generator/economy-run.ts)
- * A winner whose Awwwards page can't be read (bot protection) is not
- * recorded, so a later day tries it again; three in a row end the run.
+ *   - its Awwwards page is gone (404/410)
+ *                               → rejected ('awwwards_page_missing')
+ * A winner whose Awwwards page can't be read (refused, a bot challenge, or no
+ * score on it) is not recorded, so a later day tries it again; three in a row
+ * end the run. Only a refusal switches the run to Firecrawl (paid).
+ *
+ * A winner whose generation failed on our side (not a site that blocks bots or
+ * is down) is started again on a later run, up to MAX_RUN_ATTEMPTS jobs, before
+ * the listing walk; re-runs count against the daily limit. Every start takes
+ * an advisory lock and re-counts, so two runs at once can't pass the limit,
+ * and a site with a generation still queued or running is never started again.
  *
  * The generation runs as an economy run: the companion uses the cheapest
  * Claude model, and a site that blocks bots fails at the scrape step without a
@@ -26,6 +35,7 @@
  * live only when it also clears the normal auto-publish bar (no lint errors,
  * quality score 70+), otherwise it waits in the editors' review queue.
  */
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { discoveryCandidates, generationJobs } from '@/lib/db/schema';
 import {
@@ -33,15 +43,19 @@ import {
   existingCandidateSourceIds,
   getSourceRunStatus,
   insertDecidedCandidate,
+  listRetryableAutoRuns,
   oldestEditorId,
   recordSourceRun,
+  type RetryableAutoRun,
 } from '@/lib/db/queries/discovery';
 import { dispatchReady } from '@/lib/generator/batch';
+import { NOT_OUR_SIDE } from '@/lib/generator/failure-alert';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
-import { BACKFILL_ERROR_STATUS, backfillAlertFor, sendBackfillAlert } from './backfill-alert';
+import { BACKFILL_BLOCKED_STATUS, backfillAlertFor, sendBackfillAlert } from './backfill-alert';
 import { screenCandidate } from './guardrail';
 import {
   AWWWARDS_MIN_SCORE,
+  AwwwardsFetchError,
   awwwardsListingUrl,
   cardToCandidate,
   createAwwwardsFetcher,
@@ -49,6 +63,7 @@ import {
   parseAwwwardsListing,
   parseAwwwardsScore,
   type AwwwardsCard,
+  type AwwwardsFetchFailure,
 } from './sources/awwwards';
 
 export const AWWWARDS_SOURCE = 'awwwards';
@@ -57,13 +72,22 @@ export const BACKFILL_DAILY_LIMIT = 10;
 /** How far back award dates reach. */
 export const BACKFILL_LOOKBACK_DAYS = 365;
 export const SCORE_BELOW_MIN_REASON = 'awwwards_score_below_min';
+export const PAGE_MISSING_REASON = 'awwwards_page_missing';
+/** Most generation jobs one winner gets (the first run plus re-runs). */
+export const MAX_RUN_ATTEMPTS = 3;
+/** Most failed winners re-queued per run. */
+const MAX_RETRIES_PER_RUN = 3;
 
-// Politeness and time limits for one run (the cron allows 300s).
+// Politeness and time limits for one run (the cron allows 300s; a Firecrawl
+// fetch can take 60s, so the budget leaves room for one after it runs out).
 const REQUEST_INTERVAL_MS = 3_000;
 const MAX_AWWWARDS_REQUESTS = 60;
-const MAX_LISTING_PAGES = 10;
-const RUN_BUDGET_MS = 230_000;
+// The request and time budgets stop the walk first; this only bounds it.
+const MAX_LISTING_PAGES = 30;
+const RUN_BUDGET_MS = 200_000;
 const MAX_CONSECUTIVE_UNREADABLE = 3;
+// Serialises starts across concurrent runs so the daily limit holds.
+const START_LOCK_KEY = 'awwwards-backfill-start';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -78,7 +102,9 @@ export type BackfillStop =
 
 export interface BackfillSummary {
   started: { url: string; score: number; jobId: string }[];
+  retried: { url: string; attempt: number; jobId: string }[];
   belowMin: number;
+  pageMissing: number;
   screenedOut: number;
   unreadable: number;
   alreadySeen: number;
@@ -101,10 +127,60 @@ export function startOfUtcDay(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
+/**
+ * What a listing page that couldn't be read means: a missing page, or a later
+ * page with no winners on it, is the end of the listing; a refusal, or page 1
+ * without winners (the layout may have changed), is a blocked run. Pure.
+ */
+export function listingFailureStop(kind: AwwwardsFetchFailure, page: number): BackfillStop {
+  if (kind === 'missing') return 'listing_end';
+  if (kind === 'no_content' && page > 1) return 'listing_end';
+  return 'awwwards_blocked';
+}
+
+function failureKind(err: unknown): AwwwardsFetchFailure {
+  return err instanceof AwwwardsFetchError ? err.kind : 'refused';
+}
+
 /** Whether a card is older than the backfill window (undated cards are not). Pure. */
 export function isBeforeWindow(card: Pick<AwwwardsCard, 'awardedAt'>, now: Date): boolean {
   if (!card.awardedAt) return false;
   return card.awardedAt.getTime() < now.getTime() - BACKFILL_LOOKBACK_DAYS * DAY_MS;
+}
+
+type StartResult = { kind: 'started'; jobId: string } | { kind: 'daily_limit' } | { kind: 'busy' } | { kind: 'exists' };
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Inside a start transaction: take the start lock, then check the daily limit
+ * and that no generation for this site is queued or running. Null means go.
+ */
+async function startGuard(tx: Tx, normalizedUrl: string, since: Date): Promise<StartResult | null> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${START_LOCK_KEY}))`);
+  if ((await countAutoStartedSince(AWWWARDS_SOURCE, since, tx)) >= BACKFILL_DAILY_LIMIT) {
+    return { kind: 'daily_limit' };
+  }
+  const active = await tx
+    .select({ id: generationJobs.id })
+    .from(generationJobs)
+    .where(and(eq(generationJobs.normalizedUrl, normalizedUrl), inArray(generationJobs.status, ['queued', 'running'])))
+    .limit(1);
+  return active.length > 0 ? { kind: 'busy' } : null;
+}
+
+function economyJob(url: string, normalizedUrl: string, ownerId: string, candidateId: string) {
+  return {
+    url,
+    normalizedUrl,
+    sourceType: 'url',
+    status: 'queued' as const,
+    currentStep: 'queued',
+    userId: ownerId,
+    autoPublish: true,
+    // Marks the job as an economy run (generator/economy-run.ts).
+    batchId: candidateId,
+  };
 }
 
 /**
@@ -117,9 +193,12 @@ async function approveAndQueue(
   screen: { normalizedUrl: string; fingerprint: string },
   ownerId: string,
   now: Date,
-): Promise<string | null> {
+  since: Date,
+): Promise<StartResult> {
   const raw = cardToCandidate(card, score);
   return db.transaction(async (tx) => {
+    const blocked = await startGuard(tx, screen.normalizedUrl, since);
+    if (blocked) return blocked;
     const [candidate] = await tx
       .insert(discoveryCandidates)
       .values({
@@ -136,22 +215,25 @@ async function approveAndQueue(
       })
       .onConflictDoNothing({ target: [discoveryCandidates.source, discoveryCandidates.sourceId] })
       .returning({ id: discoveryCandidates.id });
-    if (!candidate) return null;
+    if (!candidate) return { kind: 'exists' };
     const [job] = await tx
       .insert(generationJobs)
-      .values({
-        url: card.siteUrl,
-        normalizedUrl: screen.normalizedUrl,
-        sourceType: 'url',
-        status: 'queued',
-        currentStep: 'queued',
-        userId: ownerId,
-        autoPublish: true,
-        // Marks the job as an economy run (generator/economy-run.ts).
-        batchId: candidate.id,
-      })
+      .values(economyJob(card.siteUrl, screen.normalizedUrl, ownerId, candidate.id))
       .returning({ id: generationJobs.id });
-    return job?.id ?? null;
+    return job ? { kind: 'started', jobId: job.id } : { kind: 'exists' };
+  });
+}
+
+/** Start one more generation for a winner whose last one failed on our side. */
+async function requeue(run: RetryableAutoRun, ownerId: string, since: Date): Promise<StartResult> {
+  return db.transaction(async (tx) => {
+    const blocked = await startGuard(tx, run.normalizedUrl, since);
+    if (blocked) return blocked;
+    const [job] = await tx
+      .insert(generationJobs)
+      .values(economyJob(run.url, run.normalizedUrl, ownerId, run.candidateId))
+      .returning({ id: generationJobs.id });
+    return job ? { kind: 'started', jobId: job.id } : { kind: 'exists' };
   });
 }
 
@@ -159,7 +241,9 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
   const startedAt = Date.now();
   const summary: BackfillSummary = {
     started: [],
+    retried: [],
     belowMin: 0,
+    pageMissing: 0,
     screenedOut: 0,
     unreadable: 0,
     alreadySeen: 0,
@@ -180,6 +264,23 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
     console.error('[awwwards-backfill] no editor exists to own its generations; started nothing');
     await sendBackfillAlert('no_editor');
     return summary;
+  }
+
+  // Winners whose last run failed on our side go first, a few per run.
+  const retries = await listRetryableAutoRuns(AWWWARDS_SOURCE, NOT_OUR_SIDE, MAX_RUN_ATTEMPTS, MAX_RETRIES_PER_RUN);
+  for (const run of retries) {
+    const result = await requeue(run, ownerId, since);
+    if (result.kind === 'daily_limit') {
+      remaining = 0;
+      break;
+    }
+    if (result.kind !== 'started') continue;
+    summary.retried.push({ url: run.url, attempt: run.attempts + 1, jobId: result.jobId });
+    remaining -= 1;
+  }
+  if (remaining <= 0) {
+    summary.stoppedBecause = 'daily_limit';
+    return finishRun(summary);
   }
 
   const fetcher = createAwwwardsFetcher({ minIntervalMs: REQUEST_INTERVAL_MS });
@@ -203,7 +304,7 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
         listing = await fetcher.get(awwwardsListingUrl(page), isAwwwardsListing);
       } catch (err) {
         console.warn(`[awwwards-backfill] listing page ${page} unavailable:`, safeDiagnosticErrorDetail(err));
-        summary.stoppedBecause = 'awwwards_blocked';
+        summary.stoppedBecause = listingFailureStop(failureKind(err), page);
         break;
       }
       const cards = parseAwwwardsListing(listing);
@@ -232,12 +333,27 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
         }
 
         let score: number | null = null;
+        let failure: AwwwardsFetchFailure | null = null;
         try {
           score = parseAwwwardsScore(
             await fetcher.get(card.awwwardsUrl, (html) => parseAwwwardsScore(html) != null),
           );
         } catch (err) {
+          failure = failureKind(err);
           console.warn(`[awwwards-backfill] score unavailable for ${card.slug}:`, safeDiagnosticErrorDetail(err));
+        }
+        if (failure === 'missing') {
+          // Awwwards answered: the page is gone. Record it so it isn't fetched again.
+          await insertDecidedCandidate({
+            source: AWWWARDS_SOURCE,
+            ...cardToCandidate(card, null),
+            status: 'rejected',
+            rejectedReason: PAGE_MISSING_REASON,
+            decidedAt: now,
+          });
+          summary.pageMissing += 1;
+          unreadableInRow = 0;
+          continue;
         }
         if (score == null) {
           summary.unreadable += 1;
@@ -276,18 +392,15 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
           continue;
         }
 
-        // Re-count right before starting, in case another run started some.
-        remaining = Math.min(
-          remaining,
-          BACKFILL_DAILY_LIMIT - (await countAutoStartedSince(AWWWARDS_SOURCE, since)),
-        );
-        if (remaining <= 0) {
+        // The start re-counts under a lock, in case another run started some.
+        const result = await approveAndQueue(card, score, screen, ownerId, now, since);
+        if (result.kind === 'daily_limit') {
           summary.stoppedBecause = 'daily_limit';
           break pages;
         }
-        const jobId = await approveAndQueue(card, score, screen, ownerId, now);
-        if (!jobId) continue;
-        summary.started.push({ url: card.siteUrl, score, jobId });
+        // 'busy': a generation for this site is in progress; a later day decides.
+        if (result.kind !== 'started') continue;
+        summary.started.push({ url: card.siteUrl, score, jobId: result.jobId });
         remaining -= 1;
         if (remaining <= 0) {
           summary.stoppedBecause = 'daily_limit';
@@ -300,7 +413,12 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
     summary.viaFirecrawl = fetcher.viaFirecrawl;
   }
 
-  if (summary.started.length > 0) {
+  return finishRun(summary);
+}
+
+/** Dispatch what the run started, record it, alert if needed, and log. */
+async function finishRun(summary: BackfillSummary): Promise<BackfillSummary> {
+  if (summary.started.length + summary.retried.length > 0) {
     // The rows are durable; if dispatch fails the supervisor cron starts them.
     await dispatchReady().catch((err: unknown) => {
       console.error('[awwwards-backfill] dispatch failed (supervisor will recover):', safeDiagnosticErrorDetail(err));
@@ -310,17 +428,18 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
   // Read before recordSourceRun overwrites it: two blocked runs in a row alert.
   const previousStatus = await getSourceRunStatus(AWWWARDS_SOURCE).catch(() => null);
   await recordSourceRun(AWWWARDS_SOURCE, {
-    lastRunStatus: blocked ? BACKFILL_ERROR_STATUS : 'ok',
-    itemsFound: summary.started.length + summary.belowMin + summary.screenedOut,
-    errors: summary.stoppedBecause === 'awwwards_blocked' ? 'Awwwards pages could not be read' : null,
+    lastRunStatus: blocked ? BACKFILL_BLOCKED_STATUS : 'ok',
+    itemsFound: summary.started.length + summary.belowMin + summary.screenedOut + summary.pageMissing,
+    errors: blocked ? 'Awwwards pages could not be read' : null,
   }).catch(() => {
     /* best-effort bookkeeping */
   });
   const alert = backfillAlertFor(blocked ? 'blocked' : 'ok', previousStatus);
   if (alert) await sendBackfillAlert(alert);
   console.info(
-    `[awwwards-backfill] started ${summary.started.length}, below ${AWWWARDS_MIN_SCORE} ${summary.belowMin}, ` +
-      `screened out ${summary.screenedOut}, unreadable ${summary.unreadable}, ` +
+    `[awwwards-backfill] started ${summary.started.length}, re-ran ${summary.retried.length}, ` +
+      `below ${AWWWARDS_MIN_SCORE} ${summary.belowMin}, screened out ${summary.screenedOut}, ` +
+      `page missing ${summary.pageMissing}, unreadable ${summary.unreadable}, ` +
       `${summary.awwwardsRequests} Awwwards requests${summary.viaFirecrawl ? ' (via Firecrawl)' : ''}, ` +
       `stopped: ${summary.stoppedBecause}`,
   );

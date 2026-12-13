@@ -45,7 +45,7 @@ Only Vercel is on a paid tier (Pro, for the raised function limits); everything 
 
 ### Drizzle ORM
 - Type-safe SQL. Schema lives at `src/lib/db/schema.ts` — 17 tables, 7 enums, 7 triggers.
-- Driver: node-postgres (`pg`) through `drizzle-orm/node-postgres`, against the Supabase transaction pooler (port 6543). A pg client never pipelines, so the pooler never sees two queries in flight on one connection; postgres-js did, and hung requests (see AGENTS.md). One-off scripts in `scripts/` still use postgres-js.
+- Driver: node-postgres (`pg`) through `drizzle-orm/node-postgres`, against the Supabase transaction pooler (port 6543). A pg client never pipelines, so the pooler never sees two queries in flight on one connection; postgres-js did, and hung requests (see AGENTS.md). A query the pooler never answers fails after 60s (`query_timeout`). One-off scripts in `scripts/` still use postgres-js.
 - `@neondatabase/serverless` is not a declared runtime dependency; it remains in the lockfile only through Drizzle's optional peer graph.
 
 ### Zod
@@ -244,7 +244,11 @@ generations per UTC day of Awwwards Sites of the Day from the past year that
 score 7.40 / 10 or more, newest first, as economy runs (Claude Haiku 5.5
 companion, no paid proxy retry on bot-blocked sites). At about 4 Firecrawl
 credits a site that is up to ~1,200 credits a month, over Firecrawl's free
-1,000. A failed run, or two blocked runs in a row, emails `ALERT_EMAIL`.
+1,000. A winner whose run failed on our side is started again on a later
+day (at most 3 runs each, counted in the daily limit). Awwwards pages are
+fetched directly; only a refusal (403/429/5xx, a bot challenge, a timeout)
+switches the run to Firecrawl, at 1 credit a page. A failed run, or two
+blocked runs in a row, emails `ALERT_EMAIL`.
 
 ---
 

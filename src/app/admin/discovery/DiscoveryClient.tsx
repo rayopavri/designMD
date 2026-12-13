@@ -74,6 +74,8 @@ const REASON_LABEL: Record<string, string> = {
   classifier_unsafe: "Classifier: not safe to feature",
   classifier_irrelevant: "Classifier: not a product site",
   editor_rejected: "Rejected by an editor",
+  awwwards_score_below_min: "Awwwards score below 7.40",
+  awwwards_page_missing: "Awwwards page no longer exists",
 };
 
 const fmtDate = (iso: string) =>
@@ -193,7 +195,7 @@ export function DiscoveryClient({
           {sources
             .map(
               (s) =>
-                `${SOURCE_LABEL[s.source] ?? s.source}: last run ${fmtDate(s.lastRunAt)}, ${s.itemsFound} found${s.lastRunStatus === "error" ? " (failed)" : ""}`,
+                `${SOURCE_LABEL[s.source] ?? s.source}: last run ${fmtDate(s.lastRunAt)}, ${s.itemsFound} found${s.lastRunStatus === "error" ? " (failed)" : s.lastRunStatus === "blocked" ? " (blocked)" : ""}`,
             )
             .join(" · ")}
         </p>
