@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-13** (extraction sees a full-page, phone and pricing-page screenshot)
+> Last updated: **2026-12-13** (business profile on every design; search by business type and industry)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-13** - Business profile: extraction records business type, industry, niche, offerings, features, pricing and keywords from the page copy; /api/search filters by ?type= and ?industry=; llms.txt, /raw and the detail page show it; backfill script for older bundles (be2c638)
 - [x] **2026-12-13** - Extraction gets more views: full-page homepage screenshot (sliced below the fold), phone screenshot, one subpage screenshot (pricing first); benchmark Jev flat (86 -> 85 median), +1.3 Firecrawl credits a site (3b917ae)
 - [x] **2026-12-13** - Screenshot gate: pipeline capture waits for the page to settle; Jev checks it is the real page; one frames capture + Gemini Flash-Lite pick when not; doubtful screenshots never auto-publish (12473e0)
 - [x] **2026-12-13** - Admin Re-capture wait option: "until the page settles" (load, fonts, intro animations, loader screens; 15s cap) or a fixed 5/10/20s wait (2a9c691)
