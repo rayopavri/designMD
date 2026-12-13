@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-12** (Phase 2 discovery pipeline live: GitHub source, Haiku classifier, weekly cron, /admin/discovery; B-5 email templates)
+> Last updated: **2026-12-13** (Awwwards daily backfill on pg; admin Re-capture can wait for the page to settle)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-13** - Admin Re-capture wait option: "until the page settles" (load, fonts, intro animations, loader screens; 15s cap) or a fixed 5/10/20s wait (2a9c691)
 - [x] **2026-12-12** - Phase 2 discovery live (GitHub source, Haiku classifier, weekly cron, /admin/discovery), B-5 transactional emails, and Firebase error codes in sign-in-link logs (6bfb9cf)
 - **2026-12-12 — Phase 2 discovery + B-5 emails + sign-in diagnostics:** GitHub source (keyless repo search, homepage as the candidate URL), Haiku classifier and worker, weekly `/api/cron/discover`, `/admin/discovery` review page with Generate/Reject, transactional emails (welcome, approved, rejected, weekly discovery summary). `/api/auth/email-link` now logs Firebase's error code (e.g. `auth/unauthorized-continue-uri`), so the 4 unexplained `generateSignInWithEmailLink` failures on 2026-12-11/12 show their cause next time; the client already falls back to Firebase's own email on that error.
 
