@@ -21,15 +21,20 @@ const options: postgres.Options<Record<string, never>> & { max_pipeline: number 
   // PgBouncer transaction-pool mode (Supabase pooler on port 6543) does not
   // support prepared statements — disable them to avoid runtime errors.
   prepare: !env.DATABASE_URL.includes(':6543'),
-  // One query at a time per connection. By default postgres-js sends a new
-  // query down a busy connection without waiting for the previous answer
-  // (pipelining) once every connection is in use. Supabase's transaction
-  // pooler stops answering a connection that gets four or more such queries
-  // (supabase/supavisor#1239), and with no reply the request waits out the
-  // 300s function limit. /admin/users runs ~14 queries at once and hung this
-  // way, taking the instance's pool with it. 0 makes extra queries wait for a
-  // free connection instead. Do not raise it while on the pooler.
-  max_pipeline: 0,
+  // At most two queries in flight per connection. By default postgres-js
+  // sends up to 100 queries down a busy connection without waiting for the
+  // previous answers (pipelining) once every connection is in use. Supabase's
+  // transaction pooler stops answering a connection that gets four or more
+  // such queries (supabase/supavisor#1239), and with no reply the request
+  // waits out the 300s function limit. /admin/users runs ~14 queries at once
+  // and hung this way, taking the instance's pool with it.
+  //
+  // Never set this to 0: postgres-js only reserves a connection for
+  // sql.begin() (db.transaction) when the BEGIN fits under this limit, so 0
+  // makes every transaction fail with UNSAFE_TRANSACTION and leaves the
+  // connection inside an open transaction, where later writes are silently
+  // rolled back (2026-12-13 incident). Do not raise it past 2 on the pooler.
+  max_pipeline: 1,
   // Supabase requires TLS; skip for local.
   ssl: isLocalDb ? undefined : 'require',
 };
