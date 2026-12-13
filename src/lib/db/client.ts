@@ -21,20 +21,21 @@ const options: postgres.Options<Record<string, never>> & { max_pipeline: number 
   // PgBouncer transaction-pool mode (Supabase pooler on port 6543) does not
   // support prepared statements — disable them to avoid runtime errors.
   prepare: !env.DATABASE_URL.includes(':6543'),
-  // At most two queries in flight per connection. By default postgres-js
-  // sends up to 100 queries down a busy connection without waiting for the
-  // previous answers (pipelining) once every connection is in use. Supabase's
-  // transaction pooler stops answering a connection that gets four or more
-  // such queries (supabase/supavisor#1239), and with no reply the request
-  // waits out the 300s function limit. /admin/users runs ~14 queries at once
-  // and hung this way, taking the instance's pool with it.
+  // One query at a time per connection. By default postgres-js sends up to
+  // 100 queries down a busy connection without waiting for the previous
+  // answers (pipelining) once every connection is in use. Supabase's
+  // transaction pooler stops answering such a connection (supabase/supavisor
+  // #1239), and with no reply the request waits out the 300s function limit.
+  // /admin/users runs ~14 queries at once and hung this way, taking the
+  // instance's pool with it; it hung again with 1 (two in flight).
   //
-  // Never set this to 0: postgres-js only reserves a connection for
-  // sql.begin() (db.transaction) when the BEGIN fits under this limit, so 0
-  // makes every transaction fail with UNSAFE_TRANSACTION and leaves the
-  // connection inside an open transaction, where later writes are silently
-  // rolled back (2026-12-13 incident). Do not raise it past 2 on the pooler.
-  max_pipeline: 1,
+  // 0 needs patches/postgres@3.4.9.patch: unpatched postgres-js only reserves
+  // a connection for sql.begin() (db.transaction) when the BEGIN fits under
+  // this limit, so with 0 every transaction failed with UNSAFE_TRANSACTION and
+  // left the connection inside an open transaction whose later writes were
+  // rolled back (2026-12-13 incident). Re-check that patch when upgrading
+  // postgres; `pnpm db:check` fails without it.
+  max_pipeline: 0,
   // Supabase requires TLS; skip for local.
   ssl: isLocalDb ? undefined : 'require',
 };

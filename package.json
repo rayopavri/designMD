@@ -122,6 +122,9 @@
       "brace-expansion@>=2.0.0 <2.1.6": "^2.1.6",
       "source-map-js": "^1.2.2",
       "re2js": "^2.8.7"
+    },
+    "patchedDependencies": {
+      "postgres@3.4.9": "patches/postgres@3.4.9.patch"
     }
   },
   "engines": {
