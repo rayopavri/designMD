@@ -2,8 +2,10 @@
  * POST /api/admin/bundles/[slug]/screenshot
  *
  * Two modes, selected by Content-Type:
- *   application/json  { action: "recapture" } — re-scrapes the source URL via
- *                     Firecrawl and replaces the stored screenshot.
+ *   application/json  { action: "recapture", wait? } — re-scrapes the source URL
+ *                     via Firecrawl and replaces the stored screenshot. `wait`
+ *                     ('standard' | 'settle' | '5' | '10' | '20') delays the
+ *                     capture for pages with a loader or entrance animation.
  *   multipart/form-data  file field           — accepts an uploaded image,
  *                     normalizes it to 1200×750 WebP, and stores it directly.
  *
@@ -18,6 +20,7 @@ import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { env } from '@/lib/env';
 import { scrapeScreenshot } from '@/lib/ai/firecrawl';
+import { parseScreenshotWait } from '@/lib/ai/screenshot-wait';
 import { captureAndStoreScreenshot } from '@/lib/storage/screenshots';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { readValidatedImageUpload } from '@/lib/security/image-upload';
@@ -99,9 +102,9 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   // ── Recapture mode ───────────────────────────────────────────
-  let body: { action?: string };
+  let body: { action?: string; wait?: unknown };
   try {
-    body = (await req.json()) as { action?: string };
+    body = (await req.json()) as { action?: string; wait?: unknown };
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
@@ -119,7 +122,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
 
   let screenshotUrl: string;
   try {
-    screenshotUrl = await scrapeScreenshot(bundle.sourceUrl);
+    screenshotUrl = await scrapeScreenshot(bundle.sourceUrl, parseScreenshotWait(body.wait));
   } catch (err) {
     console.error('[admin screenshot recapture] scrape failed:', safeDiagnosticErrorDetail(err));
     return NextResponse.json({ error: 'screenshot_recapture_failed' }, { status: 502 });

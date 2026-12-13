@@ -20,6 +20,7 @@ import { env } from '@/lib/env';
 import { extractBrandLogoUrl } from './logo-extract';
 import { MEASURE_PAGE_SCRIPT, parseMeasurement, type PageMeasurement } from '@/lib/generator/measure-page';
 import { perf } from '@/lib/generator/perf-log';
+import { screenshotWaitMaxMs, settleScript, type ScreenshotWait } from './screenshot-wait';
 import { safeDiagnosticErrorDetail, safeDiagnosticUrl } from '@/lib/security/diagnostics';
 
 /**
@@ -745,23 +746,42 @@ export async function scrapeUrl(
   return result;
 }
 
+/** The actions for a screenshot-only capture with the chosen wait. */
+export function screenshotActions(wait: ScreenshotWait): ActionOption[] {
+  if (wait === 'standard') return PREP_ACTIONS;
+  const settle: ActionOption =
+    wait === 'settle'
+      ? { type: 'executeJavascript', script: settleScript() }
+      : { type: 'wait', milliseconds: screenshotWaitMaxMs(wait) };
+  // Wait first, then dismiss: cookie banners and popups often appear late.
+  return [
+    settle,
+    { type: 'press', key: 'Escape' },
+    { type: 'executeJavascript', script: DISMISS_OVERLAYS },
+    { type: 'wait', milliseconds: 600 },
+  ];
+}
+
 /**
  * Minimal screenshot-only scrape. Used by the admin recapture action where
  * markdown/branding/html are not needed — skipping them cuts latency by ~50%
  * and avoids the branding extractor stalling on sites that block headless JS.
- * Returns the short-lived Firecrawl screenshot URL, or throws on failure.
+ * `wait` delays the capture for pages with a loader or entrance animation
+ * (screenshot-wait.ts). Returns the short-lived Firecrawl screenshot URL, or
+ * throws on failure.
  */
-export async function scrapeScreenshot(url: string): Promise<string> {
+export async function scrapeScreenshot(url: string, wait: ScreenshotWait = 'standard'): Promise<string> {
+  const extraMs = screenshotWaitMaxMs(wait);
   const doc = await withClientTimeout(
     () =>
       client().scrape(url, {
         formats: [SCREENSHOT_FORMAT],
-        actions: PREP_ACTIONS,
+        actions: screenshotActions(wait),
         waitFor: 1_000,
-        timeout: 30_000,
+        timeout: 45_000 + extraMs,
         blockAds: true,
       }),
-    38_000,
+    55_000 + extraMs,
     `firecrawl screenshot(${url})`,
   );
   const shot = doc.screenshot;

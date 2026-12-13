@@ -21,6 +21,12 @@ import {
 } from "@/lib/ui-data/tokens";
 import { StatusPill } from "./StatusPill";
 import type { ActionState, Category, DetailRow, EditFormState } from "./types";
+import {
+  parseScreenshotWait,
+  SCREENSHOT_WAIT_LABELS,
+  SCREENSHOT_WAITS,
+  type ScreenshotWait,
+} from "@/lib/ai/screenshot-wait";
 
 export interface BundleEditFormProps {
   detail: DetailRow;
@@ -132,6 +138,7 @@ export function BundleEditForm({
   const [screenshotBusy, setScreenshotBusy] = useState<"recapture" | "upload" | null>(null);
   const [screenshotError, setScreenshotError] = useState<string | null>(null);
   const [screenshotSaved, setScreenshotSaved] = useState(false);
+  const [screenshotWait, setScreenshotWait] = useState<ScreenshotWait>("standard");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function markScreenshotSaved() {
@@ -146,7 +153,7 @@ export function BundleEditForm({
       const res = await fetch(`/api/admin/bundles/${detail.slug}/screenshot`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "recapture" }),
+        body: JSON.stringify({ action: "recapture", wait: screenshotWait }),
       });
       const body = (await res
         .json()
@@ -495,6 +502,23 @@ export function BundleEditForm({
           className="flex items-center gap-2 px-3 py-2 border-t"
           style={{ borderColor: BORDER }}
         >
+          {detail.sourceUrl && !detail.sourceUrl.startsWith("upload://") && (
+            <select
+              aria-label="How long to wait before the screenshot"
+              title="Pick a longer wait for sites with a loading screen or intro animation"
+              value={screenshotWait}
+              disabled={!!screenshotBusy}
+              onChange={(e) => setScreenshotWait(parseScreenshotWait(e.target.value))}
+              className="rounded px-2 py-1.5 text-[12px] border disabled:opacity-40"
+              style={{ color: INK, background: SURFACE_2, borderColor: BORDER }}
+            >
+              {SCREENSHOT_WAITS.map((w) => (
+                <option key={w} value={w}>
+                  {SCREENSHOT_WAIT_LABELS[w]}
+                </option>
+              ))}
+            </select>
+          )}
           {detail.sourceUrl && !detail.sourceUrl.startsWith("upload://") && (
             <button
               type="button"
