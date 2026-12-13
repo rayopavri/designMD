@@ -334,6 +334,9 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
         markdown: scrape.markdown,
         screenshotUrl: screenshotUsable ? scrape.screenshotUrl : null,
         screenshotImage,
+        // Further-down shots come from the first visit: when that one showed a
+        // loader or blank screen, so do they.
+        views: (scrape.views ?? []).filter((v) => !(screenshotCheck && v.kind === 'below-fold')),
         computed,
         measuredFacts: facts ? factsForExtraction(facts) : null,
         branding: scrape.branding,

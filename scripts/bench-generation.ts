@@ -80,7 +80,7 @@ interface SiteResult {
     authorThoughts?: number;
     authorOutput?: number;
   };
-  scrape?: { markdownChars: number; htmlChars: number; subpages: number; hasScreenshot: boolean; hasBranding: boolean };
+  scrape?: { markdownChars: number; htmlChars: number; subpages: number; hasScreenshot: boolean; hasBranding: boolean; views?: string };
   measured?: { present: boolean; ms?: number; chars?: number; absent?: number; mobileRows?: number; upgraded?: number; downgraded?: number };
   brand?: { colors: number; typography: number; components: number; spacing: number; rounded: number; motion: number };
   designMd?: { chars: number; sections: number; optional?: number };
@@ -167,6 +167,7 @@ async function runSite(url: string): Promise<SiteResult> {
       htmlChars: scrape.html?.length ?? 0,
       subpages: num(batch?.fields.pages) ?? 0,
       hasScreenshot: Boolean(scrape.screenshotUrl),
+      views: (scrape as { views?: Array<{ kind: string }> }).views?.map((v) => v.kind).join('+') ?? '',
       hasBranding: Boolean(scrape.branding),
     };
 
@@ -185,6 +186,8 @@ async function runSite(url: string): Promise<SiteResult> {
       description: scrape.description,
       markdown: scrape.markdown,
       screenshotUrl: scrape.screenshotUrl,
+      // Extra labelled screenshots (absent on older checkouts).
+      ...((scrape as { views?: Array<{ label: string; url: string }> }).views ? { views: (scrape as { views: Array<{ label: string; url: string }> }).views } : {}),
       computed,
       ...(facts && analysis ? { measuredFacts: analysis.factsForExtraction(facts) } : {}),
       branding: scrape.branding,

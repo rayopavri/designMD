@@ -787,6 +787,18 @@ PAGE PATTERNS — fill the pagePatterns object when the scraped structure is obs
   (media queries in computed styles, mobile-toggle nav, viewport meta). Example: "Mobile-
   first; nav collapses to a hamburger drawer below 768px."
 Omit the field entirely if the page is single-section or you cannot observe structure.
+
+MORE VIEWS — after the main screenshot (the first screen of the homepage at 1440px) you may
+get more screenshots, each preceded by a label: the homepage scrolled further down, the
+homepage on a phone, and one other page of the site (pricing, sign-up, product, docs…).
+- Use the scrolled views for sectionOrder (top to bottom, footer included), layoutNotes
+  (grids, column counts, section spacing, alternating backgrounds) and the components that
+  only appear lower down (feature cards, testimonials, logos, pricing cards, footer).
+- Use the phone view for responsiveNotes: how the nav, hero and grids change at phone width.
+- Use the other page for components the homepage lacks: forms and inputs, tables, plan
+  cards, tabs, code blocks, sidebars.
+- heroPattern describes the main screenshot only.
+- A value you only see in these views is "inferred" unless the measured facts or CSS back it.
 - Design styles drawn from this enum only: dark-mode, minimal, bold, playful, enterprise,
   accessible.
 - If you can't observe a section confidently (e.g. no shadows), say so in the prose
@@ -836,6 +848,10 @@ export interface GeminiExtractionInput {
   /** The screenshot, already downloaded (fetchScreenshotImage). Used instead of
    *  screenshotUrl so the worker downloads it once for every consumer. */
   screenshotImage?: ScreenshotImage | null;
+  /** More labelled screenshots: further down the homepage, at phone width, and
+   *  one other page (firecrawl.ts PageView). Each that downloads is sent after
+   *  the main screenshot; a failed one is skipped. */
+  views?: Array<{ label: string; url: string; slices?: boolean }>;
   computed: ComputedStyleSnapshot;
   /** Facts measured in the live browser (measure-analysis.ts factsForExtraction).
    *  The highest-confidence source when present. */
@@ -953,6 +969,13 @@ export async function extractBrandFromMarkdown(
         safeDiagnosticErrorDetail(err),
       );
     }
+  }
+  if (input.views?.length) {
+    const t0 = Date.now();
+    const viewParts = await Promise.all(input.views.slice(0, MAX_VIEWS).map(viewParts_));
+    const sent = viewParts.filter((v): v is Part[] => v !== null);
+    parts.push({ text: 'More views of the site:' }, ...sent.flat());
+    perf('extract.views', 'ok', Date.now() - t0, { asked: input.views.length, sent: sent.length });
   }
 
   if (openRouterEnabled()) {
@@ -1482,6 +1505,70 @@ async function imagePartFromBytes(image: ScreenshotImage): Promise<Part> {
       safeDiagnosticErrorDetail(err),
     );
     return { inlineData: { mimeType: image.mimeType, data: original.toString('base64') } };
+  }
+}
+
+const MAX_VIEWS = 5;
+const VIEW_WIDTH = 1024;
+const VIEW_MAX_HEIGHT = 1400;
+/** Full-page screenshots: the first screen (already in the main screenshot) is skipped. */
+const FIRST_SCREEN_PX = 900;
+const SLICE_PX = 1800;
+const MAX_SLICES = 3;
+
+/**
+ * Where to cut a full-page screenshot of `height` px: up to MAX_SLICES slices
+ * of SLICE_PX below the first screen, back to back on a short page and spread
+ * from just below the fold to the footer on a long one.
+ */
+export function sliceRanges(height: number): Array<{ top: number; height: number }> {
+  const rest = height - FIRST_SCREEN_PX;
+  if (rest < 200) return [];
+  if (rest <= SLICE_PX * MAX_SLICES) {
+    const out: Array<{ top: number; height: number }> = [];
+    for (let top = FIRST_SCREEN_PX; top < height - 100; top += SLICE_PX) {
+      out.push({ top, height: Math.min(SLICE_PX, height - top) });
+    }
+    return out;
+  }
+  const step = (rest - SLICE_PX) / (MAX_SLICES - 1);
+  return Array.from({ length: MAX_SLICES }, (_, i) => ({ top: Math.round(FIRST_SCREEN_PX + i * step), height: SLICE_PX }));
+}
+
+/** A labelled view as [label, image] parts (several for a full page); null when it can't be fetched. */
+async function viewParts_(view: { label: string; url: string; slices?: boolean }): Promise<Part[] | null> {
+  try {
+    const image = await fetchScreenshotImage(view.url);
+    if (!image) return null;
+    const sharpMod = (await import('sharp')).default;
+    const toJpeg = (img: import('sharp').Sharp) =>
+      img.resize({ width: VIEW_WIDTH, withoutEnlargement: true }).flatten({ background: '#ffffff' }).jpeg({ quality: 80 }).toBuffer();
+    const part = (label: string, jpeg: Buffer): Part[] => [
+      { text: `${label}:` },
+      { inlineData: { mimeType: 'image/jpeg', data: jpeg.toString('base64') } },
+    ];
+    const meta = await sharpMod(Buffer.from(image.bytes)).metadata();
+    const width = meta.width ?? 0;
+    const height = meta.height ?? 0;
+    if (!width || !height) return null;
+    if (view.slices) {
+      const scale = width > 1440 ? width / 1440 : 1;
+      const ranges = sliceRanges(Math.round(height / scale));
+      if (ranges.length === 0) return null;
+      const out: Part[] = [];
+      for (const r of ranges) {
+        const top = Math.round(r.top * scale);
+        const h = Math.min(Math.round(r.height * scale), height - top);
+        const jpeg = await toJpeg(sharpMod(Buffer.from(image.bytes)).extract({ left: 0, top, width, height: h }));
+        out.push(...part(`${view.label}, ${r.top}–${r.top + r.height}px from the top of ${Math.round(height / scale)}px`, jpeg));
+      }
+      return out;
+    }
+    const h = Math.min(height, Math.round((VIEW_MAX_HEIGHT * width) / Math.min(width, VIEW_WIDTH)));
+    return part(view.label, await toJpeg(sharpMod(Buffer.from(image.bytes)).extract({ left: 0, top: 0, width, height: h })));
+  } catch (err) {
+    console.warn('[gemini] skipped a view:', safeDiagnosticErrorDetail(err));
+    return null;
   }
 }
 

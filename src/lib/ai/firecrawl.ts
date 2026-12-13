@@ -93,6 +93,18 @@ export interface ScrapeResult {
   /** The same measurement at phone width (scrapeUrlSmart's mobile pass). Null when
    *  it failed, timed out or did not run at a phone-sized viewport. */
   mobileMeasured?: PageMeasurement | null;
+  /** Extra views for the vision model, besides the first-screen screenshot:
+   *  the homepage further down, at phone width, and one other page. */
+  views?: PageView[];
+}
+
+export interface PageView {
+  kind: 'below-fold' | 'phone' | 'subpage';
+  /** Short label the model sees before the image. */
+  label: string;
+  url: string;
+  /** A full-page screenshot: extraction sends slices below the first screen. */
+  slices?: boolean;
 }
 
 const MAX_MARKDOWN_CHARS = 80_000; // ~20k tokens; Gemini Flash handles plenty more, but we cap for cost/safety
@@ -251,27 +263,35 @@ export async function scrapeUrlSmart(url: string, opts?: SmartScrapeOptions): Pr
   // two (its own client timeout caps that). It never fails the run.
   const mobile = scrapeMobileMeasurement(url);
   const desktop = await scrapeUrlSmartDesktop(url, opts);
-  return { ...desktop, mobileMeasured: await mobile };
+  const phone = await mobile;
+  const views = [
+    ...(desktop.views ?? []),
+    ...(phone?.screenshotUrl ? [{ kind: 'phone' as const, label: 'The homepage on a phone, 390px wide', url: phone.screenshotUrl }] : []),
+  ];
+  return { ...desktop, mobileMeasured: phone?.measured ?? null, views };
 }
 
 /** Widest viewport we accept as a phone measurement. */
 const MAX_MOBILE_VIEWPORT = 600;
 const MOBILE_TIMEOUT_MS = 30_000 + SETTLE_MAX_MS;
-const MOBILE_VIEWPORT_FORMAT: FormatOption = { type: 'screenshot', viewport: { width: 390, height: 844 }, quality: 50 };
+const MOBILE_VIEWPORT_FORMAT: FormatOption = { type: 'screenshot', viewport: { width: 390, height: 844 }, quality: 75 };
 
 /**
  * Runs the measurement script once more with Firecrawl's mobile emulation
- * (markdown only: no screenshot or branding), for the Responsive section's
- * desktop-vs-phone comparison. Returns null on any failure.
+ * (no branding), for the Responsive section's desktop-vs-phone comparison;
+ * the phone screenshot goes to the vision model. Null on any failure or when
+ * the page did not render at phone width.
  */
-export async function scrapeMobileMeasurement(url: string): Promise<PageMeasurement | null> {
+export async function scrapeMobileMeasurement(
+  url: string,
+): Promise<{ measured: PageMeasurement; screenshotUrl: string | null } | null> {
   const start = Date.now();
   try {
     const doc: Document = await withClientTimeout(
       () =>
         client().scrape(url, {
-          // The screenshot is not kept: its viewport is what sets the page
-          // width, since the mobile flag alone leaves some sites at 1440px.
+          // The screenshot's viewport is what sets the page width, since the
+          // mobile flag alone leaves some sites at 1440px.
           formats: ['markdown', MOBILE_VIEWPORT_FORMAT],
           onlyMainContent: true,
           waitFor: 1_000,
@@ -292,8 +312,8 @@ export async function scrapeMobileMeasurement(url: string): Promise<PageMeasurem
       perf('scrape.mobile', 'skip', Date.now() - start, { width });
       return null;
     }
-    perf('scrape.mobile', 'ok', Date.now() - start, { width });
-    return measured;
+    perf('scrape.mobile', 'ok', Date.now() - start, { width, screenshot: Boolean(doc.screenshot) });
+    return { measured, screenshotUrl: doc.screenshot ?? null };
   } catch (err) {
     perf('scrape.mobile', 'err', Date.now() - start, { error: safeDiagnosticErrorDetail(err) });
     return null;
@@ -399,6 +419,13 @@ async function scrapeUrlSmartDesktop(url: string, opts?: SmartScrapeOptions): Pr
   // let the SDK stop at 18s, and keep the 20s wrapper as a backstop.
   const typeByPath = new Map(picked.map((p) => [new URL(p.url).pathname.replace(/\/$/, ''), p.type]));
   let subpages: Array<{ type: string; path: string; markdown: string }> = [];
+  // One other page is also screenshotted for the vision model, alongside the
+  // batch (one more concurrent scrape, still within Hobby's 5).
+  const subpageShot = captureSubpageView(picked);
+  const withShot = async (result: ScrapeResult): Promise<ScrapeResult> => {
+    const view = await subpageShot;
+    return view ? { ...result, views: [...(result.views ?? []), view] } : result;
+  };
   const batchStart = Date.now();
   try {
     const batch = await withClientTimeout(
@@ -438,15 +465,60 @@ async function scrapeUrlSmartDesktop(url: string, opts?: SmartScrapeOptions): Pr
     console.warn(
       `[firecrawl] batchScrape enrichment skipped for ${safeDiagnosticUrl(url)}: ${safeDiagnosticErrorDetail(err)}`,
     );
-    return primary;
+    return withShot(primary);
   }
 
-  if (subpages.length === 0) return primary;
+  if (subpages.length === 0) return withShot(primary);
 
   // Step 4: Merge within the page text budget so every page reaches the models.
   const merged = mergePageText(primary.markdown, subpages);
   perf('scrape.merge', 'ok', 0, { chars: merged.length, pages: subpages.length });
-  return { ...primary, markdown: merged };
+  return withShot({ ...primary, markdown: merged });
+}
+
+/** Page types worth a screenshot, most useful first: they show components the homepage rarely has. */
+export const SUBPAGE_SHOT_ORDER: SubpageType[] = ['pricing', 'signup', 'product', 'docs', 'brand', 'article'];
+const SUBPAGE_SHOT_TIMEOUT_MS = 20_000;
+const SUBPAGE_LABELS: Record<SubpageType, string> = {
+  pricing: 'The pricing page',
+  signup: 'The sign-up or log-in page',
+  product: 'A product or feature page',
+  docs: 'A documentation page',
+  brand: 'The brand, press or design page',
+  article: 'An article or blog page',
+};
+
+/** Screenshot of the most useful picked subpage, or null. Never throws. */
+async function captureSubpageView(picked: Array<{ url: string; type: SubpageType }>): Promise<PageView | null> {
+  const page = SUBPAGE_SHOT_ORDER.map((t) => picked.find((p) => p.type === t)).find(Boolean);
+  if (!page) return null;
+  const t0 = Date.now();
+  try {
+    const doc: Document = await withClientTimeout(
+      () =>
+        client().scrape(page.url, {
+          formats: [SCREENSHOT_FORMAT],
+          waitFor: 500,
+          timeout: SUBPAGE_SHOT_TIMEOUT_MS,
+          blockAds: true,
+          actions: [{ type: 'executeJavascript', script: settleScript(8_000) }, ...PREP_ACTIONS.slice(1)],
+        }),
+      SUBPAGE_SHOT_TIMEOUT_MS + 4_000,
+      `firecrawl subpage screenshot(${page.url})`,
+    );
+    perf('scrape.subpage-shot', doc.screenshot ? 'ok' : 'err', Date.now() - t0, { type: page.type });
+    if (!doc.screenshot) return null;
+    let path = page.url;
+    try {
+      path = new URL(page.url).pathname;
+    } catch {
+      // keep the URL
+    }
+    return { kind: 'subpage', label: `${SUBPAGE_LABELS[page.type]} (${path})`, url: doc.screenshot };
+  } catch (err) {
+    perf('scrape.subpage-shot', 'err', Date.now() - t0, { type: page.type, error: safeDiagnosticErrorDetail(err) });
+    return null;
+  }
 }
 
 // ─── Screenshot capture config ───────────────────────────────
@@ -508,6 +580,24 @@ const CAPTURE_ACTIONS: ActionOption[] = [
   ...PREP_ACTIONS.slice(1),
   { type: 'executeJavascript', script: MEASURE_PAGE_SCRIPT },
 ];
+
+// Firecrawl's browser lays the page out in a very tall window (innerHeight
+// 100000), so scrolling moves nothing. One full-page screenshot, taken after
+// the measurement, shows everything below the first screen; extraction cuts
+// it into a few slices (gemini.ts). The main screenshot (the screenshot
+// format) is still taken last, at 1440×900.
+const DESKTOP_CAPTURE_ACTIONS: ActionOption[] = [
+  ...CAPTURE_ACTIONS,
+  { type: 'screenshot', fullPage: true, viewport: { width: 1440, height: 900 }, quality: 70 },
+];
+/** Time the full-page screenshot adds to a capture. */
+const FULL_PAGE_SHOT_MS = 5_000;
+
+/** The full-page screenshot as a view the extraction cuts into slices. */
+export function fullPageView(screenshots: string[] | undefined): PageView[] {
+  const url = screenshots?.[0];
+  return url ? [{ kind: 'below-fold', label: 'The homepage further down', url, slices: true }] : [];
+}
 
 // ─── Soft-block / anti-bot detection ─────────────────────────
 //
@@ -648,8 +738,8 @@ export async function scrapeUrl(
   const richOpts = {
     formats: primaryFormats,
     waitFor: 1_000,
-    timeout: 40_000 + SETTLE_MAX_MS,
-    actions: CAPTURE_ACTIONS,
+    timeout: 40_000 + SETTLE_MAX_MS + FULL_PAGE_SHOT_MS,
+    actions: DESKTOP_CAPTURE_ACTIONS,
   };
 
   let result: ScrapeResult;
@@ -685,7 +775,7 @@ export async function scrapeUrl(
         `[firecrawl] ${safeDiagnosticUrl(url)} looks bot-blocked (${scrapeFailureDetail(err)}); retrying with enhanced proxy.`,
       );
       try {
-        result = await scrapeUrlOnce(url, { ...richOpts, timeout: 45_000 + SETTLE_MAX_MS, proxy: 'enhanced' });
+        result = await scrapeUrlOnce(url, { ...richOpts, timeout: 45_000 + SETTLE_MAX_MS + FULL_PAGE_SHOT_MS, proxy: 'enhanced' });
         escalated = true;
       } catch (enhancedErr) {
         console.warn(
@@ -732,7 +822,7 @@ export async function scrapeUrl(
         `[firecrawl] ${safeDiagnosticUrl(url)} returned a soft-block/challenge page; retrying with enhanced proxy.`,
       );
       try {
-        result = await scrapeUrlOnce(url, { ...richOpts, timeout: 45_000 + SETTLE_MAX_MS, proxy: 'enhanced' });
+        result = await scrapeUrlOnce(url, { ...richOpts, timeout: 45_000 + SETTLE_MAX_MS + FULL_PAGE_SHOT_MS, proxy: 'enhanced' });
       } catch (enhancedErr) {
         console.warn(
           `[firecrawl] enhanced soft-block retry failed for ${safeDiagnosticUrl(url)}: ${safeDiagnosticErrorDetail(enhancedErr)}`,
@@ -914,6 +1004,8 @@ async function scrapeUrlOnce(
   const metadata = doc.metadata ?? {};
   const branding = doc.branding ?? null;
   const measured = opts.actions ? readMeasurement(doc) : null;
+  const actionShots = (doc as { actions?: { screenshots?: string[] } }).actions?.screenshots;
+  const views = opts.actions ? fullPageView(actionShots) : [];
 
   const ogImageUrl = typeof metadata.ogImage === 'string' ? metadata.ogImage : null;
   const extractedLogo = extractBrandLogoUrl(html, url);
@@ -937,6 +1029,7 @@ async function scrapeUrlOnce(
     finalUrl: typeof metadata.url === 'string' ? metadata.url : null,
     branding,
     measured,
+    views,
   };
 }
 
