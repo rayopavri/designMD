@@ -29,6 +29,7 @@ import { rateLimitEmailLink } from '@/lib/rate-limit/auth-email';
 import { safeDiagnosticErrorDetail, safeDiagnosticErrorDetailWithCode } from '@/lib/security/diagnostics';
 import { readJsonBodyWithinLimit } from '@/lib/security/request-body';
 import { safeInternalPath } from '@/lib/security/redirects';
+import { signInOrigin } from '@/lib/auth/sign-in-origin';
 
 export const runtime = 'nodejs';
 
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
   let link: string;
   try {
     link = await adminAuth().generateSignInWithEmailLink(body.data.email, {
-      url: `${env.NEXT_PUBLIC_APP_URL}/auth/callback${
+      url: `${signInOrigin(req)}/auth/callback${
         body.data.returnTo
           ? `?returnTo=${encodeURIComponent(safeInternalPath(body.data.returnTo, '/generate'))}`
           : ''
