@@ -1,0 +1,2 @@
+ALTER TABLE "discovery_candidates" DROP CONSTRAINT "chk_source";--> statement-breakpoint
+ALTER TABLE "discovery_candidates" ADD CONSTRAINT "chk_source" CHECK ("discovery_candidates"."source" IN ('github','reddit','hackernews','awwwards'));

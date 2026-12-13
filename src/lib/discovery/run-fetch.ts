@@ -15,12 +15,13 @@ import {
 import { screenCandidate } from './guardrail';
 import { fetchShowHN } from './sources/hackernews';
 import { fetchGitHubRising } from './sources/github';
+import { fetchAwwwardsSotd } from './sources/awwwards';
 import type { RawCandidate } from './sources/types';
 import { safeDiagnosticErrorDetail, safeDiagnosticUrl } from '@/lib/security/diagnostics';
 
-// Reddit is the third source the schema allows; it needs OAuth credentials,
-// so it is not wired up yet.
-export const DISCOVERY_SOURCES = ['hackernews', 'github'] as const;
+// Reddit is also allowed by the schema; it needs OAuth credentials, so it is
+// not wired up yet.
+export const DISCOVERY_SOURCES = ['hackernews', 'github', 'awwwards'] as const;
 export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];
 
 const DEFAULT_LIMIT = 30;
@@ -47,6 +48,8 @@ async function fetchRaw(source: DiscoverySource, limit: number): Promise<RawCand
       return fetchShowHN(limit);
     case 'github':
       return fetchGitHubRising(limit);
+    case 'awwwards':
+      return fetchAwwwardsSotd(limit);
     default:
       throw new Error(`Unknown discovery source: ${source as string}`);
   }

@@ -75,6 +75,12 @@ export function bundleRejectedEmail(input: { title: string; reason: string; acco
   });
 }
 
+const SOURCE_NAMES: Record<string, string> = {
+  hackernews: 'Hacker News',
+  github: 'GitHub',
+  awwwards: 'Awwwards',
+};
+
 export interface DiscoverySummaryItem {
   url: string;
   title: string | null;
@@ -106,7 +112,7 @@ export function discoverySummaryEmail(input: {
         detail: [
           item.compositeScore != null ? `Score ${item.compositeScore}` : null,
           item.suggestedCategory,
-          item.source === 'hackernews' ? 'Hacker News' : item.source === 'github' ? 'GitHub' : item.source,
+          SOURCE_NAMES[item.source] ?? item.source,
         ]
           .filter(Boolean)
           .join(' · '),

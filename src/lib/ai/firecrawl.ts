@@ -753,6 +753,31 @@ export async function scrapeScreenshot(url: string): Promise<string> {
   return shot;
 }
 
+/** Whether a Firecrawl key is configured, for callers that only use it as a fallback. */
+export function firecrawlConfigured(): boolean {
+  return Boolean(env.FIRECRAWL_API_KEY);
+}
+
+/**
+ * The page's raw HTML as served, with no rendering wait or capture actions.
+ * Used by discovery to read a listing page that refuses a plain fetch.
+ */
+export async function scrapeRawHtml(url: string): Promise<string> {
+  const doc = await withClientTimeout(
+    () =>
+      client().scrape(url, {
+        formats: ['rawHtml'],
+        onlyMainContent: false,
+        timeout: 30_000,
+        blockAds: true,
+      }),
+    38_000,
+    `firecrawl rawHtml(${url})`,
+  );
+  if (!doc.rawHtml) throw new Error('Firecrawl returned no HTML');
+  return doc.rawHtml;
+}
+
 async function scrapeUrlOnce(
   url: string,
   opts: {

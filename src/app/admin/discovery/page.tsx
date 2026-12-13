@@ -1,5 +1,5 @@
 /**
- * Discovery review (P2-3): sites found on Hacker News and GitHub, screened by
+ * Discovery review (P2-3): sites found on Hacker News, GitHub and Awwwards, screened by
  * the Haiku classifier, ranked for an editor to Generate or Reject. Editor-only
  * (checked here as well as in the admin layout, which renders in parallel).
  */

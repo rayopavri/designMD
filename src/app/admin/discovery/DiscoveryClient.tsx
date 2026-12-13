@@ -64,7 +64,11 @@ const TABS: Array<{ status: DiscoveryStatus; label: string }> = [
   { status: "duplicate", label: "Already in library" },
 ];
 
-const SOURCE_LABEL: Record<string, string> = { hackernews: "Hacker News", github: "GitHub" };
+const SOURCE_LABEL: Record<string, string> = {
+  hackernews: "Hacker News",
+  github: "GitHub",
+  awwwards: "Awwwards",
+};
 
 const REASON_LABEL: Record<string, string> = {
   classifier_unsafe: "Classifier: not safe to feature",
@@ -168,7 +172,7 @@ export function DiscoveryClient({
         <div>
           <h1 className="text-[24px] tracking-tight">Discovery</h1>
           <p className="mt-1 text-[13px] max-w-2xl" style={{ color: SUB }}>
-            New product sites from Hacker News (Show HN) and rising GitHub projects, screened and scored by
+            New product sites from Hacker News (Show HN), rising GitHub projects and Awwwards Sites of the Day, screened and scored by
             Claude Haiku. It runs every Monday. Generate starts the normal pipeline as your private draft.
           </p>
         </div>

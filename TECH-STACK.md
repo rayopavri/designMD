@@ -235,8 +235,8 @@ domain, `src/lib/email/sign-in-email.ts`) — none of the above concerns it.
 
 The CLI shelf and skills/agents/MCP surfaces are not currently rendered. The
 old `PHASE_2_SHELVES_ENABLED` feature flag has been removed. Discovery is live:
-a weekly Vercel cron (`/api/cron/discover`) fetches Hacker News Show HN posts and
-rising GitHub repositories with a homepage, screens them (`guardrail.ts`), scores
+a weekly Vercel cron (`/api/cron/discover`) fetches Hacker News Show HN posts,
+rising GitHub repositories with a homepage and Awwwards Sites of the Day, screens them (`guardrail.ts`), scores
 each with Claude Haiku (`classify.ts`, worker `discover-classify`), and lists
 them for editors at `/admin/discovery`. See `ROADMAP.md` (P2-1 to P2-3).
 

@@ -596,7 +596,7 @@ export const discoveryCandidates = pgTable(
   },
   (table) => [
     uniqueIndex('uq_candidates_source').on(table.source, table.sourceId),
-    check('chk_source', sql`${table.source} IN ('github','reddit','hackernews')`),
+    check('chk_source', sql`${table.source} IN ('github','reddit','hackernews','awwwards')`),
     index('idx_candidates_status').on(table.status),
     index('idx_candidates_fingerprint').on(table.contentFingerprint),
   ],

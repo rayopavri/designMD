@@ -129,7 +129,7 @@ ON CONFLICT (slug) DO NOTHING;
 
 -- Phase 2 discovery source seeds
 INSERT INTO discovery_source_state (source) VALUES
-    ('github'), ('reddit'), ('hackernews')
+    ('github'), ('reddit'), ('hackernews'), ('awwwards')
 ON CONFLICT (source) DO NOTHING;
 
 -- ─── 6. Unguessable draft addresses ────────────────────────
