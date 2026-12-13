@@ -239,10 +239,12 @@ a weekly Vercel cron (`/api/cron/discover`) fetches Hacker News Show HN posts an
 rising GitHub repositories with a homepage, screens them (`guardrail.ts`), scores
 each with Claude Haiku (`classify.ts`, worker `discover-classify`), and lists
 them for editors at `/admin/discovery`. See `ROADMAP.md` (P2-1 to P2-3).
-A daily cron (`/api/cron/awwwards-backfill`) starts up to 5 auto-publish
-generations a day of Awwwards Sites of the Day from the past year that score
-7.40 / 10 or more, as economy runs (Claude Haiku 5.5 companion, no paid proxy
-retry on bot-blocked sites).
+A daily cron (`/api/cron/awwwards-backfill`) starts up to 10 auto-publish
+generations per UTC day of Awwwards Sites of the Day from the past year that
+score 7.40 / 10 or more, newest first, as economy runs (Claude Haiku 5.5
+companion, no paid proxy retry on bot-blocked sites). At about 4 Firecrawl
+credits a site that is up to ~1,200 credits a month, over Firecrawl's free
+1,000. A failed run, or two blocked runs in a row, emails `ALERT_EMAIL`.
 
 ---
 

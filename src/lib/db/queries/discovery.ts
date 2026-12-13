@@ -131,6 +131,16 @@ export interface SourceRunResult {
   errors?: string | null;
 }
 
+/** A source's last recorded run status, or null when it has never run. */
+export async function getSourceRunStatus(source: string): Promise<string | null> {
+  const [row] = await db
+    .select({ status: discoverySourceState.lastRunStatus })
+    .from(discoverySourceState)
+    .where(eq(discoverySourceState.source, source))
+    .limit(1);
+  return row?.status ?? null;
+}
+
 /** Upsert per-source run state (cursor + counts) keyed on source. */
 export async function recordSourceRun(source: string, result: SourceRunResult): Promise<void> {
   const fields = {

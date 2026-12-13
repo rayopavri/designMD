@@ -3,9 +3,11 @@
  *
  * Walks the Awwwards Sites of the Day listing from the newest winner back one
  * year, and starts a generation for each winner whose overall jury score is at
- * least AWWWARDS_MIN_SCORE (7.40 / 10), at most BACKFILL_DAILY_LIMIT (5) a
- * day. Run by the /api/cron/awwwards-backfill cron; once the year is done it
- * keeps picking up each new winner.
+ * least AWWWARDS_MIN_SCORE (7.40 / 10), at most BACKFILL_DAILY_LIMIT (10) per
+ * UTC day. Run by the /api/cron/awwwards-backfill cron; once the year is done
+ * it keeps picking up each new winner. Every run starts from the newest
+ * winner, so a new Site of the Day is scored before any older one and is
+ * never left behind by the backlog.
  *
  * Every winner it looks at is recorded once as an 'awwwards' discovery
  * candidate, so no page is fetched twice across days:
@@ -29,12 +31,14 @@ import { discoveryCandidates, generationJobs } from '@/lib/db/schema';
 import {
   countAutoStartedSince,
   existingCandidateSourceIds,
+  getSourceRunStatus,
   insertDecidedCandidate,
   oldestEditorId,
   recordSourceRun,
 } from '@/lib/db/queries/discovery';
 import { dispatchReady } from '@/lib/generator/batch';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
+import { BACKFILL_ERROR_STATUS, backfillAlertFor, sendBackfillAlert } from './backfill-alert';
 import { screenCandidate } from './guardrail';
 import {
   AWWWARDS_MIN_SCORE,
@@ -48,8 +52,8 @@ import {
 } from './sources/awwwards';
 
 export const AWWWARDS_SOURCE = 'awwwards';
-/** Most generations the backfill starts in any 24 hours. */
-export const BACKFILL_DAILY_LIMIT = 5;
+/** Most generations the backfill starts per UTC calendar day. */
+export const BACKFILL_DAILY_LIMIT = 10;
 /** How far back award dates reach. */
 export const BACKFILL_LOOKBACK_DAYS = 365;
 export const SCORE_BELOW_MIN_REASON = 'awwwards_score_below_min';
@@ -86,6 +90,15 @@ export interface BackfillSummary {
 /** The decision for a winner once its score is known. Pure. */
 export function scoreDecision(score: number): 'start' | 'below_min' {
   return score >= AWWWARDS_MIN_SCORE ? 'start' : 'below_min';
+}
+
+/**
+ * Midnight UTC of the day `now` falls in: the daily limit counts generations
+ * started since then. A calendar day (not the last 24 hours) means a manual
+ * run late in one day doesn't use up the next day's scheduled run. Pure.
+ */
+export function startOfUtcDay(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
 /** Whether a card is older than the backfill window (undated cards are not). Pure. */
@@ -155,7 +168,7 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
     stoppedBecause: 'listing_end',
   };
 
-  const since = new Date(now.getTime() - DAY_MS);
+  const since = startOfUtcDay(now);
   let remaining = BACKFILL_DAILY_LIMIT - (await countAutoStartedSince(AWWWARDS_SOURCE, since));
   if (remaining <= 0) {
     summary.stoppedBecause = 'daily_limit';
@@ -164,6 +177,8 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
   const ownerId = await oldestEditorId();
   if (!ownerId) {
     summary.stoppedBecause = 'no_editor';
+    console.error('[awwwards-backfill] no editor exists to own its generations; started nothing');
+    await sendBackfillAlert('no_editor');
     return summary;
   }
 
@@ -291,13 +306,18 @@ export async function runAwwwardsBackfill(now: Date = new Date()): Promise<Backf
       console.error('[awwwards-backfill] dispatch failed (supervisor will recover):', safeDiagnosticErrorDetail(err));
     });
   }
+  const blocked = summary.stoppedBecause === 'awwwards_blocked';
+  // Read before recordSourceRun overwrites it: two blocked runs in a row alert.
+  const previousStatus = await getSourceRunStatus(AWWWARDS_SOURCE).catch(() => null);
   await recordSourceRun(AWWWARDS_SOURCE, {
-    lastRunStatus: summary.stoppedBecause === 'awwwards_blocked' ? 'error' : 'ok',
+    lastRunStatus: blocked ? BACKFILL_ERROR_STATUS : 'ok',
     itemsFound: summary.started.length + summary.belowMin + summary.screenedOut,
     errors: summary.stoppedBecause === 'awwwards_blocked' ? 'Awwwards pages could not be read' : null,
   }).catch(() => {
     /* best-effort bookkeeping */
   });
+  const alert = backfillAlertFor(blocked ? 'blocked' : 'ok', previousStatus);
+  if (alert) await sendBackfillAlert(alert);
   console.info(
     `[awwwards-backfill] started ${summary.started.length}, below ${AWWWARDS_MIN_SCORE} ${summary.belowMin}, ` +
       `screened out ${summary.screenedOut}, unreadable ${summary.unreadable}, ` +
