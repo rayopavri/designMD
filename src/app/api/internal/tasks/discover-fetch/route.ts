@@ -4,10 +4,9 @@
  * Auth: assertTaskAuth handles both QStash signature (production) and
  * x-internal-task-token (local dev) — same as the generation workers.
  *
- * This only does HTTP fetches + DB writes (no AI). The Awwwards source opens
- * about ten score pages after its listing, and through the Firecrawl fallback
- * that can take two minutes, so the bound is 180s rather than 60s. It then
- * queues one discover-classify task per new candidate.
+ * This only does HTTP fetches + DB writes (no AI), so it is explicitly
+ * bounded at maxDuration 60 even though the production plan allows more. It
+ * then queues one discover-classify task per new candidate.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -17,7 +16,7 @@ import { enqueueClassify } from '@/lib/discovery/run-classify';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 
 export const runtime = 'nodejs';
-export const maxDuration = 180;
+export const maxDuration = 60;
 
 const PayloadSchema = z.object({
   source: z.enum([...DISCOVERY_SOURCES] as [string, ...string[]]),

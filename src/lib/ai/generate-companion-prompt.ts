@@ -271,8 +271,12 @@ const MAX_SPEC_CHARS = 40_000;
  * Pipeline companion generator, driven by the structured brand JSON extracted
  * in Phase 1. Used by the parallel companion worker while DESIGN.md is authored.
  */
-export async function generateCompanionPrompt(input: Input): Promise<string> {
-  return runCompanionSonnet(buildBrandUserPrompt(input));
+export async function generateCompanionPrompt(
+  input: Input,
+  opts?: { economy?: boolean },
+): Promise<string> {
+  const userPrompt = buildBrandUserPrompt(input);
+  return opts?.economy ? runCompanionEconomy(userPrompt) : runCompanionSonnet(userPrompt);
 }
 
 /**
@@ -389,6 +393,45 @@ export function normalizeCompanionOutput(raw: string): string {
   let text = raw.trim().replace(PREAMBLE_LINE, '').trim();
   const fenced = WRAPPING_FENCE.exec(text);
   if (fenced) text = fenced[1].trim().replace(PREAMBLE_LINE, '').trim();
+  return text;
+}
+
+// Economy runs use Claude Haiku 5.5. It thinks by default and that thinking
+// counts toward max_tokens, so the cap is larger than Sonnet's and effort is
+// low; the prompt still holds the companion to 550 words.
+const ECONOMY_MAX_TOKENS = 4000;
+
+async function runCompanionEconomy(userPrompt: string): Promise<string> {
+  const startedAt = Date.now();
+  const res = await anthropic()
+    .beta.messages.create(
+      {
+        model: ANTHROPIC_MODELS.economy,
+        max_tokens: ECONOMY_MAX_TOKENS,
+        output_config: { effort: 'low' },
+        system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+        messages: [{ role: 'user', content: userPrompt }],
+      },
+      { timeout: SONNET_TIMEOUT_MS, maxRetries: 1 },
+    )
+    .catch((err: unknown) => {
+      perf('companion.economy', 'err', Date.now() - startedAt, {
+        timeoutMs: SONNET_TIMEOUT_MS,
+        error: safeDiagnosticErrorDetail(err),
+      });
+      throw err;
+    });
+  const u = res.usage;
+  perf('companion.economy', 'ok', Date.now() - startedAt, {
+    in: u?.input_tokens,
+    out: u?.output_tokens,
+    stop: res.stop_reason,
+  });
+  // A declined or cut-off answer is a failure, not a short companion.
+  if (res.stop_reason === 'refusal') throw new Error('Economy companion model declined the request');
+  if (res.stop_reason === 'max_tokens') throw new Error('Economy companion ran out of tokens');
+  const text = normalizeCompanionOutput(extractCompanionText(res.content));
+  if (!text) throw new Error('Economy companion model returned an empty companion prompt');
   return text;
 }
 

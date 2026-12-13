@@ -100,6 +100,34 @@ describe('Firecrawl refusal classification', () => {
     assert.equal(scrapeCalls, 2);
   });
 
+  it('fails a blocked site at once, without the paid proxy retry, on economy runs', async () => {
+    rejectScrapes(new SdkError('Wording we have never seen', 403));
+    let message = '';
+    try {
+      await fc.scrapeUrl('https://blocked.example', { escalateBlocked: false });
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+    assert.match(message, /^SITE_BLOCKED/);
+    assert.equal(scrapeCalls, 1, 'no enhanced-proxy retry');
+  });
+
+  it('fails a soft-blocked page without a retry on economy runs', async () => {
+    scrapeCalls = 0;
+    Firecrawl.prototype.scrape = (async () => {
+      scrapeCalls += 1;
+      return { markdown: 'Just a moment...', html: '<div class="cf-turnstile"></div>', metadata: { statusCode: 200 } };
+    }) as unknown as typeof Firecrawl.prototype.scrape;
+    let message = '';
+    try {
+      await fc.scrapeUrl('https://challenge.example', { escalateBlocked: false });
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+    assert.match(message, /^SITE_BLOCKED/);
+    assert.equal(scrapeCalls, 1, 'no enhanced-proxy retry');
+  });
+
   it('leaves our own account problems as ordinary failures', async () => {
     rejectScrapes(new SdkError('Insufficient credits', 402));
     const message = await scrapeFailure('https://example.com');

@@ -401,3 +401,72 @@ export async function bundleLinksById(ids: string[]): Promise<Map<string, { slug
     .where(inArray(bundles.id, ids));
   return new Map(rows.map((r) => [r.id, { slug: r.slug, status: r.status }]));
 }
+
+// ── Awwwards backfill ────────────────────────────────────────────────────────
+
+/** Which of these source ids already have a candidate row for `source`. */
+export async function existingCandidateSourceIds(source: string, sourceIds: string[]): Promise<Set<string>> {
+  if (sourceIds.length === 0) return new Set();
+  const rows = await db
+    .select({ sourceId: discoveryCandidates.sourceId })
+    .from(discoveryCandidates)
+    .where(and(eq(discoveryCandidates.source, source), inArray(discoveryCandidates.sourceId, sourceIds)));
+  return new Set(rows.map((r) => r.sourceId));
+}
+
+/**
+ * Generations the backfill started since `since`: candidates of `source` it
+ * approved itself (no reviewing editor).
+ */
+export async function countAutoStartedSince(source: string, since: Date): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(discoveryCandidates)
+    .where(
+      and(
+        eq(discoveryCandidates.source, source),
+        eq(discoveryCandidates.status, 'approved'),
+        isNull(discoveryCandidates.reviewedBy),
+        gte(discoveryCandidates.reviewedAt, since),
+      ),
+    );
+  return Number(row?.n ?? 0);
+}
+
+/** The longest-standing editor, who owns generations the backfill starts. */
+export async function oldestEditorId(): Promise<string | null> {
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.isEditor, true))
+    .orderBy(asc(users.createdAt))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/**
+ * Record a candidate the backfill has already decided on (rejected, duplicate
+ * or approved), ignoring one that exists. Returns the new id, or null.
+ */
+export async function insertDecidedCandidate(
+  input: NewCandidate & { status: CandidateStatus; rejectedReason?: string | null; decidedAt: Date },
+): Promise<string | null> {
+  const rows = await db
+    .insert(discoveryCandidates)
+    .values({
+      source: input.source,
+      sourceId: input.sourceId,
+      sourceUrl: input.sourceUrl,
+      rawContent: input.rawContent ?? null,
+      contentFingerprint: input.contentFingerprint ?? null,
+      authorHandle: input.authorHandle ?? null,
+      authorUrl: input.authorUrl ?? null,
+      license: input.license ?? null,
+      status: input.status,
+      rejectedReason: input.rejectedReason ?? null,
+      reviewedAt: input.decidedAt,
+    })
+    .onConflictDoNothing({ target: [discoveryCandidates.source, discoveryCandidates.sourceId] })
+    .returning({ id: discoveryCandidates.id });
+  return rows[0]?.id ?? null;
+}

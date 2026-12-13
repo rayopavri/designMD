@@ -235,10 +235,16 @@ export function mergePageText(
  * returns the primary result unchanged so the job never fails because
  * of the enrichment path.
  */
-export async function scrapeUrlSmart(
-  url: string,
-  opts?: { searchQuery?: string },
-): Promise<ScrapeResult> {
+export interface SmartScrapeOptions {
+  searchQuery?: string;
+  /**
+   * When false, a bot-blocked site fails with SITE_BLOCKED at once instead of
+   * paying for the enhanced-proxy retry (economy runs). Default true.
+   */
+  escalateBlocked?: boolean;
+}
+
+export async function scrapeUrlSmart(url: string, opts?: SmartScrapeOptions): Promise<ScrapeResult> {
   // The phone-width measurement runs alongside the desktop capture, so it
   // adds a Firecrawl credit but no wall time unless it is the slower of the
   // two (its own client timeout caps that). It never fails the run.
@@ -293,10 +299,7 @@ export async function scrapeMobileMeasurement(url: string): Promise<PageMeasurem
   }
 }
 
-async function scrapeUrlSmartDesktop(
-  url: string,
-  opts?: { searchQuery?: string },
-): Promise<ScrapeResult> {
+async function scrapeUrlSmartDesktop(url: string, opts?: SmartScrapeOptions): Promise<ScrapeResult> {
   // Total Firecrawl budget. The scrape-and-extract worker runs on Vercel Pro
   // (300s standard / 800s Fluid cap — see TECH-STACK.md) with maxDuration
   // pinned to 300s and a 290s watchdog; Phase 1 also runs Gemini brand
@@ -311,7 +314,7 @@ async function scrapeUrlSmartDesktop(
   // Step 1: Full primary scrape (screenshot + html + branding).
   let primary: ScrapeResult;
   try {
-    primary = await scrapeUrl(url);
+    primary = await scrapeUrl(url, { escalateBlocked: opts?.escalateBlocked });
   } catch (err) {
     perf('scrape.primary', 'err', Date.now() - start, {
       error: safeDiagnosticErrorDetail(err),
@@ -613,7 +616,11 @@ function scrapeFailureDetail(err: unknown): string {
   return `${safeDiagnosticErrorDetail(err)}${status != null ? ` status=${status}` : ''}`;
 }
 
-export async function scrapeUrl(url: string): Promise<ScrapeResult> {
+export async function scrapeUrl(
+  url: string,
+  opts?: { escalateBlocked?: boolean },
+): Promise<ScrapeResult> {
+  const escalateBlocked = opts?.escalateBlocked ?? true;
   // blockAds skips third-party trackers and speeds first paint. waitFor +
   // PREP_ACTIONS let web fonts/hero animations settle and dismiss cookie
   // banners and modal popups so the screenshot captures clean, styled content
@@ -661,6 +668,10 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
     // enhanced proxy — Firecrawl's strongest anti-bot path, better than stealth
     // on Cloudflare/DataDome. If it is still refused, tag it SITE_BLOCKED.
     if (isAccessRefusedError(err) || scrapeErrorStatus(err) === 429 || /\b429\b/.test(msg)) {
+      if (!escalateBlocked) {
+        console.warn(`[firecrawl] ${safeDiagnosticUrl(url)} looks bot-blocked; skipping (no proxy retry).`);
+        throw new Error(SITE_BLOCKED_MESSAGE);
+      }
       console.warn(
         `[firecrawl] ${safeDiagnosticUrl(url)} looks bot-blocked (${scrapeFailureDetail(err)}); retrying with enhanced proxy.`,
       );
@@ -707,7 +718,7 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
   // SITE_BLOCKED tag so the worker can tell the user to upload a screenshot
   // instead of burning the extraction budget on a challenge page.
   if (looksBlocked(result)) {
-    if (!escalated) {
+    if (!escalated && escalateBlocked) {
       console.warn(
         `[firecrawl] ${safeDiagnosticUrl(url)} returned a soft-block/challenge page; retrying with enhanced proxy.`,
       );

@@ -23,6 +23,7 @@ import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generato
 import { perf } from '@/lib/generator/perf-log';
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { revalidateBundlePages } from '@/lib/generator/revalidate-bundle';
+import { isEconomyRun } from '@/lib/generator/economy-run';
 
 const RETRY_IF_FAILED_WITHIN_MS = 25_000;
 const RETRY_DELAY_MS = 3_000;
@@ -36,7 +37,11 @@ export async function runGenerateCompanion(payload: GenerateCompanionPayload): P
   const t0 = Date.now();
 
   const [jobRow] = await db
-    .select({ phasePayload: generationJobs.phasePayload, companionDoneAt: generationJobs.companionDoneAt })
+    .select({
+      phasePayload: generationJobs.phasePayload,
+      companionDoneAt: generationJobs.companionDoneAt,
+      batchId: generationJobs.batchId,
+    })
     .from(generationJobs)
     .where(eq(generationJobs.id, jobId))
     .limit(1);
@@ -90,10 +95,12 @@ export async function runGenerateCompanion(payload: GenerateCompanionPayload): P
 
   try {
     const input = { brandName: bundle.title, brand, designStyles };
+    // Awwwards backfill runs use the cheapest Claude model.
+    const opts = { economy: await isEconomyRun(jobRow.batchId) };
     const attemptStart = Date.now();
     let companion: string;
     try {
-      companion = await generateCompanionPrompt(input);
+      companion = await generateCompanionPrompt(input, opts);
     } catch (firstErr) {
       // One more full attempt, but only when the first failed fast (an
       // overload or bad response, not a hang): a second attempt's worst case
@@ -104,7 +111,7 @@ export async function runGenerateCompanion(payload: GenerateCompanionPayload): P
         safeGenerationErrorDetail(firstErr),
       );
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-      companion = await generateCompanionPrompt(input);
+      companion = await generateCompanionPrompt(input, opts);
     }
     await db
       .update(bundles)

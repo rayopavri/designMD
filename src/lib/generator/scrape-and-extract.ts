@@ -22,6 +22,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { isUniqueViolation } from '@/lib/db/errors';
 import { bundles, categories, generationJobs } from '@/lib/db/schema';
+import { isEconomyRun } from '@/lib/generator/economy-run';
 import {
   extractBrandFromImage,
   extractBrandFromMarkdown,
@@ -193,7 +194,13 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
     // ─── 1. Scrape ───────────────────────────────────
     await setJobStep(jobId, 'scraping');
     try {
-      scrape = await scrapeUrlSmart(job.url, { searchQuery: FRESH_RUN_SEARCH_QUERY });
+      // Awwwards backfill runs skip a bot-blocked site instead of paying for
+      // the enhanced-proxy retry.
+      const economy = await isEconomyRun(job.batchId);
+      scrape = await scrapeUrlSmart(job.url, {
+        searchQuery: FRESH_RUN_SEARCH_QUERY,
+        escalateBlocked: !economy,
+      });
     } catch (err) {
       // An anti-bot block (Cloudflare/Turnstile/DataDome) is not a transient
       // failure — surface an actionable message pointing at the manual

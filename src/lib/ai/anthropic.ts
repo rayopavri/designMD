@@ -1,6 +1,7 @@
 /**
  * Anthropic client singleton. Used in Stage 2 of Phase 1C for companion
- * prompt generation (Sonnet 4.6) and the discovery classifier (Haiku 4.5).
+ * prompt generation (Sonnet 4.6, or Haiku 5.5 on economy runs) and the
+ * discovery classifier (Haiku 4.5).
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { env } from '@/lib/env';
@@ -19,4 +20,6 @@ export function anthropic(): Anthropic {
 export const ANTHROPIC_MODELS = {
   sonnet: 'claude-sonnet-4-6',
   haiku: 'claude-haiku-4-5-20251001',
+  /** Cheapest current model; economy runs (the Awwwards backfill) only. */
+  economy: 'claude-haiku-5-5',
 } as const;

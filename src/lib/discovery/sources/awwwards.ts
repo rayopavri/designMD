@@ -1,38 +1,35 @@
 /**
- * Awwwards "Sites of the Day" source adapter.
+ * Awwwards "Sites of the Day": parsers and a polite page fetcher.
  *
  * Every Site of the Day has already been judged on its design by the Awwwards
- * jury, so this source brings in what Hacker News and GitHub rarely do:
- * visually deliberate brand, agency and campaign sites. Only winners whose
- * overall jury score is at least AWWWARDS_MIN_SCORE (7.40 / 10) are kept.
+ * jury, so these are visually deliberate brand, agency and campaign sites.
+ * The daily backfill (src/lib/discovery/awwwards-backfill.ts) uses this module
+ * to start generations for winners scoring at least AWWWARDS_MIN_SCORE.
  *
- * Awwwards has no API or feed, so this reads public pages:
- *   1. The listing, https://www.awwwards.com/websites/sites_of_the_day/.
- *      Each card is an `<li data-collectable-model-value="{json}">` whose JSON
- *      holds the id, slug, title, tags and award date. The card's "visit"
- *      button (`data-controller="visit-count"`) links to the live site, which
- *      becomes the candidate URL; its avatar link credits the agency or
- *      designer.
- *   2. The site's own Awwwards page, /sites/<slug>, for the overall score
- *      (`.box-score__note <strong>7.33</strong>`), which the listing does not
- *      show. Only winners from the last AWWWARDS_LOOKBACK_DAYS are scored, so
- *      a weekly run opens about ten pages.
+ * Awwwards has no API or feed, so this reads public pages (robots.txt allows
+ * both and sets no crawl delay):
+ *   1. The listing, https://www.awwwards.com/websites/sites_of_the_day/?page=N,
+ *      newest first, about 60 winners a page. Each card is an
+ *      `<li data-collectable-model-value="{json}">` whose JSON holds the id,
+ *      slug, title, tags and award date. The card's "visit" button
+ *      (`data-controller="visit-count"`) links to the live site; its avatar
+ *      link credits the agency or designer.
+ *   2. The site's own Awwwards page, /sites/<slug>, for the overall jury score
+ *      (`.box-score__note <strong>7.33</strong>`), which the listing lacks.
  *
- * Pages are fetched directly first. If that is refused (bot protection) and a
- * Firecrawl key is configured, they are fetched through Firecrawl instead
- * (about a credit a page). Parsing is split from fetching so the mappers stay
- * pure and testable.
+ * The fetcher sends one request at a time, spaced out, and tries a direct
+ * fetch first; when that is refused (bot protection) and a Firecrawl key is
+ * configured, it switches to Firecrawl for the rest of the run (about a
+ * credit a page). Parsing is split from fetching so the mappers stay pure and
+ * testable.
  */
 import type { RawCandidate } from './types';
 
 export const AWWWARDS_SOTD_URL = 'https://www.awwwards.com/websites/sites_of_the_day/';
 /** Lowest overall jury score (out of 10) a Site of the Day needs to be kept. */
 export const AWWWARDS_MIN_SCORE = 7.4;
-/** How far back award dates reach: a weekly run plus a few days of overlap. */
-export const AWWWARDS_LOOKBACK_DAYS = 10;
 const AWWWARDS_BASE = 'https://www.awwwards.com';
 const FETCH_TIMEOUT_MS = 12_000;
-const SCORE_CONCURRENCY = 5;
 const MAX_TAGS = 12;
 // A browser-like request: these are normal public pages.
 const USER_AGENT =
@@ -164,12 +161,6 @@ export function parseAwwwardsScore(html: string): number | null {
   return Number.isFinite(score) && score >= 0 && score <= 10 ? score : null;
 }
 
-/** Cards awarded on or after `now - AWWWARDS_LOOKBACK_DAYS`. Undated cards are dropped. */
-export function recentCards(cards: AwwwardsCard[], now: Date = new Date()): AwwwardsCard[] {
-  const cutoff = now.getTime() - AWWWARDS_LOOKBACK_DAYS * 24 * 60 * 60 * 1000;
-  return cards.filter((c) => c.awardedAt != null && c.awardedAt.getTime() >= cutoff);
-}
-
 /** The candidate for a card that cleared the score bar. */
 export function cardToCandidate(card: AwwwardsCard, score: number): RawCandidate {
   return {
@@ -186,6 +177,16 @@ export function cardToCandidate(card: AwwwardsCard, score: number): RawCandidate
     authorHandle: card.authorHandle,
     authorUrl: card.authorUrl,
   };
+}
+
+/** The listing page URL; page 1 is the newest winners. */
+export function awwwardsListingUrl(page: number): string {
+  return page <= 1 ? AWWWARDS_SOTD_URL : `${AWWWARDS_SOTD_URL}?page=${Math.floor(page)}`;
+}
+
+/** A listing page that has site cards (a bot-challenge page has none). */
+export function isAwwwardsListing(html: string): boolean {
+  return html.includes('data-collectable-model-value=');
 }
 
 // ── Network ──────────────────────────────────────────────────────────────────
@@ -210,74 +211,60 @@ async function firecrawlFetcher(): Promise<((url: string) => Promise<string>) | 
   return firecrawlConfigured() ? scrapeRawHtml : null;
 }
 
+export interface AwwwardsFetcher {
+  /**
+   * Fetch one page and check it with `isValid` (a challenge page fails it).
+   * Throws when neither the direct fetch nor Firecrawl returns a valid page.
+   */
+  get(url: string, isValid: (html: string) => boolean): Promise<string>;
+  /** Requests sent so far (direct and Firecrawl). */
+  readonly requests: number;
+  /** Whether the run has switched to Firecrawl. */
+  readonly viaFirecrawl: boolean;
+}
+
 /**
- * Fetch a page directly, falling back to Firecrawl when the direct fetch fails
- * or `isValid` rejects what came back (a bot-challenge page). Once a direct
- * fetch has been refused, `state.direct` is cleared so later pages skip it.
+ * A fetcher that sends one request at a time, at least `minIntervalMs` apart.
+ * Once a direct fetch is refused, later pages go straight to Firecrawl.
  */
-async function fetchPage(
-  url: string,
-  isValid: (html: string) => boolean,
-  state: { direct: boolean },
-): Promise<string> {
-  let directErr: unknown = null;
-  if (state.direct) {
-    try {
-      const html = await fetchDirect(url);
-      if (isValid(html)) return html;
-      directErr = new Error(`Awwwards page had no expected content: ${url}`);
-    } catch (err) {
-      directErr = err;
-    }
-    state.direct = false;
-  }
-  const firecrawl = await firecrawlFetcher();
-  if (!firecrawl) throw directErr ?? new Error('Awwwards fetch refused and Firecrawl is not configured');
-  const html = await firecrawl(url);
-  if (!isValid(html)) throw new Error(`Awwwards page had no expected content: ${url}`);
-  return html;
-}
+export function createAwwwardsFetcher(opts: { minIntervalMs: number }): AwwwardsFetcher {
+  let direct = true;
+  let requests = 0;
+  let lastAt = 0;
 
-async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await fn(items[i]);
-    }
-  });
-  await Promise.all(workers);
-  return results;
-}
+  const pace = async () => {
+    const wait = lastAt + opts.minIntervalMs - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    lastAt = Date.now();
+    requests += 1;
+  };
 
-export async function fetchAwwwardsSotd(limit = 30, now: Date = new Date()): Promise<RawCandidate[]> {
-  const state = { direct: true };
-  const listing = await fetchPage(
-    AWWWARDS_SOTD_URL,
-    (html) => html.includes('data-collectable-model-value='),
-    state,
-  );
-  // The listing is newest first.
-  const cards = recentCards(parseAwwwardsListing(listing), now).slice(0, Math.max(limit, 1));
-
-  const scores = await mapWithConcurrency(cards, SCORE_CONCURRENCY, async (card) => {
-    try {
-      const page = await fetchPage(card.awwwardsUrl, (html) => parseAwwwardsScore(html) != null, state);
-      return parseAwwwardsScore(page);
-    } catch (err) {
-      // One unreadable page drops that site, not the whole run.
-      console.warn(`[discovery] awwwards score unavailable for ${card.slug}:`, err instanceof Error ? err.message : err);
-      return null;
-    }
-  });
-
-  const kept = cards.flatMap((card, i) => {
-    const score = scores[i];
-    return score != null && score >= AWWWARDS_MIN_SCORE ? [cardToCandidate(card, score)] : [];
-  });
-  console.info(
-    `[discovery] awwwards: ${cards.length} recent winners, ${kept.length} scored ${AWWWARDS_MIN_SCORE} or more`,
-  );
-  return kept;
+  return {
+    get requests() {
+      return requests;
+    },
+    get viaFirecrawl() {
+      return !direct;
+    },
+    async get(url, isValid) {
+      let directErr: unknown = null;
+      if (direct) {
+        await pace();
+        try {
+          const html = await fetchDirect(url);
+          if (isValid(html)) return html;
+          directErr = new Error('Awwwards page had no expected content');
+        } catch (err) {
+          directErr = err;
+        }
+        direct = false;
+      }
+      const firecrawl = await firecrawlFetcher();
+      if (!firecrawl) throw directErr ?? new Error('Awwwards refused the request and Firecrawl is not configured');
+      await pace();
+      const html = await firecrawl(url);
+      if (!isValid(html)) throw new Error('Awwwards page had no expected content');
+      return html;
+    },
+  };
 }

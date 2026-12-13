@@ -4,10 +4,13 @@ import { parseAlgoliaHits } from './hackernews';
 import { githubSearchQuery, parseGitHubSearch } from './github';
 import {
   AWWWARDS_MIN_SCORE,
+  AWWWARDS_SOTD_URL,
+  awwwardsListingUrl,
   cardToCandidate,
+  createAwwwardsFetcher,
+  isAwwwardsListing,
   parseAwwwardsListing,
   parseAwwwardsScore,
-  recentCards,
 } from './awwwards';
 
 describe('hacker news adapter', () => {
@@ -140,11 +143,31 @@ describe('awwwards adapter', () => {
     assert.equal(keep(7.39), false);
   });
 
-  it('only scores winners from the last ten days', () => {
-    const [c] = parseAwwwardsListing(card(fineActs, 'https://fineacts.co/'));
-    const undated = { ...c, id: 'u', awardedAt: null };
-    assert.equal(recentCards([c, undated], new Date('2026-12-20T00:00:00Z')).length, 1);
-    assert.equal(recentCards([c], new Date('2026-12-24T00:00:00Z')).length, 0);
+  it('builds listing page URLs and recognises a real listing', () => {
+    assert.equal(awwwardsListingUrl(1), AWWWARDS_SOTD_URL);
+    assert.equal(awwwardsListingUrl(3), `${AWWWARDS_SOTD_URL}?page=3`);
+    assert.equal(isAwwwardsListing(card(fineActs, 'https://fineacts.co/')), true);
+    assert.equal(isAwwwardsListing('<html>Just a moment...</html>'), false);
+  });
+
+  it('sends one request at a time, spaced out', async () => {
+    const originalFetch = globalThis.fetch;
+    const times: number[] = [];
+    globalThis.fetch = (async () => {
+      times.push(Date.now());
+      return new Response('<div class="box-score__note"><strong>7.5</strong></div>', { status: 200 });
+    }) as typeof fetch;
+    try {
+      const fetcher = createAwwwardsFetcher({ minIntervalMs: 60 });
+      const valid = (html: string) => parseAwwwardsScore(html) != null;
+      await fetcher.get('https://www.awwwards.com/sites/a', valid);
+      await fetcher.get('https://www.awwwards.com/sites/b', valid);
+      assert.equal(fetcher.requests, 2);
+      assert.equal(fetcher.viaFirecrawl, false);
+      assert.ok(times[1] - times[0] >= 55, `gap ${times[1] - times[0]}ms`);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it('records the score with the candidate', () => {
