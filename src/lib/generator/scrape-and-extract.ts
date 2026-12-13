@@ -597,6 +597,7 @@ Source: ${job.url}
         brandLogoUrl: scrape.brandLogoUrl,
         brandInitial: brand.name ? brand.name.charAt(0).toUpperCase() : null,
         brandColor: primary,
+        ...(brand.business ? { businessProfile: brand.business } : {}),
       },
     };
   }
@@ -638,6 +639,7 @@ Source: ${job.url}
           brandLogoUrl: scrape.brandLogoUrl,
           brandInitial: brand.name ? brand.name.charAt(0).toUpperCase() : null,
           brandColor: primary,
+          businessProfile: brand.business ?? null,
         })
         .returning({ id: bundles.id });
       if (!inserted) throw new Error('Failed to insert draft bundle');

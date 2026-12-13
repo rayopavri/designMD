@@ -8,6 +8,7 @@
  * without executing JavaScript.
  */
 import { listAllPublishedBundles } from '@/lib/db/queries/bundles';
+import { BUSINESS_TYPES, INDUSTRIES, humanizeSlug } from '@/lib/ai/business-profile';
 
 // Refresh hourly so newly published skills appear in the listing.
 export const revalidate = 3600;
@@ -25,7 +26,11 @@ export async function GET() {
   const skillLines = bundles.map((b) => {
     const tools = b.compatibleTools.length > 0 ? ` (tools: ${b.compatibleTools.join(', ')})` : '';
     const desc = b.description ? `: ${truncate(b.description)}` : '';
-    return `- [${b.title}](${BASE}/library/${b.slug}/raw)${desc}${tools}`;
+    const biz = b.businessProfile;
+    const business = biz
+      ? ` [${[humanizeSlug(biz.type), humanizeSlug(biz.industry)].filter((x) => x !== 'other').join(', ')}${biz.niche ? `: ${truncate(biz.niche, 80)}` : ''}]`
+      : '';
+    return `- [${b.title}](${BASE}/library/${b.slug}/raw)${business}${desc}${tools}`;
   });
 
   const doc = [
@@ -34,6 +39,14 @@ export async function GET() {
     '> Design skills paired with companion Claude prompts. Each design skill is a DESIGN.md spec plus a companion system prompt that makes AI coding tools (Claude, Cursor, Lovable, Figma Make) generate on-brand UI for a specific brand or design system.',
     '',
     'Browse a searchable library of design skills, or generate a new one from any URL. Every skill has a clean-markdown summary — append `/raw` to any library URL (already done in the links below). It holds the metadata and the opening of the DESIGN.md; the full spec and companion prompt need a free account on the site.',
+    '',
+    '## Find a design by kind of business',
+    '',
+    'Each skill notes the business behind it (in brackets below, and in full on its /raw page). To list skills for one kind of business, call the search API:',
+    '',
+    `- \`${BASE}/api/search?type=<type>\` — types: ${BUSINESS_TYPES.join(', ')}`,
+    `- \`${BASE}/api/search?industry=<industry>\` — industries: ${INDUSTRIES.join(', ')}`,
+    `- Add \`q=<words>\` to search text as well, e.g. \`${BASE}/api/search?q=booking&industry=health-wellness\`. Results are JSON: slug, title, description, businessType, industry, niche.`,
     '',
     '## Design skills',
     '',

@@ -10,6 +10,7 @@
  */
 import { create, insertMultiple, search, type AnyOrama } from '@orama/orama';
 import { listPublishedForIndex } from '@/lib/db/queries/bundles';
+import { businessSearchText, type BusinessType, type Industry } from '@/lib/ai/business-profile';
 
 const TTL_MS = 5 * 60_000;
 
@@ -33,6 +34,11 @@ async function buildIndex(): Promise<IndexCache> {
       body: 'string',
       tools: 'string[]',
       category: 'string',
+      // Business profile: free text for matching, enums for filtering.
+      business: 'string',
+      businessType: 'enum',
+      industry: 'enum',
+      niche: 'string',
     },
   });
 
@@ -46,6 +52,10 @@ async function buildIndex(): Promise<IndexCache> {
       body: b.designMd ?? '',
       tools: b.compatibleTools ?? [],
       category: b.primaryCategoryName ?? '',
+      business: businessSearchText(b.businessProfile),
+      businessType: b.businessProfile?.type ?? 'unknown',
+      industry: b.businessProfile?.industry ?? 'unknown',
+      niche: b.businessProfile?.niche ?? '',
     })),
   );
 
@@ -81,22 +91,49 @@ export interface SearchHit {
   title: string;
   description: string;
   score: number;
+  /** Null when the bundle has no business profile yet. */
+  businessType: BusinessType | null;
+  industry: Industry | null;
+  niche: string | null;
 }
 
-export async function searchBundles(q: string): Promise<SearchHit[]> {
+export interface SearchFilters {
+  businessType?: BusinessType;
+  industry?: Industry;
+}
+
+/**
+ * Full-text search, optionally narrowed to a business type and/or industry.
+ * With filters, an empty query lists every matching bundle.
+ */
+export async function searchBundles(q: string, filters: SearchFilters = {}): Promise<SearchHit[]> {
   const { idx } = await getIndex();
+
+  const where: Record<string, { eq: string }> = {};
+  if (filters.businessType) where.businessType = { eq: filters.businessType };
+  if (filters.industry) where.industry = { eq: filters.industry };
+  const filtered = Object.keys(where).length > 0;
 
   const results = await search(idx, {
     term: q,
-    properties: ['title', 'description', 'body', 'tools', 'category'],
-    limit: 30,
+    properties: ['title', 'description', 'body', 'tools', 'category', 'business'],
+    limit: filtered && !q ? 60 : 30,
     tolerance: 1,
-    boost: { title: 3, category: 2, tools: 1.5 },
+    boost: { title: 3, category: 2, business: 2, tools: 1.5 },
+    ...(filtered ? { where } : {}),
   });
 
-  type Doc = { slug: string; title: string; description: string };
+  type Doc = { slug: string; title: string; description: string; businessType: string; industry: string; niche: string };
   return results.hits.map((h) => {
     const doc = h.document as unknown as Doc;
-    return { slug: doc.slug, title: doc.title, description: doc.description, score: h.score };
+    return {
+      slug: doc.slug,
+      title: doc.title,
+      description: doc.description,
+      score: h.score,
+      businessType: doc.businessType === 'unknown' ? null : (doc.businessType as BusinessType),
+      industry: doc.industry === 'unknown' ? null : (doc.industry as Industry),
+      niche: doc.niche || null,
+    };
   });
 }

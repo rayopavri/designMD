@@ -4,6 +4,7 @@
  * Centralised so route handlers stay slim and we can reuse the same
  * filter/sort logic from the upcoming search index build and admin views.
  */
+import type { BusinessProfile } from '@/lib/ai/business-profile';
 import { activeRunJobIdSql } from '@/lib/generator/active-run';
 import { cache } from 'react';
 import { and, arrayOverlaps, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
@@ -46,6 +47,8 @@ export interface BundleListItem {
   license: string | null;
   publishedAt: Date | null;
   updatedAt: Date;
+  /** Present on listPublishedBundles results; null until extracted or backfilled. */
+  businessProfile?: BusinessProfile | null;
 }
 
 const DEFAULT_LIMIT = 24;
@@ -123,6 +126,7 @@ export async function listPublishedBundles(
       license: bundles.license,
       publishedAt: bundles.publishedAt,
       updatedAt: bundles.updatedAt,
+      businessProfile: bundles.businessProfile,
     })
     .from(bundles)
     .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))
@@ -462,6 +466,7 @@ export const getVisibleBundleBySlug = cache(async (slug: string): Promise<Bundle
     license: bundles.license,
     attributionStatement: bundles.attributionStatement,
     accessibilityNotes: bundles.accessibilityNotes,
+    businessProfile: bundles.businessProfile,
     companionStatus: bundles.companionStatus,
     publishedAt: bundles.publishedAt,
     updatedAt: bundles.updatedAt,
@@ -639,6 +644,7 @@ export interface BundleIndexItem {
   designMd: string | null;
   compatibleTools: string[];
   primaryCategoryName: string | null;
+  businessProfile: BusinessProfile | null;
 }
 
 export async function listPublishedForIndex(): Promise<BundleIndexItem[]> {
@@ -651,6 +657,7 @@ export async function listPublishedForIndex(): Promise<BundleIndexItem[]> {
       designMd: bundles.designMd,
       compatibleTools: bundles.compatibleTools,
       primaryCategoryName: categories.name,
+      businessProfile: bundles.businessProfile,
     })
     .from(bundles)
     .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))

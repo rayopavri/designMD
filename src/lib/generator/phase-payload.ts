@@ -12,6 +12,7 @@
  * (url, batchId, autoPublish, targetBundleId) is read from the row directly.
  */
 import { z } from 'zod';
+import { sanitizeBusinessProfile, type BusinessProfile } from '@/lib/ai/business-profile';
 import type { ExtractedBrand } from '@/lib/ai/gemini';
 import type { TokenChange } from '@/lib/quality/verify-tokens';
 import type { AuthorFacts } from '@/lib/generator/measure-analysis';
@@ -73,6 +74,8 @@ export interface RerunBundleFields {
   brandLogoUrl: string | null;
   brandInitial: string | null;
   brandColor: string | null;
+  /** Only when the re-run extracted one; an older profile is kept otherwise. */
+  businessProfile?: BusinessProfile;
 }
 
 // The payload is our own serialized object round-tripping through our own DB,
@@ -103,6 +106,10 @@ const AuthorPhasePayloadSchema = z.object({
       brandLogoUrl: z.string().nullable(),
       brandInitial: z.string().nullable(),
       brandColor: z.string().nullable(),
+      businessProfile: z
+        .unknown()
+        .transform((v) => sanitizeBusinessProfile(v) ?? undefined)
+        .optional(),
     })
     .optional(),
   tokenCheck: z

@@ -35,6 +35,14 @@ import { openRouterEnabled, openRouterGenerate } from '@/lib/ai/openrouter';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { safeFetchImage } from '@/lib/security/safe-fetch';
 import { compactBranding, extractThinkingConfig } from '@/lib/ai/prompt-inputs';
+import {
+  BUSINESS_PROFILE_PROMPT,
+  BUSINESS_TYPES,
+  INDUSTRIES,
+  PRICING_MODELS,
+  sanitizeBusinessProfile,
+  type BusinessProfile,
+} from '@/lib/ai/business-profile';
 
 let _client: GoogleGenAI | null = null;
 
@@ -374,6 +382,8 @@ export interface ExtractedBrand {
   imageryStyle?: ExtractedImageryStyle;
   /** Page structure patterns. Optional; expands ## Layout section. */
   pagePatterns?: ExtractedPagePatterns;
+  /** What the business is and sells. Stored on the bundle for search; not in the DESIGN.md. */
+  business?: BusinessProfile;
 }
 
 const confidenceFieldSchema: Schema = {
@@ -498,6 +508,21 @@ const pagePatternsSchema: Schema = {
   nullable: true,
 };
 
+const BUSINESS_PROFILE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  nullable: true,
+  properties: {
+    type: { type: Type.STRING, enum: [...BUSINESS_TYPES] },
+    industry: { type: Type.STRING, enum: [...INDUSTRIES] },
+    niche: { type: Type.STRING },
+    offerings: { type: Type.ARRAY, items: { type: Type.STRING } },
+    features: { type: Type.ARRAY, items: { type: Type.STRING } },
+    pricingModel: { type: Type.STRING, enum: [...PRICING_MODELS] },
+    keywords: { type: Type.ARRAY, items: { type: Type.STRING } },
+  },
+  required: ['type', 'industry', 'niche', 'offerings', 'features', 'pricingModel', 'keywords'],
+};
+
 const EXTRACTION_SCHEMA: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -539,6 +564,7 @@ const EXTRACTION_SCHEMA: Schema = {
     voiceAndContent: voiceAndContentSchema,
     imageryStyle: imageryStyleSchema,
     pagePatterns: pagePatternsSchema,
+    business: BUSINESS_PROFILE_SCHEMA,
   },
   required: [
     'name',
@@ -787,6 +813,8 @@ PAGE PATTERNS — fill the pagePatterns object when the scraped structure is obs
   (media queries in computed styles, mobile-toggle nav, viewport meta). Example: "Mobile-
   first; nav collapses to a hamburger drawer below 768px."
 Omit the field entirely if the page is single-section or you cannot observe structure.
+
+${BUSINESS_PROFILE_PROMPT}
 
 MORE VIEWS — after the main screenshot (the first screen of the homepage at 1440px) you may
 get more screenshots, each preceded by a label: the homepage scrolled further down, the
@@ -1092,6 +1120,10 @@ PAGE PATTERNS (pagePatterns) — fill when section order is observable from the 
 layout: sectionOrder (top-to-bottom section slugs), heroPattern (one-sentence composition
 description), responsiveNotes (one sentence; mark as inferred since you can't see media
 queries). Omit if the screenshot is a single section.
+
+BUSINESS (business) — fill only when the screenshot's text makes clear what the business is
+and sells; otherwise null. Same rules as for a website: type and industry from the fixed
+lists, offerings and features only as the text states them, keywords lowercase.
 
 CATEGORY — MANDATORY. Output the slug, never the display name. Pick the single best fit:
 - productivity-saas         — productivity, SaaS, work tools
@@ -1416,6 +1448,77 @@ export async function extractBrandNamesQuick(
     .map((r) => ({ url: r.url, name: r.name }));
 }
 
+// ─── Business profile only (backfill) ─────────────────────────
+
+const BUSINESS_ONLY_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: { business: { ...BUSINESS_PROFILE_SCHEMA, nullable: false } },
+  required: ['business'],
+};
+
+const BUSINESS_ONLY_SYSTEM_PROMPT = `You describe the business behind a website from its own words.
+You get the page title, its meta description and the page text as markdown.
+
+${BUSINESS_PROFILE_PROMPT}
+
+Answer with JSON only: {"business": {...}}.`;
+
+/**
+ * The business profile alone, from a page's text. Used to backfill bundles
+ * generated before profiles existed; new generations get it from the main
+ * extraction call. Returns null when the model gives nothing usable.
+ */
+export async function extractBusinessProfile(
+  input: { url: string; title?: string | null; description?: string | null; markdown: string },
+  timeoutMs = 30_000,
+): Promise<BusinessProfile | null> {
+  const userPrompt = [
+    `URL: ${input.url}`,
+    input.title ? `Title: ${input.title}` : null,
+    input.description ? `Meta description: ${input.description}` : null,
+    '',
+    'Page text:',
+    input.markdown.slice(0, 12_000),
+  ]
+    .filter((l) => l !== null)
+    .join('\n');
+
+  let text: string;
+  if (openRouterEnabled()) {
+    const r = await openRouterGenerate({
+      system: BUSINESS_ONLY_SYSTEM_PROMPT,
+      parts: [{ text: userPrompt }],
+      responseSchema: BUSINESS_ONLY_SCHEMA,
+      temperature: 0,
+      timeoutMs,
+      reasoning: false,
+    });
+    text = r.text;
+  } else {
+    const result = await withGeminiRetry('business-profile', () =>
+      client().models.generateContent({
+        model: MODEL,
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        config: {
+          systemInstruction: BUSINESS_ONLY_SYSTEM_PROMPT,
+          responseMimeType: 'application/json',
+          responseSchema: BUSINESS_ONLY_SCHEMA,
+          temperature: 0,
+          abortSignal: AbortSignal.timeout(timeoutMs),
+        },
+      }),
+    );
+    text = result.text ?? '';
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
+  } catch {
+    return null;
+  }
+  return sanitizeBusinessProfile((parsed as { business?: unknown } | null)?.business);
+}
+
 // Screenshot sources can still be large. Clamp dimensions before sending so
 // Gemini preserves text/component detail instead of aggressively downscaling.
 // The 2400px cap keeps the vision-token budget low while retaining the hero
@@ -1737,6 +1840,10 @@ function sanitize(parsed: ExtractedBrand): ExtractedBrand {
   // Audience / primary job: optional one-liners that open ## Overview.
   withOptionalText(parsed, 'audience', 300);
   withOptionalText(parsed, 'primaryJob', 240);
+  // Business profile: validated, or dropped when the model gave nothing usable.
+  const business = sanitizeBusinessProfile(parsed.business);
+  if (business) parsed.business = business;
+  else delete parsed.business;
   // Motion.
   if (parsed.motion) {
     parsed.motion = parsed.motion

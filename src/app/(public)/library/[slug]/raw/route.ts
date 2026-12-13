@@ -13,6 +13,7 @@
  */
 import { getVisibleBundleBySlug } from '@/lib/db/queries/bundles';
 import { designMdTeaser } from '@/lib/bundles/gate';
+import { businessProfileMarkdown } from '@/lib/ai/business-profile';
 
 // Refresh hourly; the underlying spec changes infrequently.
 export const revalidate = 3600;
@@ -53,7 +54,12 @@ export async function GET(_req: Request, ctx: RouteContext) {
     .filter(Boolean)
     .join('\n');
 
-  const sections = [header, '', '---', ''];
+  const sections = [header, ''];
+  // What the source business is and sells, for agents matching designs to a
+  // kind of business. Taken from the site's own copy.
+  const business = businessProfileMarkdown(bundle.businessProfile);
+  if (business.length > 0) sections.push('## The business behind this design', '', ...business, '');
+  sections.push('---', '');
 
   if (bundle.designMd) {
     const lineCount = bundle.designMd.trim().split('\n').length;

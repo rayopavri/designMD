@@ -10,6 +10,7 @@
  *
  * No 'use client' directive — see the note in bundleListAdapter.ts.
  */
+import type { BusinessProfile } from '@/lib/ai/business-profile';
 import { NO_LICENSE_LABEL } from '@/lib/ui-data/license';
 import { parseProvenance } from '@/lib/ai/provenance';
 import {
@@ -63,6 +64,7 @@ export interface ApiBundleDetail extends GateFields {
   license: string | null;
   attributionStatement: string | null;
   accessibilityNotes: string | null;
+  businessProfile?: BusinessProfile | null;
   companionStatus: string;
   publishedAt: string | null;
   updatedAt: string;
@@ -255,6 +257,7 @@ export function detailToBundleItem(row: ApiBundleDetail): BundleItem {
     previewTokens: row.previewTokens,
     scores: [],
     accessibilityNotes: row.accessibilityNotes ?? undefined,
+    businessProfile: row.businessProfile ?? undefined,
     companionStatus:
       row.companionStatus === 'pending' || row.companionStatus === 'failed'
         ? row.companionStatus

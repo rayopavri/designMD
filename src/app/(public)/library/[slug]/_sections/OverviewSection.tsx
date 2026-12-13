@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeSlug, type BusinessProfile } from "@/lib/ai/business-profile";
 import { SectionCoverage } from "@/components/ui/SectionCoverage";
 import {
   BORDER,
@@ -42,6 +43,8 @@ export function OverviewSection({ bundle }: { bundle: Bundle }) {
               ) : null}
             </div>
 
+            {bundle.businessProfile ? <BusinessNote profile={bundle.businessProfile} /> : null}
+
             {bundle.accessibilityNotes ? (
               <AccessibilityNote notes={bundle.accessibilityNotes} />
             ) : null}
@@ -49,6 +52,37 @@ export function OverviewSection({ bundle }: { bundle: Bundle }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function BusinessNote({ profile }: { profile: BusinessProfile }) {
+  const tags = [profile.type, profile.industry].filter((t) => t !== "other").map(humanizeSlug);
+  const rows: Array<[string, string]> = [];
+  if (profile.offerings.length) rows.push(["Offers", profile.offerings.join(", ")]);
+  if (profile.features.length) rows.push(["Features", profile.features.join(" · ")]);
+  if (profile.pricingModel !== "not-shown") rows.push(["Pricing", humanizeSlug(profile.pricingModel)]);
+  return (
+    <div className="rounded-xl border p-5" style={{ borderColor: BORDER, background: SURFACE }}>
+      <div className="text-[12px] mb-2.5 font-medium" style={{ color: MUTED }}>
+        The business behind it
+      </div>
+      {profile.niche ? (
+        <p className="text-[13px] leading-[1.6]" style={{ color: SUB }}>
+          {profile.niche.charAt(0).toUpperCase() + profile.niche.slice(1)}
+          {tags.length ? <span style={{ color: MUTED }}> · {tags.join(", ")}</span> : null}
+        </p>
+      ) : null}
+      {rows.length > 0 ? (
+        <dl className="mt-3 space-y-1.5">
+          {rows.map(([label, value]) => (
+            <div key={label} className="text-[12px] leading-[1.5]" style={{ color: MUTED }}>
+              <dt className="inline">{label}: </dt>
+              <dd className="inline">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
   );
 }
 

@@ -1,4 +1,5 @@
 import type { ParsedProvenance } from "@/lib/ai/provenance";
+import type { BusinessProfile } from '@/lib/ai/business-profile';
 import type { ParsedTokens } from "@/lib/ui-data/parse-design-md";
 export type SectionCoverage = {
   colors: number;
@@ -49,6 +50,8 @@ export type Bundle = {
    * WCAG-failing contrast pairs. Format: one-line summary followed by
    * `componentPath: message` lines. Populated by the generator pipeline. */
   accessibilityNotes?: string;
+  /** What the source business is and sells. */
+  businessProfile?: BusinessProfile;
   /** Companion prompt status — 'pending' when the second worker hasn't
    * finished yet, 'ready' when usable, 'failed' on error. Curated/seed
    * bundles default to 'ready'. */

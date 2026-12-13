@@ -203,6 +203,7 @@ async function runSite(url: string): Promise<SiteResult> {
       result.measured = { ...result.measured, upgraded: checked.upgraded, downgraded: checked.downgraded };
     }
     result.ms.extract = Date.now() - t;
+    (result as { business?: unknown }).business = (brand as { business?: unknown }).business ?? null;
     result.brand = {
       colors: brand.colors.length,
       typography: brand.typography.length,

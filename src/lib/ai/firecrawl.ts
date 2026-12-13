@@ -960,6 +960,31 @@ export async function scrapeRawHtml(url: string): Promise<string> {
   return doc.rawHtml;
 }
 
+/**
+ * The page's text as markdown, with no screenshot or capture actions
+ * (1 credit). Used to backfill business profiles on existing bundles.
+ */
+export async function scrapeMarkdown(url: string): Promise<{ markdown: string; title: string | null; description: string | null }> {
+  const doc = await withClientTimeout(
+    () =>
+      client().scrape(url, {
+        formats: ['markdown'],
+        onlyMainContent: false,
+        timeout: 30_000,
+        blockAds: true,
+      }),
+    38_000,
+    `firecrawl markdown(${url})`,
+  );
+  if (!doc.markdown) throw new Error('Firecrawl returned no markdown');
+  const meta = (doc.metadata ?? {}) as { title?: unknown; description?: unknown };
+  return {
+    markdown: doc.markdown,
+    title: typeof meta.title === 'string' ? meta.title : null,
+    description: typeof meta.description === 'string' ? meta.description : null,
+  };
+}
+
 async function scrapeUrlOnce(
   url: string,
   opts: {

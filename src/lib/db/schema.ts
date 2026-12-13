@@ -29,6 +29,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { sql, relations } from 'drizzle-orm';
+import type { BusinessProfile } from '@/lib/ai/business-profile';
 
 // ============================================================
 // ENUMS
@@ -268,6 +269,12 @@ export const bundles = pgTable(
     // Accessibility advisory — surfaced to consumers, not a quality penalty.
     // Populated when the source brand has WCAG-failing contrast pairs.
     accessibilityNotes: text('accessibility_notes'),
+
+    // What the business is and sells (type, industry, offerings, features,
+    // pricing, keywords), extracted from the page copy. Feeds search and
+    // llms.txt so agents can find designs by kind of business. NULL = not
+    // extracted (older bundles until backfilled, uploads without copy).
+    businessProfile: jsonb('business_profile').$type<BusinessProfile>(),
 
     // Metadata
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

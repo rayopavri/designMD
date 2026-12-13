@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { humanizeSlug } from '@/lib/ai/business-profile';
 import { notFound } from 'next/navigation';
 import { getVisibleBundleBySlug } from '@/lib/db/queries/bundles';
 import { redactBundleForViewer } from '@/lib/bundles/gate';
@@ -11,9 +12,18 @@ import BundleDetailClient from './BundleDetailClient';
 // generated bundle's companion/screenshot still upgrade client-side via polling.
 export const revalidate = 300;
 
-function buildKeywords(bundle: Pick<BundleDetail, 'primaryCategoryName' | 'compatibleTools'>): string {
-  return [bundle.primaryCategoryName, ...bundle.compatibleTools, 'design system', 'DESIGN.md']
-    .filter(Boolean)
+function buildKeywords(
+  bundle: Pick<BundleDetail, 'primaryCategoryName' | 'compatibleTools' | 'businessProfile'>,
+): string {
+  const biz = bundle.businessProfile;
+  return [
+    bundle.primaryCategoryName,
+    ...(biz ? [humanizeSlug(biz.industry), humanizeSlug(biz.type), ...biz.keywords.slice(0, 6)] : []),
+    ...bundle.compatibleTools,
+    'design system',
+    'DESIGN.md',
+  ]
+    .filter((k) => k && k !== 'other')
     .join(', ');
 }
 
@@ -154,6 +164,11 @@ export default async function Page({ params }: Props) {
           cssSelector: '.gated-content',
         },
         keywords: buildKeywords(bundle),
+        // What the source business does, so search engines and agents can
+        // match the design to a kind of business.
+        about: bundle.businessProfile?.niche
+          ? { '@type': 'Thing', name: bundle.businessProfile.niche }
+          : undefined,
         datePublished: bundle.publishedAt?.toISOString(),
         dateModified: bundle.updatedAt.toISOString(),
         sameAs: bundle.sourceUrl ?? undefined,
