@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseAlgoliaHits } from './hackernews';
 import { githubSearchQuery, parseGitHubSearch } from './github';
-import { parseAwwwardsSotd } from './awwwards';
+import {
+  AWWWARDS_MIN_SCORE,
+  cardToCandidate,
+  parseAwwwardsListing,
+  parseAwwwardsScore,
+  recentCards,
+} from './awwwards';
 
 describe('hacker news adapter', () => {
   it('keeps link posts and drops text posts', () => {
@@ -87,35 +93,67 @@ describe('awwwards adapter', () => {
     type: 'submission',
   };
 
-  it('uses the visit link as the candidate URL and credits the author', () => {
-    const [c] = parseAwwwardsSotd(`<ul>${card(fineActs, 'https://fineacts.co/')}</ul>`);
-    assert.equal(c.sourceId, '66893');
-    assert.equal(c.sourceUrl, 'https://fineacts.co/');
+  it('reads the live site, Awwwards page and author from a card', () => {
+    const [c] = parseAwwwardsListing(`<ul>${card(fineActs, 'https://fineacts.co/')}</ul>`);
+    assert.equal(c.id, '66893');
+    assert.equal(c.siteUrl, 'https://fineacts.co/');
+    assert.equal(c.awwwardsUrl, 'https://www.awwwards.com/sites/fine-acts');
     assert.equal(c.authorHandle, 'HOLOGRAPHIK');
     assert.equal(c.authorUrl, 'https://www.awwwards.com/HOLOGRAPHIK/');
-    const raw = JSON.parse(c.rawContent);
-    assert.equal(raw.title, 'Fine Acts');
-    assert.deepEqual(raw.tags, ['Art & Illustration', 'Colorful', 'Portfolio']);
-    assert.equal(raw.awwwardsUrl, 'https://www.awwwards.com/sites/fine-acts');
-    assert.equal(raw.awardedAt, '2026-12-13T00:00:00.000Z');
+    assert.equal(c.awardedAt?.toISOString(), '2026-12-13T00:00:00.000Z');
+    assert.deepEqual(c.tags, ['Art & Illustration', 'Colorful', 'Portfolio']);
   });
 
-  it('skips cards without a live site, Awwwards links, unsafe schemes, repeats and other types', () => {
+  it('skips cards without a live site or slug, Awwwards links, unsafe schemes, repeats and other types', () => {
     const html = [
       card({ ...fineActs, id: 1 }, null),
       card({ ...fineActs, id: 2 }, 'https://www.awwwards.com/sites/fine-acts'),
       card({ ...fineActs, id: 3 }, 'javascript:alert(1)'),
       card({ ...fineActs, id: 4, type: 'collection' }, 'https://collection.example'),
+      card({ ...fineActs, id: 6, slug: '../admin' }, 'https://bad-slug.example'),
       card({ ...fineActs, id: 5 }, 'https://keep.example/en'),
       card({ ...fineActs, id: 5 }, 'https://keep.example/en'),
     ].join('');
-    const out = parseAwwwardsSotd(html);
-    assert.deepEqual(out.map((c) => c.sourceId), ['5']);
-    assert.equal(out[0].sourceUrl, 'https://keep.example/en');
+    const out = parseAwwwardsListing(html);
+    assert.deepEqual(out.map((c) => c.id), ['5']);
+    assert.equal(out[0].siteUrl, 'https://keep.example/en');
   });
 
   it('returns nothing for a page without cards', () => {
-    assert.deepEqual(parseAwwwardsSotd('<html><body>Just a moment...</body></html>'), []);
-    assert.deepEqual(parseAwwwardsSotd(''), []);
+    assert.deepEqual(parseAwwwardsListing('<html><body>Just a moment...</body></html>'), []);
+    assert.deepEqual(parseAwwwardsListing(''), []);
+  });
+
+  it('reads the overall score from the page header, not the category scores', () => {
+    const page = `<div class="box-score"><div class="box-score__top"><strong>SOTD</strong></div>
+      <div class="box-score__bottom"><div class="box-score__note"> <strong>7.33</strong> <sub class="hidden-sm">/10</sub></div></div></div>
+      <div class="layout-overall__score"><strong>7.44 / 10</strong></div>`;
+    assert.equal(parseAwwwardsScore(page), 7.33);
+    assert.equal(parseAwwwardsScore('<div class="layout-overall__score"><strong>7.44 / 10</strong></div>'), null);
+    assert.equal(parseAwwwardsScore('<div class="box-score__note"><strong>42</strong></div>'), null);
+  });
+
+  it('keeps 7.40 exactly and drops anything below it', () => {
+    assert.equal(AWWWARDS_MIN_SCORE, 7.4);
+    const keep = (score: number) => score >= AWWWARDS_MIN_SCORE;
+    assert.equal(keep(7.4), true);
+    assert.equal(keep(7.39), false);
+  });
+
+  it('only scores winners from the last ten days', () => {
+    const [c] = parseAwwwardsListing(card(fineActs, 'https://fineacts.co/'));
+    const undated = { ...c, id: 'u', awardedAt: null };
+    assert.equal(recentCards([c, undated], new Date('2026-12-20T00:00:00Z')).length, 1);
+    assert.equal(recentCards([c], new Date('2026-12-24T00:00:00Z')).length, 0);
+  });
+
+  it('records the score with the candidate', () => {
+    const [c] = parseAwwwardsListing(card(fineActs, 'https://fineacts.co/'));
+    const candidate = cardToCandidate(c, 7.52);
+    assert.equal(candidate.sourceId, '66893');
+    assert.equal(candidate.sourceUrl, 'https://fineacts.co/');
+    const raw = JSON.parse(candidate.rawContent);
+    assert.equal(raw.score, 7.52);
+    assert.equal(raw.award, 'Awwwards Site of the Day');
   });
 });

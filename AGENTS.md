@@ -102,7 +102,7 @@ Google sign-in uses `signInWithRedirect` (not popup — see the comment in `src/
 
 ## Feature flags
 
-The previous `PHASE_2_SHELVES_ENABLED` flag (formerly in `src/lib/ui-data/featureFlags.ts`) has been removed. Phase 2 surfaces (CLI shelf, skills/agents/MCPs) are currently not rendered. The discovery pipeline is live: `/api/cron/discover` (Vercel cron, Mondays) queues a `discover-fetch` per source (Hacker News Show HN, rising GitHub repos, Awwwards Sites of the Day; Reddit not wired), each new candidate gets a `discover-classify` Claude Haiku call (`src/lib/discovery/classify.ts`), and editors review ranked candidates at `/admin/discovery`, where Generate starts the normal pipeline as the editor's private draft (`autoPublish: false`).
+The previous `PHASE_2_SHELVES_ENABLED` flag (formerly in `src/lib/ui-data/featureFlags.ts`) has been removed. Phase 2 surfaces (CLI shelf, skills/agents/MCPs) are currently not rendered. The discovery pipeline is live: `/api/cron/discover` (Vercel cron, Mondays) queues a `discover-fetch` per source (Hacker News Show HN, rising GitHub repos, Awwwards Sites of the Day scoring 7.40 or more; Reddit not wired), each new candidate gets a `discover-classify` Claude Haiku call (`src/lib/discovery/classify.ts`), and editors review ranked candidates at `/admin/discovery`, where Generate starts the normal pipeline as the editor's private draft (`autoPublish: false`).
 
 ## Search
 
