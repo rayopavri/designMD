@@ -20,7 +20,7 @@ import { env } from '@/lib/env';
 import { extractBrandLogoUrl } from './logo-extract';
 import { MEASURE_PAGE_SCRIPT, parseMeasurement, type PageMeasurement } from '@/lib/generator/measure-page';
 import { perf } from '@/lib/generator/perf-log';
-import { screenshotWaitMaxMs, settleScript, type ScreenshotWait } from './screenshot-wait';
+import { SETTLE_MAX_MS, screenshotWaitMaxMs, settleScript, type ScreenshotWait } from './screenshot-wait';
 import { safeDiagnosticErrorDetail, safeDiagnosticUrl } from '@/lib/security/diagnostics';
 
 /**
@@ -256,7 +256,7 @@ export async function scrapeUrlSmart(url: string, opts?: SmartScrapeOptions): Pr
 
 /** Widest viewport we accept as a phone measurement. */
 const MAX_MOBILE_VIEWPORT = 600;
-const MOBILE_TIMEOUT_MS = 25_000;
+const MOBILE_TIMEOUT_MS = 30_000 + SETTLE_MAX_MS;
 const MOBILE_VIEWPORT_FORMAT: FormatOption = { type: 'screenshot', viewport: { width: 390, height: 844 }, quality: 50 };
 
 /**
@@ -499,10 +499,13 @@ const PREP_ACTIONS: ActionOption[] = [
   { type: 'wait', milliseconds: 600 },
 ];
 
-// The rich capture also measures the settled page (measure-page.ts). Not used
-// by the screenshot-only recapture, which needs no measurement.
+// The pipeline capture waits until the page settles (screenshot-wait.ts:
+// load, fonts, intro animations and loader screens, at most SETTLE_MAX_MS)
+// instead of a fixed 2s, then dismisses overlays and measures the settled
+// page (measure-page.ts). Not used by the screenshot-only recapture.
 const CAPTURE_ACTIONS: ActionOption[] = [
-  ...PREP_ACTIONS,
+  { type: 'executeJavascript', script: settleScript() },
+  ...PREP_ACTIONS.slice(1),
   { type: 'executeJavascript', script: MEASURE_PAGE_SCRIPT },
 ];
 
@@ -639,13 +642,13 @@ export async function scrapeUrl(
   const primaryFormats: FormatOption[] = ['markdown', 'html', SCREENSHOT_FORMAT, 'branding'];
 
   // Rich capture: dismiss-overlay actions + a real desktop viewport. waitFor is
-  // the pre-action settle; PREP_ACTIONS add ~2.6s more of wait/dismiss. timeout
-  // bumped 25s→30s to cover the extra action time — still far under the 120s
+  // the pre-action settle; the settle script adds 2–15s and the dismiss step
+  // ~0.6s. timeout covers the longest settle — still under the 120s
   // FIRECRAWL_BUDGET_MS in scrapeUrlSmart and the 290s worker watchdog.
   const richOpts = {
     formats: primaryFormats,
     waitFor: 1_000,
-    timeout: 30_000,
+    timeout: 40_000 + SETTLE_MAX_MS,
     actions: CAPTURE_ACTIONS,
   };
 
@@ -682,7 +685,7 @@ export async function scrapeUrl(
         `[firecrawl] ${safeDiagnosticUrl(url)} looks bot-blocked (${scrapeFailureDetail(err)}); retrying with enhanced proxy.`,
       );
       try {
-        result = await scrapeUrlOnce(url, { ...richOpts, timeout: 35_000, proxy: 'enhanced' });
+        result = await scrapeUrlOnce(url, { ...richOpts, timeout: 45_000 + SETTLE_MAX_MS, proxy: 'enhanced' });
         escalated = true;
       } catch (enhancedErr) {
         console.warn(
@@ -729,7 +732,7 @@ export async function scrapeUrl(
         `[firecrawl] ${safeDiagnosticUrl(url)} returned a soft-block/challenge page; retrying with enhanced proxy.`,
       );
       try {
-        result = await scrapeUrlOnce(url, { ...richOpts, timeout: 35_000, proxy: 'enhanced' });
+        result = await scrapeUrlOnce(url, { ...richOpts, timeout: 45_000 + SETTLE_MAX_MS, proxy: 'enhanced' });
       } catch (enhancedErr) {
         console.warn(
           `[firecrawl] enhanced soft-block retry failed for ${safeDiagnosticUrl(url)}: ${safeDiagnosticErrorDetail(enhancedErr)}`,
@@ -787,6 +790,59 @@ export async function scrapeScreenshot(url: string, wait: ScreenshotWait = 'stan
   const shot = doc.screenshot;
   if (!shot) throw new Error('Firecrawl returned no screenshot URL');
   return shot;
+}
+
+/** Seconds after load at which captureFrames() takes each frame. */
+export const FRAME_TIMES_S = [3, 6, 10, 15] as const;
+
+export interface FrameCapture {
+  /** Screenshot URLs in time order; the last is taken after the page measurement. */
+  frames: string[];
+  /** The page measured after the last frame, or null. */
+  measured: PageMeasurement | null;
+  html: string | null;
+}
+
+/**
+ * One browser visit that takes a screenshot at each of FRAME_TIMES_S (closing
+ * late popups before each), then measures the page. Used once, when the
+ * first capture of a run showed a loading screen, blank screen or overlay,
+ * so a model can pick the frame that shows the real page. Throws on failure.
+ */
+export async function captureFrames(url: string): Promise<FrameCapture> {
+  const actions: ActionOption[] = [];
+  let at = 0;
+  for (const s of FRAME_TIMES_S) {
+    actions.push(
+      { type: 'wait', milliseconds: s * 1000 - at - 300 },
+      { type: 'press', key: 'Escape' },
+      { type: 'executeJavascript', script: DISMISS_OVERLAYS },
+      { type: 'screenshot', viewport: { width: 1440, height: 900 }, quality: 80 },
+    );
+    at = s * 1000;
+  }
+  actions.push({ type: 'executeJavascript', script: MEASURE_PAGE_SCRIPT });
+  const timeout = 50_000 + FRAME_TIMES_S[FRAME_TIMES_S.length - 1] * 1000;
+  const t0 = Date.now();
+  const doc: Document = await withClientTimeout(
+    () =>
+      client().scrape(url, {
+        formats: ['html', SCREENSHOT_FORMAT],
+        onlyMainContent: true,
+        waitFor: 0,
+        timeout,
+        blockAds: true,
+        maxAge: 0,
+        actions,
+      }),
+    timeout + 8_000,
+    `firecrawl frames(${url})`,
+  );
+  const shots = (doc as { actions?: { screenshots?: string[] } }).actions?.screenshots ?? [];
+  const frames = [...shots, ...(doc.screenshot ? [doc.screenshot] : [])].filter((u) => typeof u === 'string' && u);
+  perf('scrape.frames', frames.length ? 'ok' : 'err', Date.now() - t0, { frames: frames.length });
+  if (frames.length === 0) throw new Error('Firecrawl returned no frames');
+  return { frames, measured: readMeasurement(doc), html: doc.html ?? null };
 }
 
 /** Whether a Firecrawl key is configured, for callers that only use it as a fallback. */

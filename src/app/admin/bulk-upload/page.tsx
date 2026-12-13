@@ -163,6 +163,7 @@ function stepLabel(job: JobStatus): string {
 
 const STEP_LABELS: Record<string, string> = {
   scraping: 'crawling',
+  'checking-screenshot': 'checking screenshot',
   'parsing-computed': 'parsing styles',
   extracting: 'extracting brand',
   'resolving-orphans': 'wiring tokens',

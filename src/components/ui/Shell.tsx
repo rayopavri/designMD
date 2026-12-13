@@ -43,6 +43,7 @@ const NAV: NavItem[] = [
 const STEP_LABELS: Record<string, string> = {
   "queued": "starting",
   "scraping": "reading the page",
+  "checking-screenshot": "checking the screenshot",
   "parsing-computed": "reading styles",
   "extracting": "finding the design",
   "resolving-orphans": "finding the design",

@@ -151,9 +151,9 @@ export const BUNDLE_STEPS_URL: PipelineStep[] = [
     id: "collect",
     label: "Read the page",
     tool: "Firecrawl",
-    detail: "Open the site, take a screenshot and read its styles",
-    durationMs: 10000,
-    steps: ["scraping", "parsing-computed"],
+    detail: "Open the site, wait for it to load, take a screenshot and read its styles",
+    durationMs: 15000,
+    steps: ["scraping", "checking-screenshot", "parsing-computed"],
   },
   {
     id: "extract",

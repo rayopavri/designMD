@@ -37,9 +37,28 @@ export interface AuthorPhasePayload {
   /** Gate 1: tokens Jev corrected against the screenshot (already applied to
    *  `brand`), kept for the reviewer-facing quality report. */
   tokenCheck?: { model: string; changes: TokenChange[] };
+  /** Gate 0: present when Jev found the first screenshot was not the real
+   *  page. `ready` is whether a frame from the second capture replaced it. */
+  screenshotCheck?: ScreenshotCheck;
   /** Facts measured in the live browser for the author (copy, accessibility,
    *  motion, breakpoints, absences). Absent for uploads and failed measurements. */
   measuredFacts?: AuthorFacts;
+}
+
+export interface ScreenshotCheck {
+  model: string;
+  /** What Jev saw in the first capture (loading, blank, notice, covered). */
+  firstCapture: string | null;
+  /** Jev's probability that the first capture showed the page. */
+  p: number;
+  ready: boolean;
+  /** Frames taken by the second capture, and the one picked (1-based). */
+  frames?: number;
+  pickedFrame?: number;
+  /** The picker's few words on the chosen frame, or on why none worked. */
+  shows?: string;
+  /** Why no second capture ran. */
+  skipped?: string;
 }
 
 export interface RerunBundleFields {
@@ -89,6 +108,18 @@ const AuthorPhasePayloadSchema = z.object({
   tokenCheck: z
     .object({ model: z.string(), changes: z.array(z.object({ kind: z.string() }).passthrough()) })
     .optional(),
+  screenshotCheck: z
+    .object({
+      model: z.string(),
+      firstCapture: z.string().nullable(),
+      p: z.number(),
+      ready: z.boolean(),
+      frames: z.number().optional(),
+      pickedFrame: z.number().optional(),
+      shows: z.string().optional(),
+      skipped: z.string().optional(),
+    })
+    .optional(),
   // Our own computed object; only the envelope is checked, like `brand`.
   measuredFacts: z.object({ absent: z.array(z.string()) }).passthrough().optional(),
 });
@@ -112,6 +143,7 @@ export function parseAuthorPhasePayload(value: unknown): AuthorPhasePayload {
     source: parsed.source,
     rerunBundleFields: parsed.rerunBundleFields,
     tokenCheck: parsed.tokenCheck as AuthorPhasePayload['tokenCheck'],
+    ...(parsed.screenshotCheck ? { screenshotCheck: parsed.screenshotCheck } : {}),
     ...(parsed.measuredFacts ? { measuredFacts: parsed.measuredFacts as unknown as AuthorFacts } : {}),
   };
 }

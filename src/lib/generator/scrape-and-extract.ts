@@ -27,10 +27,11 @@ import {
   extractBrandFromImage,
   extractBrandFromMarkdown,
   fetchScreenshotImage,
+  pickScreenshotFrame,
   type ExtractedBrand,
   type ScreenshotImage,
 } from '@/lib/ai/gemini';
-import { scrapeUrlSmart, type ScrapeResult } from '@/lib/ai/firecrawl';
+import { captureFrames, scrapeUrlSmart, type ScrapeResult } from '@/lib/ai/firecrawl';
 import { enqueueTask } from '@/lib/queue';
 import {
   extractComputedStyles,
@@ -51,6 +52,7 @@ import type { AuthorPhasePayload, RerunBundleFields } from '@/lib/generator/phas
 import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { jevClientFromEnv } from '@/lib/quality/server';
 import { applyTokenChanges, prepareScreenshot, verifyTokens } from '@/lib/quality/verify-tokens';
+import { checkScreenshot } from '@/lib/quality/screenshot-ready';
 import { perf } from '@/lib/generator/perf-log';
 import { safeDiagnosticUrl } from '@/lib/security/diagnostics';
 import { storeUploadedScreenshot } from '@/lib/storage/screenshots';
@@ -75,6 +77,11 @@ const PHASE_2_MARKDOWN_CAP = 40_000;
 // scrapes exactly as fresh runs do.
 export const FRESH_RUN_SEARCH_QUERY: string | undefined = undefined;
 
+// The frame capture (≤ ~73s) and pick (≤ 20s) only start while the run is this
+// young, so extraction (≤ 90s) still finishes inside the 290s watchdog.
+const FRAMES_START_BY_MS = 85_000;
+const FRAME_PICK_TIMEOUT_MS = 20_000;
+
 export interface ScrapeAndExtractPayload {
   jobId: string;
   /** On re-runs: free-text editor feedback about what was wrong last time. Threaded into
@@ -84,6 +91,7 @@ export interface ScrapeAndExtractPayload {
 
 export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Promise<void> {
   const { jobId, feedback } = payload;
+  const runStartedAt = Date.now();
 
   const [job] = await db
     .select()
@@ -150,6 +158,8 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   // Facts from the in-browser measurement; null for uploads or when it failed.
   let facts: MeasuredFacts | null = null;
   let computedForEvidence: ComputedStyleSnapshot | null = null;
+  // Gate 0's outcome, kept for the reviewer and the auto-publish decision.
+  let screenshotCheck: AuthorPhasePayload['screenshotCheck'];
 
   if (isUpload) {
     // ─── 1u. Process uploaded image ────────────────────
@@ -233,6 +243,58 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
       return failJob(jobId, 'scraping', err, job.batchId);
     }
 
+    // ─── 1b. Is the screenshot the real page? (Jev) ─────
+    // The capture already waited for the page to settle. Jev looks once; if it
+    // sees a loading screen, blank screen, notice or covering popup, one more
+    // visit takes a few frames over ~15s and Gemini Flash-Lite picks the one
+    // that shows the page. At most one Jev call, one capture and one pick: no
+    // loop. Every failure keeps the first capture and moves on.
+    if (scrape.screenshotUrl) {
+      const t0 = Date.now();
+      screenshotImage = await fetchScreenshotImage(scrape.screenshotUrl).catch(() => null);
+      perf('extract.screenshot', screenshotImage ? 'ok' : 'err', Date.now() - t0, { jobId });
+    }
+    const gate = screenshotImage ? jevClientFromEnv(15_000) : null;
+    if (gate && screenshotImage) {
+      await setJobStep(jobId, 'checking-screenshot');
+      const t0 = Date.now();
+      try {
+        const verdict = await checkScreenshot({ client: gate, screenshotJpeg: await prepareScreenshot(screenshotImage.bytes) });
+        perf('extract.screenshot-check', 'ok', Date.now() - t0, { jobId, ready: verdict.ready, kind: verdict.kind });
+        if (!verdict.ready) {
+          screenshotCheck = { model: verdict.model, firstCapture: verdict.kind, p: Number(verdict.pPage.toFixed(2)), ready: false };
+          if (Date.now() - runStartedAt <= FRAMES_START_BY_MS) {
+            const recovered = await recoverScreenshot(jobId, scrape.finalUrl ?? scrape.url);
+            if (!recovered) {
+              screenshotCheck.skipped = 'the second capture failed';
+            } else {
+              screenshotCheck.frames = recovered.frameCount;
+              screenshotCheck.shows = recovered.shows;
+              const chosen = recovered.chosen;
+              if (chosen) {
+                screenshotCheck.pickedFrame = chosen.frame;
+                screenshotCheck.ready = true;
+                scrape = {
+                  ...scrape,
+                  screenshotUrl: chosen.url,
+                  measured: chosen.measured ?? scrape.measured,
+                  html: chosen.html ?? scrape.html,
+                };
+                screenshotImage = chosen.image;
+              }
+            }
+          } else {
+            screenshotCheck.skipped = 'no time left for a second capture';
+          }
+        }
+      } catch (err) {
+        perf('extract.screenshot-check', 'err', Date.now() - t0, { jobId, error: safeGenerationErrorDetail(err) });
+      }
+    }
+    // A screenshot that still isn't the page would mislead extraction and the
+    // token check: work from the page text and measurement only.
+    const screenshotUsable = screenshotCheck?.ready !== false;
+
     // ─── 2. Parse computed styles ────────────────────
     await setJobStep(jobId, 'parsing-computed', { firecrawlDoneAt: new Date() });
     let computed: ComputedStyleSnapshot;
@@ -261,19 +323,16 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
 
     // ─── 3. Gemini extraction ────────────────────────
     await setJobStep(jobId, 'extracting');
-    if (scrape.screenshotUrl) {
-      const t0 = Date.now();
-      // Never fatal: extraction falls back to text-only, the check is skipped.
-      screenshotImage = await fetchScreenshotImage(scrape.screenshotUrl).catch(() => null);
-      perf('extract.screenshot', screenshotImage ? 'ok' : 'err', Date.now() - t0, { jobId });
-    }
+    // Never fatal: without the screenshot, extraction is text-only and the
+    // token check is skipped.
+    if (!screenshotUsable) screenshotImage = null;
     try {
       brand = await extractBrandFromMarkdown({
         url: job.url,
         title: scrape.title,
         description: scrape.description,
         markdown: scrape.markdown,
-        screenshotUrl: scrape.screenshotUrl,
+        screenshotUrl: screenshotUsable ? scrape.screenshotUrl : null,
         screenshotImage,
         computed,
         measuredFacts: facts ? factsForExtraction(facts) : null,
@@ -387,6 +446,7 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
         },
     ...(rerunBundleFields ? { rerunBundleFields } : {}),
     ...(tokenCheck ? { tokenCheck } : {}),
+    ...(screenshotCheck ? { screenshotCheck } : {}),
     ...(facts ? { measuredFacts: factsForAuthor(facts) } : {}),
   };
   try {
@@ -618,3 +678,38 @@ class DuplicateActiveBundleError extends Error {
   }
 }
 
+
+/**
+ * Gate 0's second try: one visit that takes frames over ~15s, then one pick
+ * by Gemini Flash-Lite. `chosen` is missing when no frame shows the page;
+ * null when the capture or the pick failed.
+ */
+async function recoverScreenshot(
+  jobId: string,
+  url: string,
+): Promise<{
+  frameCount: number;
+  shows: string;
+  chosen?: { url: string; image: ScreenshotImage; frame: number; measured: ScrapeResult['measured']; html: string | null };
+} | null> {
+  const t0 = Date.now();
+  try {
+    const capture = await captureFrames(url);
+    const images = await Promise.all(capture.frames.map((f) => fetchScreenshotImage(f).catch(() => null)));
+    const usable = images.flatMap((image, i) => (image ? [{ image, url: capture.frames[i], frame: i + 1 }] : []));
+    const pick = await pickScreenshotFrame(
+      usable.map((u) => u.image),
+      FRAME_PICK_TIMEOUT_MS,
+    );
+    const chosen = pick.index === null ? undefined : usable[pick.index];
+    perf('extract.screenshot-frames', 'ok', Date.now() - t0, { jobId, frames: usable.length, picked: chosen?.frame ?? 0 });
+    return {
+      frameCount: capture.frames.length,
+      shows: pick.shows,
+      ...(chosen ? { chosen: { ...chosen, measured: capture.measured, html: capture.html } } : {}),
+    };
+  } catch (err) {
+    perf('extract.screenshot-frames', 'err', Date.now() - t0, { jobId, error: safeGenerationErrorDetail(err) });
+    return null;
+  }
+}

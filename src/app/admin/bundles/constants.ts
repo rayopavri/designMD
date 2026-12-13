@@ -18,7 +18,7 @@ export const RERUN_PHASES: RerunPhase[] = [
     id: "collect",
     label: "Page collection",
     tool: "Firecrawl",
-    steps: ["scraping", "parsing-computed"],
+    steps: ["scraping", "checking-screenshot", "parsing-computed"],
   },
   {
     id: "extract",

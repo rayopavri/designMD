@@ -41,6 +41,7 @@ import {
   type LintSummary,
 } from '@/lib/generator/lint-design-md';
 import { AUTO_PUBLISH_MIN_QUALITY, CHECKS_DID_NOT_RUN_NOTE, SUBMIT_MIN_QUALITY } from '@/lib/generator/owner-actions';
+import { describeScreenshotCheck } from '@/lib/quality/screenshot-ready';
 import { evaluateDesignMd, sectionScores, type QualityReport } from '@/lib/quality/evaluate-design-md';
 import { TARGET_SCORE } from '@/lib/quality/refine-loop';
 import { jevClientFromEnv, renderQualitySummary } from '@/lib/quality/server';
@@ -203,15 +204,21 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
   // directly when they clear this bar. Below it they land in pending_review;
   // the background rewrite (refine-design-md) publishes them if it lifts the
   // score over the bar.
+  // A screenshot that still shows a loader, blank screen or notice (Gate 0 in
+  // scrape-and-extract) would be the library preview: hold it for an editor.
+  const screenshotDoubtful = hydrated.screenshotCheck?.ready === false;
   const meetsAutoPublishBar =
     autoPublish &&
+    !screenshotDoubtful &&
     lintSummary.counts.errors === 0 &&
     score >= AUTO_PUBLISH_MIN_QUALITY;
 
   // Below the target, the background worker rewrites the weak sections after
   // the user already has this version.
   refineAfter =
-    quality && quality.score < TARGET_SCORE ? { publishIfPasses: autoPublish && !preserveStatus && !meetsAutoPublishBar } : null;
+    quality && quality.score < TARGET_SCORE
+      ? { publishIfPasses: autoPublish && !preserveStatus && !meetsAutoPublishBar && !screenshotDoubtful }
+      : null;
 
   try {
     // Auto-published design skills move from their unguessable draft address
@@ -233,9 +240,13 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
         coverageShapes: sections?.shapes ?? coverage.shapes,
         coverageComponents: sections?.components ?? coverage.components,
         coverageDosDonts: sections?.dosDonts ?? coverage.dosDonts,
-        reviewNotes: quality
-          ? `${renderLintSummary(lintSummary)}\n\n${renderQualitySummary({ report: quality, tokenChanges: hydrated.tokenCheck?.changes })}`
-          : renderLintSummary(lintSummary),
+        reviewNotes: [
+          hydrated.screenshotCheck ? describeScreenshotCheck(hydrated.screenshotCheck) : null,
+          renderLintSummary(lintSummary),
+          quality ? renderQualitySummary({ report: quality, tokenChanges: hydrated.tokenCheck?.changes }) : null,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
         accessibilityNotes: renderAccessibilityAdvisory(lintSummary),
         ...(preserveStatus
           ? {}

@@ -1485,6 +1485,106 @@ async function imagePartFromBytes(image: ScreenshotImage): Promise<Part> {
   }
 }
 
+// ─── Screenshot frame picker ───────────────────────────────
+//
+// Used once per run at most: when Jev says the first screenshot is not the
+// real page, captureFrames() takes a few frames over ~15s and this one cheap
+// call picks the frame that shows the page, or none. No loop: whatever it
+// answers, the run moves on.
+
+const FRAME_PICK_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    frame: { type: Type.INTEGER, description: 'Number of the best frame, or 0 when no frame shows the real page.' },
+    shows: { type: Type.STRING, description: 'A few words on what the chosen frame shows, or why none works.' },
+  },
+  required: ['frame', 'shows'],
+};
+
+const FRAME_PICK_SYSTEM_PROMPT = `You check screenshots of a website taken a few seconds apart while it loaded in a desktop browser.
+
+Pick the frame that best shows the website's real page as a visitor sees it once it has loaded: its navigation, headings, text, imagery or products.
+
+A frame does not count if it shows:
+- a loading or intro screen: a spinner, progress bar, percentage counter, or only a logo or a short line on a plain background;
+- a blank or almost blank screen, such as all black or all white with at most a cookie bar;
+- a notice instead of the site: browser or feature not supported, a security check, an error page;
+- a popup or consent dialog covering most of the page.
+
+If several frames show the real page, pick the one where the most content is visible; if they are equal, pick the later one. If no frame shows the real page, answer 0.
+
+Answer with JSON only.`;
+
+const FRAME_PICK_WIDTH = 1024;
+
+export interface FramePick {
+  /** Index into the frames given, or null when none shows the real page. */
+  index: number | null;
+  shows: string;
+}
+
+/** Reads the picker's JSON. Out-of-range or malformed answers count as "none". */
+export function parseFramePick(text: string, frameCount: number): FramePick {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
+  } catch {
+    return { index: null, shows: 'unreadable answer' };
+  }
+  const o = (parsed ?? {}) as { frame?: unknown; shows?: unknown };
+  const n = typeof o.frame === 'number' ? o.frame : Number(o.frame);
+  const shows = typeof o.shows === 'string' ? o.shows.slice(0, 200) : '';
+  if (!Number.isInteger(n) || n < 1 || n > frameCount) return { index: null, shows };
+  return { index: n - 1, shows };
+}
+
+export async function pickScreenshotFrame(frames: ScreenshotImage[], timeoutMs = 30_000): Promise<FramePick> {
+  if (frames.length === 0) return { index: null, shows: 'no frames' };
+  const sharpMod = (await import('sharp')).default;
+  const parts: Part[] = [];
+  for (const [i, f] of frames.entries()) {
+    const jpeg = await sharpMod(Buffer.from(f.bytes))
+      .resize({ width: FRAME_PICK_WIDTH, withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 80 })
+      .toBuffer();
+    parts.push({ text: `Frame ${i + 1}:` }, { inlineData: { mimeType: 'image/jpeg', data: jpeg.toString('base64') } });
+  }
+  parts.push({ text: `Which of the ${frames.length} frames best shows the real page? Answer 0 if none does.` });
+
+  const t0 = Date.now();
+  let text: string;
+  if (openRouterEnabled()) {
+    const r = await openRouterGenerate({
+      system: FRAME_PICK_SYSTEM_PROMPT,
+      parts,
+      responseSchema: FRAME_PICK_SCHEMA,
+      temperature: 0,
+      timeoutMs,
+      reasoning: false,
+    });
+    text = r.text;
+  } else {
+    const result = await withGeminiRetry('pick-frame', () =>
+      client().models.generateContent({
+        model: MODEL,
+        contents: [{ role: 'user', parts }],
+        config: {
+          systemInstruction: FRAME_PICK_SYSTEM_PROMPT,
+          responseMimeType: 'application/json',
+          responseSchema: FRAME_PICK_SCHEMA,
+          temperature: 0,
+          abortSignal: AbortSignal.timeout(timeoutMs),
+        },
+      }),
+    );
+    text = result.text ?? '';
+  }
+  const pick = parseFramePick(text, frames.length);
+  perf('extract.pick-frame', 'ok', Date.now() - t0, { frames: frames.length, picked: pick.index === null ? 0 : pick.index + 1 });
+  return pick;
+}
+
 const CONFIDENCE_VALUES = new Set<ExtractionConfidence>(['observed', 'inferred']);
 const ALLOWED_TREATMENTS = new Set<string>(IMAGERY_TREATMENTS);
 

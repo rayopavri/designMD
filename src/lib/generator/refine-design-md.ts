@@ -20,12 +20,13 @@ import { safeGenerationErrorDetail } from '@/lib/auth/job-access';
 import { liveBundleWhere } from '@/lib/generator/bundle-guards';
 import { lintDesignMd, renderAccessibilityAdvisory, renderLintSummary } from '@/lib/generator/lint-design-md';
 import { AUTO_PUBLISH_MIN_QUALITY } from '@/lib/generator/owner-actions';
-import { parseAuthorPhasePayload } from '@/lib/generator/phase-payload';
+import { parseAuthorPhasePayload, type AuthorPhasePayload } from '@/lib/generator/phase-payload';
 import { revalidateBundlePages } from '@/lib/generator/revalidate-bundle';
 import { publishedSlug } from '@/lib/generator/slug';
 import { perf } from '@/lib/generator/perf-log';
 import { evaluateDesignMd, sectionScores } from '@/lib/quality/evaluate-design-md';
 import { refineDesignMd } from '@/lib/quality/refine-loop';
+import { describeScreenshotCheck } from '@/lib/quality/screenshot-ready';
 import { applyRepair, buildRepairPrompt, parseRepairOutput, REPAIR_SYSTEM_PROMPT } from '@/lib/quality/repair-design-md';
 import { brandFacts, jevClientFromEnv, renderQualitySummary } from '@/lib/quality/server';
 import type { ExtractedBrand } from '@/lib/ai/gemini';
@@ -69,10 +70,12 @@ export async function runRefineDesignMd(payload: RefineDesignMdPayload): Promise
   let brand: ExtractedBrand | null = null;
   let tokenChanges: TokenChange[] | undefined;
   let measured: AuthorFacts | null = null;
+  let screenshotCheck: AuthorPhasePayload['screenshotCheck'];
   try {
     const hydrated = parseAuthorPhasePayload(job?.phasePayload);
     brand = hydrated.brand;
     tokenChanges = hydrated.tokenCheck?.changes;
+    screenshotCheck = hydrated.screenshotCheck;
     measured = hydrated.measuredFacts ?? null;
   } catch {
     brand = null;
@@ -102,6 +105,7 @@ export async function runRefineDesignMd(payload: RefineDesignMdPayload): Promise
   const sections = sectionScores(result.report);
   const canPublish =
     payload.publishIfPasses &&
+    screenshotCheck?.ready !== false &&
     bundle.status === 'pending_review' &&
     lint.counts.errors === 0 &&
     result.report.score >= AUTO_PUBLISH_MIN_QUALITY;
@@ -119,7 +123,7 @@ export async function runRefineDesignMd(payload: RefineDesignMdPayload): Promise
       ...(sections.shapes !== undefined ? { coverageShapes: sections.shapes } : {}),
       ...(sections.components !== undefined ? { coverageComponents: sections.components } : {}),
       ...(sections.dosDonts !== undefined ? { coverageDosDonts: sections.dosDonts } : {}),
-      reviewNotes: `${renderLintSummary(lint)}\n\n${renderQualitySummary({
+      reviewNotes: `${screenshotCheck ? `${describeScreenshotCheck(screenshotCheck)}\n\n` : ''}${renderLintSummary(lint)}\n\n${renderQualitySummary({
         report: result.report,
         initialScore: result.initialScore,
         rounds: result.rounds,
