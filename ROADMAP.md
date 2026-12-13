@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-13** (generation waits for the page to settle; Jev screenshot check with a Gemini frame-picking retry)
+> Last updated: **2026-12-13** (extraction sees a full-page, phone and pricing-page screenshot)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,7 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-13** - Extraction gets more views: full-page homepage screenshot (sliced below the fold), phone screenshot, one subpage screenshot (pricing first); benchmark Jev flat (86 -> 85 median), +1.3 Firecrawl credits a site (3b917ae)
 - [x] **2026-12-13** - Screenshot gate: pipeline capture waits for the page to settle; Jev checks it is the real page; one frames capture + Gemini Flash-Lite pick when not; doubtful screenshots never auto-publish (12473e0)
 - [x] **2026-12-13** - Admin Re-capture wait option: "until the page settles" (load, fonts, intro animations, loader screens; 15s cap) or a fixed 5/10/20s wait (2a9c691)
 - [x] **2026-12-12** - Phase 2 discovery live (GitHub source, Haiku classifier, weekly cron, /admin/discovery), B-5 transactional emails, and Firebase error codes in sign-in-link logs (6bfb9cf)
