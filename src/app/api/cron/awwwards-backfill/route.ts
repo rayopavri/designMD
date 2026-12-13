@@ -1,7 +1,7 @@
 /**
  * Daily Awwwards backfill cron.
  *
- * vercel.json runs it once a day. Each run starts at most 10 generations of
+ * vercel.json runs it once a day. Each run starts at most 5 generations of
  * Awwwards Sites of the Day from the past year that score 7.40 / 10 or more;
  * see runAwwwardsBackfill.
  *

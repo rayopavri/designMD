@@ -3,7 +3,7 @@
  *
  * Walks the Awwwards Sites of the Day listing from the newest winner back one
  * year, and starts a generation for each winner whose overall jury score is at
- * least AWWWARDS_MIN_SCORE (7.40 / 10), at most BACKFILL_DAILY_LIMIT (10) a
+ * least AWWWARDS_MIN_SCORE (7.40 / 10), at most BACKFILL_DAILY_LIMIT (5) a
  * day. Run by the /api/cron/awwwards-backfill cron; once the year is done it
  * keeps picking up each new winner.
  *
@@ -49,7 +49,7 @@ import {
 
 export const AWWWARDS_SOURCE = 'awwwards';
 /** Most generations the backfill starts in any 24 hours. */
-export const BACKFILL_DAILY_LIMIT = 10;
+export const BACKFILL_DAILY_LIMIT = 5;
 /** How far back award dates reach. */
 export const BACKFILL_LOOKBACK_DAYS = 365;
 export const SCORE_BELOW_MIN_REASON = 'awwwards_score_below_min';

@@ -19,7 +19,7 @@ describe('awwwards backfill decisions', () => {
     assert.equal(isBeforeWindow({ awardedAt: null }, now), false);
   });
 
-  it('starts no more than 10 generations a day', () => {
-    assert.equal(BACKFILL_DAILY_LIMIT, 10);
+  it('starts no more than 5 generations a day', () => {
+    assert.equal(BACKFILL_DAILY_LIMIT, 5);
   });
 });
