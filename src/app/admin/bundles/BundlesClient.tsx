@@ -28,14 +28,26 @@ import type {
 } from "./types";
 import { RUN_LEASE_MS } from "@/lib/generator/run-timing";
 
-export default function AdminBundlesPage({ modelLabel }: { modelLabel: string }) {
+const QUEUE_STATUSES: BundleStatus[] = ["pending_review"];
+
+// `queue` renders the reviewer queue: the same screen, locked to bundles
+// awaiting review (no status filter), with a reviewed bundle leaving the list.
+export default function AdminBundlesPage({
+  modelLabel,
+  queue = false,
+}: {
+  modelLabel: string;
+  queue?: boolean;
+}) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [rows, setRows] = useState<ListRow[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
 
   // Filters
-  const [statusFilter, setStatusFilter] = useState<BundleStatus[]>(ALL_STATUSES);
+  const [statusFilter, setStatusFilter] = useState<BundleStatus[]>(
+    queue ? QUEUE_STATUSES : ALL_STATUSES
+  );
   const [searchInput, setSearchInput] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("");
@@ -518,6 +530,12 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
     setEditing(false);
   };
 
+  const clearSelection = () => {
+    setSelectedSlug(null);
+    setDetail(null);
+    setForm(null);
+  };
+
   const onDelete = async () => {
     if (!detail) return;
     // Two-step confirmation: window.confirm + slug typing. Permanent
@@ -602,8 +620,13 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
         return;
       }
       const published = (await res.json().catch(() => ({}))) as { slug?: string };
-      if (published.slug && published.slug !== detail.slug) setSelectedSlug(published.slug);
-      await loadDetail(published.slug ?? detail.slug);
+      if (queue) {
+        // Reviewed: it has left the queue, so there is nothing to keep open.
+        clearSelection();
+      } else {
+        if (published.slug && published.slug !== detail.slug) setSelectedSlug(published.slug);
+        await loadDetail(published.slug ?? detail.slug);
+      }
       await loadList();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Network error");
@@ -634,7 +657,8 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
         setActionError(body.error || `Reject failed (${res.status})`);
         return false;
       }
-      await loadDetail(detail.slug);
+      if (queue) clearSelection();
+      else await loadDetail(detail.slug);
       await loadList();
       return true;
     } catch (err) {
@@ -824,7 +848,8 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
       setBulkRejectReason("");
       const rejectedSet = new Set(slugsArr.filter((s) => !(body.notFound ?? []).includes(s)));
       if (selectedSlug && rejectedSet.has(selectedSlug)) {
-        await loadDetail(selectedSlug);
+        if (queue) clearSelection();
+        else await loadDetail(selectedSlug);
       }
       setSelectedSlugs(new Set());
       await loadList();
@@ -851,7 +876,7 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-20 flex items-center gap-3" style={{ color: SUB }}>
         <Loader2 className="h-4 w-4 animate-spin" />
         <span className="text-[13px]">
-          loading bundles…
+          {queue ? "loading reviewer queue…" : "loading bundles…"}
         </span>
       </div>
     );
@@ -872,7 +897,9 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
   if (loadState === "error") {
     return (
       <div className="mx-auto max-w-2xl px-6 lg:px-8 py-20 text-center">
-        <h1 className="text-[22px] font-medium">Couldn&apos;t load bundles</h1>
+        <h1 className="text-[22px] font-medium">
+            {queue ? "Couldn’t load the queue" : "Couldn’t load bundles"}
+          </h1>
         <p className="mt-2 text-[13px]" style={{ color: SUB }}>
           {errorMsg ?? "Unknown error"}
         </p>
@@ -893,10 +920,12 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
       <div className="flex items-start justify-between gap-4 mb-6 flex-wrap">
         <div>
           <h1 className="text-[28px] font-medium tracking-[-0.018em]">
-            Bundles · {rows.length}
+            {queue ? "Reviewer queue" : "Bundles"} · {rows.length}
           </h1>
           <p className="mt-2 text-[12.5px]" style={{ color: SUB }}>
-            All bundles across every status. Edit metadata, archive, restore, or jump to the reviewer queue for pending items.
+            {queue
+              ? "Bundles awaiting review. Publish to the public library, or reject with a reason so the submitter knows what to fix."
+              : "All bundles across every status. Edit metadata, archive, restore, or jump to the reviewer queue for pending items."}
           </p>
         </div>
       </div>
@@ -939,6 +968,12 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
           selectedSlugs={selectedSlugs}
           activeJobSlugs={activeJobSlugs}
           statusFilter={statusFilter}
+          showStatusFilter={!queue}
+          emptyLabel={
+            queue && !activeQuery.trim() && !categoryFilter
+              ? "Queue is empty · all caught up"
+              : "No bundles match these filters"
+          }
           searchInput={searchInput}
           categoryFilter={categoryFilter}
           sort={sort}
@@ -961,7 +996,9 @@ export default function AdminBundlesPage({ modelLabel }: { modelLabel: string })
               className="h-full flex items-center justify-center text-[12px]"
               style={{ color: MUTED }}
             >
-              Select a bundle from the list to view or edit
+              {queue
+                ? "Select a bundle from the queue to review"
+                : "Select a bundle from the list to view or edit"}
             </div>
           ) : detailLoading || !detail || !form ? (
             <div className="flex items-center gap-2 text-[12px]" style={{ color: SUB }}>

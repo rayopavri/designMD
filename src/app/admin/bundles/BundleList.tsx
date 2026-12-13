@@ -24,6 +24,9 @@ export interface BundleListProps {
   selectedSlugs: Set<string>;
   activeJobSlugs: Set<string>;
   statusFilter: BundleStatus[];
+  /** False on the reviewer queue, where the status is fixed. */
+  showStatusFilter?: boolean;
+  emptyLabel?: string;
   searchInput: string;
   categoryFilter: string;
   sort: "recent" | "top" | "trending" | "alpha";
@@ -46,6 +49,8 @@ export function BundleList({
   selectedSlugs,
   activeJobSlugs,
   statusFilter,
+  showStatusFilter = true,
+  emptyLabel = "No bundles match these filters",
   searchInput,
   categoryFilter,
   sort,
@@ -93,6 +98,7 @@ export function BundleList({
           </div>
         </form>
 
+        {showStatusFilter && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {ALL_STATUSES.map((s) => {
             const active = statusFilter.includes(s);
@@ -114,6 +120,7 @@ export function BundleList({
             );
           })}
         </div>
+        )}
 
         <div className="mt-3 flex flex-wrap gap-2 items-center">
           <select
@@ -175,7 +182,7 @@ export function BundleList({
             className="h-full flex items-center justify-center text-[12px] py-20"
             style={{ color: MUTED }}
           >
-            No bundles match these filters
+            {emptyLabel}
           </div>
         ) : (
           <ul className="flex flex-col gap-1">
