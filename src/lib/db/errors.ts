@@ -2,13 +2,15 @@
  * Postgres error helpers.
  *
  * Drizzle wraps driver errors in a DrizzleQueryError whose `cause` holds the
- * postgres-js error with the SQLSTATE `code` and `constraint_name`. Checking
- * only the top-level error misses every real database error, so these walk
- * the `cause` chain.
+ * driver error with the SQLSTATE `code` and the constraint name (`constraint`
+ * from node-postgres, `constraint_name` from postgres-js). Checking only the
+ * top-level error misses every real database error, so these walk the
+ * `cause` chain.
  */
 
 interface PgErrorFields {
   code?: unknown;
+  constraint?: unknown;
   constraint_name?: unknown;
 }
 
@@ -27,5 +29,5 @@ function findPgError(err: unknown): PgErrorFields | null {
 export function isUniqueViolation(err: unknown, constraint?: string): boolean {
   const pg = findPgError(err);
   if (!pg || pg.code !== '23505') return false;
-  return constraint === undefined || pg.constraint_name === constraint;
+  return constraint === undefined || (pg.constraint ?? pg.constraint_name) === constraint;
 }

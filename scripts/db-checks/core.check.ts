@@ -18,7 +18,7 @@ import { listUserBundles } from '@/lib/db/queries/bundles';
 import { bundlesWithLiveRun, hardDeleteBundles } from '@/lib/db/queries/hard-delete';
 import { failGenerationJob, RunNotLiveError, setJobStep } from '@/lib/generator/job-steps';
 
-const q = async <T = Record<string, unknown>>(s: ReturnType<typeof sql>) => (await db.execute(s)) as unknown as T[];
+const q = async <T = Record<string, unknown>>(s: ReturnType<typeof sql>) => (await db.execute(s)).rows as T[];
 
 async function main() {
   const [u] = await q<{ id: string }>(sql`INSERT INTO users (firebase_uid, auth_provider, email) VALUES ('fb-1', 'google', 'a@example.com') RETURNING id`);

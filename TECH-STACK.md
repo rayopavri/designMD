@@ -45,7 +45,7 @@ Only Vercel is on a paid tier (Pro, for the raised function limits); everything 
 
 ### Drizzle ORM
 - Type-safe SQL. Schema lives at `src/lib/db/schema.ts` — 17 tables, 7 enums, 7 triggers.
-- Driver: `postgres-js` against the Supabase transaction pooler (port 6543). `src/lib/db/client.ts` sets `prepare: false` automatically when the URL contains `:6543` because PgBouncer transaction mode forbids prepared statements. SSL is required even in local dev (only skipped for `localhost`/`127.0.0.1`).
+- Driver: node-postgres (`pg`) through `drizzle-orm/node-postgres`, against the Supabase transaction pooler (port 6543). A pg client never pipelines, so the pooler never sees two queries in flight on one connection; postgres-js did, and hung requests (see AGENTS.md). One-off scripts in `scripts/` still use postgres-js.
 - `@neondatabase/serverless` is not a declared runtime dependency; it remains in the lockfile only through Drizzle's optional peer graph.
 
 ### Zod
@@ -102,7 +102,7 @@ Only Vercel is on a paid tier (Pro, for the raised function limits); everything 
 - Migrated from Neon on 2026-05-21. Postgres 17, project `uiuxskills` (ref `ppvqdkvpyuntbncdhwtm`, region `us-east-1`).
 - Dashboard: https://supabase.com/dashboard/project/ppvqdkvpyuntbncdhwtm
 - **Connection path used everywhere:** transaction pooler at `aws-1-us-east-1.pooler.supabase.com:6543`, username `postgres.ppvqdkvpyuntbncdhwtm`. Direct host (`db.<ref>.supabase.co:5432`) is IPv6-only on the Free tier and unreachable from most non-IPv6 networks — do not use it for the runtime.
-- **PgBouncer transaction mode** is the only mode that fits the pooler URL. It forbids prepared statements, so `src/lib/db/client.ts` disables them whenever the URL contains `:6543`. Don't remove that toggle.
+- **PgBouncer transaction mode** is the only mode that fits the pooler URL. It forbids named prepared statements across transactions; pg only creates them for named queries, which the app never uses.
 - **Autosuspend:** Supabase Free pauses only after **7 days of zero activity**, not minutes. The 5-min GitHub Actions tick keeps activity flowing as a side effect; the cron's main job is now the stuck-`generation_jobs` watchdog.
 - 16 tables, 7 triggers (vote aggregation, automatic flagging, companion-versioning, and four `updated_at` maintenance triggers). All preserved across the migration.
 - Migrations run through `pnpm db:migrate` (`scripts/migrate.ts`) in three phases: idempotent `0000_init.sql`, Drizzle migrations in `_journal.json` order, then idempotent `9999_triggers_and_seed.sql`. Run `pnpm db:generate` after schema changes; do not use `db:push` against shared or production databases.

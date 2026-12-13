@@ -22,6 +22,13 @@ describe('isUniqueViolation', () => {
     assert.equal(isUniqueViolation(err, 'users_email_unique'), false);
   });
 
+  it('reads the constraint name from node-postgres errors (`constraint`)', () => {
+    const nodePg = Object.assign(new Error('duplicate key value'), { code: '23505', constraint: 'uq_bundles_source_active' });
+    const err = new WrappedQueryError(nodePg);
+    assert.equal(isUniqueViolation(err, 'uq_bundles_source_active'), true);
+    assert.equal(isUniqueViolation(err, 'users_email_unique'), false);
+  });
+
   it('sees an unwrapped driver error too', () => {
     assert.equal(isUniqueViolation(pgUnique('users_email_unique'), 'users_email_unique'), true);
   });

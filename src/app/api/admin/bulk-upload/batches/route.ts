@@ -32,7 +32,7 @@ export async function GET() {
     throw res;
   }
 
-  const rows = await db.execute<BatchRow>(sql`
+  const result = await db.execute<BatchRow>(sql`
     SELECT
       g.batch_id,
       MIN(g.created_at) AS created_at,
@@ -57,7 +57,7 @@ export async function GET() {
     LIMIT 20
   `);
 
-  const batches = rows.map((r) => ({
+  const batches = result.rows.map((r) => ({
     batchId: r.batch_id,
     createdAt: r.created_at,
     total: r.total,

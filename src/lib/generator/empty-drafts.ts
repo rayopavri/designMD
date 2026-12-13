@@ -12,7 +12,7 @@ import { db } from '@/lib/db/client';
 
 /** Archives empty private drafts whose run has failed and that no run is still writing. */
 export async function archiveEmptyDraftsOfFailedRuns(): Promise<number> {
-  const rows = await db.execute(sql`
+  const result = await db.execute(sql`
     UPDATE bundles b
     SET status = 'archived', updated_at = now()
     WHERE b.status = 'personal'
@@ -28,5 +28,5 @@ export async function archiveEmptyDraftsOfFailedRuns(): Promise<number> {
       )
     RETURNING b.id
   `);
-  return Array.isArray(rows) ? rows.length : 0;
+  return result.rowCount ?? result.rows.length;
 }

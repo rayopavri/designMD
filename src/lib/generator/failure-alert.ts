@@ -10,7 +10,7 @@
  */
 import { Redis } from '@upstash/redis';
 import { sql } from 'drizzle-orm';
-import { db } from '@/lib/db/client';
+import { db, rowsOf } from '@/lib/db/client';
 import { env } from '@/lib/env';
 import { EMAIL_FROM, resendClient } from '@/lib/email/resend';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
@@ -43,21 +43,21 @@ export function shouldAlert(stats: Pick<FailureStats, 'total' | 'ourSideFailures
 
 async function lastHourStats(): Promise<FailureStats> {
   const notOurSide = sql.join(NOT_OUR_SIDE.map((s) => sql`${s}`), sql`, `);
-  const rows = (await db.execute(sql`
+  const rows = rowsOf<{ total: number; failed: number }>(await db.execute(sql`
     SELECT
       count(*)::int AS total,
       count(*) FILTER (WHERE status = 'failed' AND coalesce(error_step, '') NOT IN (${notOurSide}))::int AS failed
     FROM generation_jobs
     WHERE created_at > now() - interval '1 hour'
-  `)) as unknown as Array<{ total: number; failed: number }>;
-  const steps = (await db.execute(sql`
+  `));
+  const steps = rowsOf<{ step: string; count: number }>(await db.execute(sql`
     SELECT coalesce(error_step, 'unknown') AS step, count(*)::int AS count
     FROM generation_jobs
     WHERE created_at > now() - interval '1 hour'
       AND status = 'failed'
       AND coalesce(error_step, '') NOT IN (${notOurSide})
     GROUP BY 1 ORDER BY 2 DESC LIMIT 5
-  `)) as unknown as Array<{ step: string; count: number }>;
+  `));
   return { total: rows[0]?.total ?? 0, ourSideFailures: rows[0]?.failed ?? 0, topSteps: [...steps] };
 }
 

@@ -17,7 +17,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
-import { db } from '@/lib/db/client';
+import { db, rowsOf } from '@/lib/db/client';
 import { generationJobs } from '@/lib/db/schema';
 import { isCronAuthorized } from '@/lib/security/cron-auth';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
   const startedAt = Date.now();
   try {
     // 1. Database liveness check.
-    const [row] = (await db.execute(sql`SELECT 1 AS ping`)) as Array<{ ping: number }>;
+    const [row] = rowsOf<{ ping: number }>(await db.execute(sql`SELECT 1 AS ping`));
 
     // 2. Fail single-generate jobs still queued past the lease (lost dispatch).
     //    Running jobs belong to supervise-batches; queued batch rows wait for

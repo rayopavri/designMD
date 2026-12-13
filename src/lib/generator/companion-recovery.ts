@@ -8,7 +8,7 @@
  * lease is queued again, at most a few times, and only within the first hour.
  */
 import { sql } from 'drizzle-orm';
-import { db } from '@/lib/db/client';
+import { db, rowsOf } from '@/lib/db/client';
 import { enqueueTask } from '@/lib/queue';
 import { RUN_LEASE_MS } from '@/lib/generator/run-timing';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
@@ -20,7 +20,7 @@ export async function recoverLostCompanions(): Promise<number> {
   const leaseSeconds = Math.round(RUN_LEASE_MS / 1000);
   // Claim the rows (bumping attempts + updated_at) before queueing, so two
   // supervisor ticks never queue the same companion twice.
-  const claimed = (await db.execute(sql`
+  const claimed = rowsOf<{ id: string }>(await db.execute(sql`
     UPDATE generation_jobs j
     SET attempts = j.attempts + 1, updated_at = now()
     FROM bundles b
@@ -37,7 +37,7 @@ export async function recoverLostCompanions(): Promise<number> {
       AND b.design_md IS NOT NULL
       AND b.status <> 'archived'
     RETURNING j.id
-  `)) as unknown as Array<{ id: string }>;
+  `));
 
   let queued = 0;
   for (const row of claimed) {
