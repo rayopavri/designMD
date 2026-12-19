@@ -29,7 +29,7 @@ function Account() {
         <p className="text-[14px] leading-[1.6]" style={{ color: SUB }}>
           Your sign-in details are below. Design skills you generated are in{" "}
           <Link href="/account/bundles" className="underline underline-offset-2" style={{ color: INK }}>
-            Your design skills
+            Your DESIGN.md files
           </Link>
           , and ones you saved are in{" "}
           <Link href="/account/favorites" className="underline underline-offset-2" style={{ color: INK }}>

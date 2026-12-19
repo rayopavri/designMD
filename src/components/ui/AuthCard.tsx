@@ -157,7 +157,7 @@ export function AuthCard({ variant = "compact", intent, onSkip, title, returnTo 
         {step === "providers" && (
           <p className="mt-2 text-[13.5px] leading-[1.55]" style={{ color: SUB }}>
             {intent ??
-              "A free account lets you read, copy and download every DESIGN.md and companion prompt, and save favorites. You can keep using the generator without signing in."}
+              "A free account lets you read, copy and download every DESIGN.md and companion prompt, save favourites, and generate up to 10 an hour."}
           </p>
         )}
         {step === "email" && (

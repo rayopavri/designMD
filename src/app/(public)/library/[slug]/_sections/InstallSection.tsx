@@ -107,10 +107,10 @@ export function InstallSection({
                   )}
                 </div>
                 <div className="text-[14px] font-medium" style={{ color: INK }}>
-                  {copiedSpec ? "Copied ✓" : "Copy design.md"}
+                  {copiedSpec ? "Copied ✓" : "Copy DESIGN.md"}
                 </div>
                 <div className="text-[12px] mt-1" style={{ color: SUB }}>
-                  {designLines} lines · {bundle.tokens.toLocaleString()} tokens
+                  {designLines} lines
                 </div>
               </button>
               <button

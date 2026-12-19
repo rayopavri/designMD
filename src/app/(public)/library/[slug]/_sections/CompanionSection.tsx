@@ -114,10 +114,9 @@ export function CompanionSection({
                 onCopied={onCopied}
                 rightMeta={
                   <>
-                    <span>{bundle.tokens.toLocaleString()} tokens</span>
                     <span className="inline-flex items-center gap-1.5" style={{ color: INK }}>
                       <span className="h-1.5 w-1.5 rounded-full" style={{ background: MUTED }} />
-                      {bundle.coverage}% complete
+                      Score {bundle.coverage}/100
                     </span>
                   </>
                 }
@@ -190,7 +189,7 @@ function CompanionFailed({ stuck = false, canRerun }: { stuck?: boolean; canReru
         {stuck ? "It didn't finish. " : "It couldn't be written. "}
         The design.md is complete and usable on its own.
         {canRerun
-          ? " If this design skill is yours, re-run it from Your design skills to try again."
+          ? " If this design skill is yours, re-run it from Your DESIGN.md files to try again."
           : " You can still give the DESIGN.md to your AI tool directly."}
       </div>
     </div>

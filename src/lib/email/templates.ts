@@ -32,7 +32,7 @@ export function welcomeEmail(input: { displayName: string | null; appUrl: string
       },
       {
         kind: 'paragraph',
-        text: 'Your account unlocks the full DESIGN.md and companion prompt on every design skill in the library, and keeps the ones you generate under Your bundles.',
+        text: 'Your account unlocks the full DESIGN.md and companion prompt on every entry in the library, and keeps the ones you generate in Your DESIGN.md files.',
       },
     ],
     cta: { label: 'Generate your first DESIGN.md', href: `${input.appUrl}/generate` },
@@ -70,7 +70,7 @@ export function bundleRejectedEmail(input: { title: string; reason: string; acco
         text: 'It is still in your account, and you can generate it again after the site changes.',
       },
     ],
-    cta: { label: 'Open your bundles', href: input.accountUrl },
+    cta: { label: 'Open Your DESIGN.md files', href: input.accountUrl },
     footnote: 'You are getting this because you created this design skill on UIUXskills.',
   });
 }

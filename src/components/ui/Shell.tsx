@@ -36,7 +36,7 @@ function basePath(p: string): string {
 }
 
 const NAV: NavItem[] = [
-  { label: "Design Skills", href: "/library", matches: (p) => basePath(p).startsWith("/library") },
+  { label: "Library", href: "/library", matches: (p) => basePath(p).startsWith("/library") },
   { label: "Generate", href: "/generate", matches: (p) => basePath(p).startsWith("/generate") },
 ];
 
@@ -83,7 +83,7 @@ function GenPill() {
       >
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
         <Link href={job.resultBundleSlug ? `/library/${job.resultBundleSlug}` : "/library"}>
-          Done<span className="hidden sm:inline"> · View design skill</span>
+          Done<span className="hidden sm:inline"> · View DESIGN.md</span>
         </Link>
         {dismiss}
       </span>
@@ -206,7 +206,7 @@ export function Header() {
                 className="text-[12.5px] portrait:max-[440px]:hidden md:hidden"
                 style={{ color: SUB }}
               >
-                Design Skills
+                Library
               </Link>
               <Link
                 href="/generate"
@@ -252,7 +252,7 @@ export function Footer() {
           <span>© 2026 UIUXskills</span>
         </div>
         <div className="flex items-center gap-5 flex-wrap">
-          <Link href="/library">Design skills</Link>
+          <Link href="/library">Library</Link>
           <Link href="/generate">Generate</Link>
           {TOOL_LANDINGS.map((t) => (
             <Link key={t.slug} href={`/for/${t.slug}`}>

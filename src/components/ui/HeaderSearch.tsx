@@ -246,14 +246,14 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
         onFocus={onFocus}
         onBlur={() => setFocused(false)}
         onKeyDown={onKeyDown}
-        placeholder="Search design skills"
+        placeholder="Search the library"
         role="combobox"
         aria-expanded={showList}
         aria-controls={showList ? listId : undefined}
         aria-activedescendant={active >= 0 ? `${listId}-opt-${active}` : undefined}
         aria-autocomplete="list"
         aria-haspopup="listbox"
-        aria-label="Search design skills"
+        aria-label="Search the library"
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="search"
@@ -332,7 +332,7 @@ export function MobileSearchTrigger({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      aria-label="Search design skills"
+      aria-label="Search the library"
       className="lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-md border"
       style={{ borderColor: BORDER, background: SURFACE, color: SUB }}
     >

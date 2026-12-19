@@ -186,7 +186,7 @@ function BundleView({ item }: { item: BundleItem }) {
   async function onZip() {
     if (gated) {
       // Signed in but the full files are still loading: nothing to zip yet.
-      if (!user) promptSignIn("Sign in free to download this design skill.");
+      if (!user) promptSignIn("Sign in free to download this DESIGN.md and its setup files.");
       return;
     }
     setZipping(true);

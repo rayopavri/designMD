@@ -96,7 +96,7 @@ export function UserMenu() {
             style={{ color: INK }}
           >
             <LayoutList className="h-3.5 w-3.5" style={{ color: SUB }} />
-            Your design skills
+            Your DESIGN.md files
           </Link>
           <Link
             href="/account/favorites"

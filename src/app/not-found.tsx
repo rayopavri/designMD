@@ -32,13 +32,13 @@ export default function NotFound() {
         style={{ borderColor: BORDER, background: SURFACE }}
       >
         <Search className="h-3.5 w-3.5 ml-3" style={{ color: MUTED }} aria-hidden="true" />
-        <label htmlFor="nf-search" className="sr-only">Search design skills</label>
+        <label htmlFor="nf-search" className="sr-only">Search the library</label>
         <input
           id="nf-search"
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search design skills — Linear, Figma, agent…"
+          placeholder="Search the library, like Linear or Figma"
           className="flex-1 h-8 bg-transparent text-[13px] px-1 min-w-0"
           style={{ color: INK }}
         />

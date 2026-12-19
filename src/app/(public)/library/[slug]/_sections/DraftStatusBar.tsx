@@ -162,7 +162,7 @@ export function DraftStatusBar({ slug, status }: { slug: string; status: Status 
         <div className="mt-2" style={{ color: SUB }}>
           Re-run or delete it from{" "}
           <Link href="/account/bundles" className="underline" style={{ color: INK }}>
-            Your design skills
+            Your DESIGN.md files
           </Link>
           .
         </div>
@@ -177,7 +177,7 @@ export function DraftStatusBar({ slug, status }: { slug: string; status: Status 
           >
             Sign in on this browser
           </button>{" "}
-          to keep it in Your design skills, where you can submit, re-run or delete it.
+          to keep it in Your DESIGN.md files, where you can submit, re-run or delete it.
         </div>
       ) : null}
 

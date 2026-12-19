@@ -131,6 +131,7 @@ Upstash Redis gates `/api/generate`: anonymous clients receive one free generati
 | Migration runner + SQL phases | `scripts/migrate.ts`, `src/lib/db/migrations/` |
 | Database security / RLS | `docs/DATABASE-SECURITY.md` |
 | Restoring the database | `docs/RESTORE.md` |
+| Copy guide: names, product truths, voice | `docs/COPY.md` |
 | Server error alerts | `src/instrumentation.ts`, `src/lib/monitoring/error-alert.ts` |
 | Discovery (sources, classifier, review) | `src/lib/discovery/`, `src/app/admin/discovery/` |
 | Transactional email | `src/lib/email/` (`notify.ts` decides who gets what) |

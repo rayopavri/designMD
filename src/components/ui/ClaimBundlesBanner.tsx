@@ -87,13 +87,13 @@ export function ClaimBundlesBanner() {
         <span>
           {claimed ? (
             <span style={{ color: LIME }}>
-              {count} design skill{count > 1 ? "s" : ""} claimed — now in Your design skills.
+              Added. {count} DESIGN.md file{count > 1 ? "s are" : " is"} now in Your DESIGN.md files.
             </span>
           ) : (
             <>
               You generated{" "}
               <span style={{ color: INK }}>
-                {count} design skill{count > 1 ? "s" : ""}
+                {count} DESIGN.md file{count > 1 ? "s" : ""}
               </span>{" "}
               before signing in.{" "}
               <button
@@ -102,7 +102,7 @@ export function ClaimBundlesBanner() {
                 className="underline underline-offset-2 disabled:opacity-50"
                 style={{ color: LIME }}
               >
-                {claiming ? "Claiming…" : "Claim them →"}
+                {claiming ? "Adding…" : "Add to my account"}
               </button>
             </>
           )}

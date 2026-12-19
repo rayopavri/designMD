@@ -167,12 +167,12 @@ export function ActionsCard({
           >
             <div className="flex items-baseline justify-between gap-3">
               <span>
-                <span className="tabular" style={{ color: INK }}>{bundle.coverage}/100</span> quality
+                Score <span className="tabular" style={{ color: INK }}>{bundle.coverage}/100</span>
               </span>
               <span>v{bundle.version} · {item.updatedAgo}</span>
             </div>
             <span
-              title="An AI reviewer checks every section of this DESIGN.md for concrete, usable guidance: components with their states and when to use them, rules tied to tokens, spacing and type roles. It scores how usable the spec is, not whether every value matches the live site. Check it against the source."
+              title="An automated check of how concrete and usable each section of this DESIGN.md is: components with their states, rules tied to tokens, spacing and type roles. It does not measure how closely the file matches the live site, so check it against the source."
               className="mt-1 inline-block cursor-help underline decoration-dotted underline-offset-2"
             >
               Scores usability, not accuracy

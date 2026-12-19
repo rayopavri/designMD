@@ -492,7 +492,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     reset({ keepJob: true });
     setBackgroundMsg(
       user
-        ? "This keeps running in the background. Its progress shows in the top bar on other pages, and it will appear in Your design skills when it's done."
+        ? "This keeps running in the background. Its progress shows in the top bar on other pages, and it will appear in Your DESIGN.md files when it's done."
         : "This keeps running in the background. Its progress shows in the top bar on other pages, with a link to the result when it's done.",
     );
   }
@@ -647,7 +647,8 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                     setUrl(e.target.value);
                     setValidation(null);
                   }}
-                  placeholder="Paste a brand URL — e.g. stripe.com, linear.app"
+                  aria-label="Website address"
+                  placeholder="Website address, like stripe.com"
                   className="flex-1 h-9 bg-transparent text-[13.5px] px-1 min-w-0"
                   style={{ color: INK }}
                   disabled={status === "running"}
@@ -796,7 +797,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               {backgroundMsg}{" "}
               {user ? (
                 <a href="/account/bundles" className="underline underline-offset-4" style={{ color: INK }}>
-                  Your design skills
+                  Your DESIGN.md files
                 </a>
               ) : null}
             </div>

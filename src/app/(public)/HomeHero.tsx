@@ -9,6 +9,7 @@ import {
   BORDER_SOFT,
   INK,
   INK_ON_LIGHT,
+  MUTED,
   SUB,
 } from "@/lib/ui-data/tokens";
 
@@ -173,7 +174,7 @@ export function HomeHero({ skillCount }: { skillCount: number }) {
                 color: INK_ON_LIGHT,
               }}
             >
-              Make one from any website
+              Generate a DESIGN.md
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
@@ -181,9 +182,13 @@ export function HomeHero({ skillCount }: { skillCount: number }) {
               className="h-12 rounded-full border px-7 text-[13.5px] font-medium inline-flex items-center gap-2 transition-opacity hover:opacity-70"
               style={{ borderColor: BORDER, color: SUB }}
             >
-              {skillCount > 0 ? `Browse all ${skillCount.toLocaleString("en-US")} skills` : "Browse the library"}
+              {skillCount > 0 ? `Browse ${skillCount.toLocaleString("en-US")} in the library` : "Browse the library"}
             </Link>
           </div>
+
+          <p className="mt-5 text-[12.5px] leading-[1.6]" style={{ color: MUTED }}>
+            One free preview without an account. Sign in free to copy and download the files.
+          </p>
 
         </div>
       </section>

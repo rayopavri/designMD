@@ -440,7 +440,7 @@ function YourBundles() {
           className="mt-4 text-[36px] leading-[1.06] font-medium tracking-[-0.022em] inline-flex items-baseline gap-3"
           style={{ color: INK }}
         >
-          Your design skills
+          Your DESIGN.md files
           {!loading && !error && count > 0 ? (
             <span
               className="text-[18px] font-normal"
