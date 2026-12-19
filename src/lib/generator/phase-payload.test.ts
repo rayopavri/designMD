@@ -71,5 +71,10 @@ test('typography values the spec rejects are dropped', () => {
   assert.equal(specValue('0', false), '0px');
   assert.equal(specValue('1.5', true), '1.5');
   assert.equal(specValue('1.5', false), null);
+  // Percentages are lint errors; they convert to em (letterSpacing) or a multiplier (lineHeight).
+  assert.equal(specValue('-4%', false), '-0.04em');
+  assert.equal(specValue('-2.5%', false), '-0.025em');
+  assert.equal(specValue('120%', true), '1.2');
+  assert.equal(specValue('0%', false), '0px');
   assert.equal(specValue('24px', true), '24px');
 });

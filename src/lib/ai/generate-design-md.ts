@@ -462,12 +462,20 @@ function buildTypographyEntry(t: ExtractedTypography): Record<string, unknown> {
  * Keeps a typography value only if the DESIGN.md spec accepts it: CSS
  * keywords such as "normal" (which the computed styles report) are lint
  * errors, so they are dropped; a bare 0 becomes 0px. lineHeight may also be a
- * unitless multiplier.
+ * unitless multiplier. Percentages are lint errors too (only px, rem and em
+ * are allowed) but convert exactly: -4% letter spacing is -0.04em, and a 120%
+ * line height is the multiplier 1.2.
  */
 export function specValue(v: string | number | null | undefined, unitlessOk: boolean): string | number | null {
   if (v === null || v === undefined || v === '') return null;
   const text = String(v).trim();
-  if (/^-?(\d+\.?\d*|\.\d+)(px|em|rem|%)$/i.test(text)) return typeof v === 'number' ? v : text;
+  if (/^-?(\d+\.?\d*|\.\d+)(px|em|rem)$/i.test(text)) return typeof v === 'number' ? v : text;
+  const percent = /^(-?(?:\d+\.?\d*|\.\d+))%$/.exec(text);
+  if (percent) {
+    const ratio = Number((Number(percent[1]) / 100).toFixed(4));
+    if (ratio === 0) return '0px';
+    return unitlessOk ? String(ratio) : `${ratio}em`;
+  }
   if (/^-?(\d+\.?\d*|\.\d+)$/.test(text)) {
     if (unitlessOk) return typeof v === 'number' ? v : text;
     return Number(text) === 0 ? '0px' : null;
