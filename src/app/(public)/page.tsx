@@ -107,7 +107,7 @@ async function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonForHtml(jsonLd) ?? '' }}
       />
-      <HomeHero />
+      <HomeHero skillCount={initialItems.length} />
       <HomeFeaturedBundles initialItems={initialItems} />
       <HomeSignIn />
     </>

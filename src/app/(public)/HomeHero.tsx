@@ -133,7 +133,7 @@ function RotatingBrand() {
 }
 
 
-export function HomeHero() {
+export function HomeHero({ skillCount }: { skillCount: number }) {
   return (
     <>
       {/* ── Above-the-fold hero ── */}
@@ -181,7 +181,7 @@ export function HomeHero() {
               className="h-12 rounded-full border px-7 text-[13.5px] font-medium inline-flex items-center gap-2 transition-opacity hover:opacity-70"
               style={{ borderColor: BORDER, color: SUB }}
             >
-              Browse the library
+              {skillCount > 0 ? `Browse all ${skillCount.toLocaleString("en-US")} skills` : "Browse the library"}
             </Link>
           </div>
 

@@ -19,15 +19,15 @@ import type { BundleItem } from '@/lib/ui-data/items';
 
 const TOP_N = 20;
 
+const formatCount = (n: number) => n.toLocaleString('en-US');
+
 export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleItem[] }) {
   const { items, loading, error } = useBundleItems(initialItems);
 
-  const top20 = useMemo(() => {
-    const bundles = items.filter((i) => i.type === 'bundle');
-    return [...bundles]
-      .sort((a, b) => (b.bundle.coverage ?? 0) - (a.bundle.coverage ?? 0))
-      .slice(0, TOP_N);
-  }, [items]);
+  // Server and client both load published skills newest first, so the first
+  // TOP_N are the latest additions.
+  const bundles = useMemo(() => items.filter((i) => i.type === 'bundle'), [items]);
+  const latest = useMemo(() => bundles.slice(0, TOP_N), [bundles]);
 
   return (
     <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
@@ -36,11 +36,11 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-[20px] font-medium tracking-[-0.01em]" style={{ color: INK }}>
-            The most detailed ones so far
+            Just added
           </h2>
-          {!loading && top20.length > 0 && (
-            <span className="text-[12px]" style={{ color: MUTED }}>
-              {top20.length} of {items.filter((i) => i.type === 'bundle').length}
+          {!loading && latest.length > 0 && (
+            <span className="text-[12px] tabular-nums" style={{ color: MUTED }}>
+              {latest.length} newest of {formatCount(bundles.length)}
             </span>
           )}
         </div>
@@ -53,7 +53,7 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
             Couldn&apos;t load design skills.
           </div>
         ) : (
-          <BundleGrid bundles={top20} />
+          <BundleGrid bundles={latest} />
         )}
 
         {/* CTA */}
@@ -68,7 +68,7 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
               borderTop: 'none',
             }}
           >
-            View all design skills
+            View all {formatCount(bundles.length)} design skills
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         )}
