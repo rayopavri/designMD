@@ -14,14 +14,14 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: 'Design Systems for AI Tools',
   description:
-    'Browse curated design skills for Linear, Stripe, Vercel, and 40+ more brands — or generate one from any URL in about a minute.',
+    'Design skills for Linear, Stripe, Vercel and over 250 other brands, ready to paste into Claude or Cursor. Or make one from any website in about a minute.',
   alternates: {
     canonical: 'https://uiuxskills.com',
   },
   openGraph: {
     title: 'Design Systems for AI Tools',
     description:
-      'Browse curated design skills for Linear, Stripe, Vercel, and 40+ more brands — or generate one from any URL in about a minute.',
+      'Design skills for Linear, Stripe, Vercel and over 250 other brands, ready to paste into Claude or Cursor. Or make one from any website in about a minute.',
     url: 'https://uiuxskills.com',
     type: 'website',
   },
@@ -69,7 +69,7 @@ async function Home() {
             name: 'What is a design skill (DESIGN.md)?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'A design skill is a structured DESIGN.md spec of a brand’s design system — color palette, typography, spacing, components, and dos and don’ts — paired with a companion system prompt. Together they give an AI tool the context it needs to generate on-brand UI.',
+              text: "A design skill is a brand's design system written down as a DESIGN.md file: its colours, type, spacing, components, and the do's and don'ts. It comes with a short prompt that tells your AI tool how to use the file, so the UI it builds looks like that brand and not like every other AI-made page.",
             },
           },
           {
@@ -85,7 +85,7 @@ async function Home() {
             name: 'How do I use a design skill?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Open any skill in the library, copy the DESIGN.md and companion prompt (or download the zip), and drop them into your AI coding tool. The tool then ships UI that matches that brand’s design system.',
+              text: 'Open a skill in the library, copy the DESIGN.md and the companion prompt, or download both as a zip. Paste them into your AI tool before you ask it for UI.',
             },
           },
           {
@@ -93,7 +93,7 @@ async function Home() {
             name: 'Can I create a design skill for any brand?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Yes. Paste any URL on the Generate page and an AI pipeline scrapes the site, extracts the brand’s design tokens, and writes a validated DESIGN.md plus a companion prompt for you.',
+              text: 'Yes. Paste a website address on the Generate page. We load the site, measure its real colours, type and spacing, and write the DESIGN.md and companion prompt from what we found. It takes about a minute.',
             },
           },
         ],

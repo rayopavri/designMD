@@ -29,10 +29,11 @@ export function HomeSignIn() {
               className="text-[18px] font-medium tracking-[-0.012em] mb-1"
               style={{ color: INK }}
             >
-              Pick up where you left off.
+              Good to see you again.
             </p>
             <p className="text-[13px]" style={{ color: MUTED }}>
-              {SIGNED_IN_RUNS_PER_HOUR} generations/hour · saved to your account · byline on every design skill you publish
+              You can run {SIGNED_IN_RUNS_PER_HOUR} generations an hour. Everything you make is saved here, and anything
+              you publish carries your name.
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
@@ -71,8 +72,9 @@ export function HomeSignIn() {
               Put your name on what you make.
             </h2>
             <p className="text-[16px] leading-[1.65]" style={{ color: SUB }}>
-              Submit design skills to the library under your own name, keep every generation in
-              your account, and run {SIGNED_IN_RUNS_PER_HOUR} an hour instead of {ANON_FREE_RUNS}.
+              Sign in and every design skill you make is saved to your account. Publish one to the
+              library and it carries your name. You also get {SIGNED_IN_RUNS_PER_HOUR} generations an hour,
+              where a visitor gets {ANON_FREE_RUNS} free try.
             </p>
           </div>
 

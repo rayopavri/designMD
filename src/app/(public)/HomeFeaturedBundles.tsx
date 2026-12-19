@@ -36,7 +36,7 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-[20px] font-medium tracking-[-0.01em]" style={{ color: INK }}>
-            Most complete design skills
+            The most detailed ones so far
           </h2>
           {!loading && top20.length > 0 && (
             <span className="text-[12px]" style={{ color: MUTED }}>

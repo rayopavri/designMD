@@ -147,19 +147,20 @@ export function HomeHero() {
             style={{ color: INK }}
           >
             {/* Screen readers get one stable sentence; the rotating word is visual only. */}
-            <span className="sr-only">What does a brand&apos;s design system tell AI about how to design?</span>
+            <span className="sr-only">Teach your AI to design like a real brand.</span>
             <span aria-hidden="true">
-              <span className="block lg:whitespace-nowrap">What does <RotatingBrand /> tell AI</span>
-              <span className="block lg:whitespace-nowrap">about how to design?</span>
+              <span className="block lg:whitespace-nowrap">Teach your AI to design</span>
+              <span className="block lg:whitespace-nowrap">like <RotatingBrand />.</span>
             </span>
           </h1>
 
           {/* Subheadline */}
           <p
-            className="mx-auto max-w-[520px] lg:max-w-none lg:whitespace-nowrap text-[17px] leading-[1.65] mb-10"
+            className="mx-auto max-w-[600px] text-[17px] leading-[1.65] mb-10"
             style={{ color: SUB }}
           >
-            Real brands&apos; design systems as DESIGN.md files. Pick one and paste it into your AI tool.
+            Ask an AI for a landing page and you get the same purple gradient everyone gets. Give it a
+            brand&apos;s colours, type and spacing first, and it builds something that looks like it belongs.
           </p>
 
           {/* CTAs — generate is primary USP */}
@@ -172,7 +173,7 @@ export function HomeHero() {
                 color: INK_ON_LIGHT,
               }}
             >
-              Generate from your URL
+              Make one from any website
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
@@ -180,7 +181,7 @@ export function HomeHero() {
               className="h-12 rounded-full border px-7 text-[13.5px] font-medium inline-flex items-center gap-2 transition-opacity hover:opacity-70"
               style={{ borderColor: BORDER, color: SUB }}
             >
-              Browse design skills
+              Browse the library
             </Link>
           </div>
 
