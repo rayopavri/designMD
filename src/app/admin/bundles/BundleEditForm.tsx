@@ -138,10 +138,14 @@ export function BundleEditForm({
   const [screenshotBusy, setScreenshotBusy] = useState<"recapture" | "upload" | null>(null);
   const [screenshotError, setScreenshotError] = useState<string | null>(null);
   const [screenshotSaved, setScreenshotSaved] = useState(false);
+  // Recapture/upload write the screenshot straight to the DB, so it never makes
+  // the form dirty. Track it so the primary button can still close the editor.
+  const [screenshotChanged, setScreenshotChanged] = useState(false);
   const [screenshotWait, setScreenshotWait] = useState<ScreenshotWait>("standard");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function markScreenshotSaved() {
+    setScreenshotChanged(true);
     setScreenshotSaved(true);
     setTimeout(() => setScreenshotSaved(false), 3000);
   }
@@ -702,14 +706,21 @@ export function BundleEditForm({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void onSave()}
-            disabled={!isDirty || busy || form.companionPrompt.trim() === ""}
+            onClick={() => (isDirty ? void onSave() : onCancelEdit())}
+            disabled={
+              (!isDirty && !screenshotChanged) ||
+              !!screenshotBusy ||
+              busy ||
+              form.companionPrompt.trim() === ""
+            }
             title={
               form.companionPrompt.trim() === ""
                 ? "Companion prompt can't be empty"
-                : !isDirty
-                  ? "No changes to save"
-                  : "Save your manual edits"
+                : isDirty
+                  ? "Save your manual edits"
+                  : screenshotChanged
+                    ? "The new screenshot is already saved — return to the bundle"
+                    : "No changes to save"
             }
             className="h-9 rounded-full px-4 text-[12.5px] font-medium inline-flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
             style={{
@@ -725,7 +736,7 @@ export function BundleEditForm({
             ) : (
               <>
                 <Save className="h-3.5 w-3.5" style={{ color: INK_ON_LIGHT }} />
-                Save
+                {isDirty || !screenshotChanged ? "Save" : "Done"}
               </>
             )}
           </button>
