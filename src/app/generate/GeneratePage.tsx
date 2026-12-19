@@ -65,7 +65,15 @@ function Generate({ modelLabel = "Gemini 3.5 Flash" }: { modelLabel?: string }) 
 }
 
 function GenerateContent({ modelLabel }: { modelLabel: string }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  // Signed-out visitors choose before their first run: sign in, or spend the
+  // one free try. True while that choice is on screen.
+  const [anonChoice, setAnonChoice] = useState(false);
+  // Set once they pick the free try, so the next click starts the run.
+  const freeTryChosenRef = useRef(false);
+  useEffect(() => {
+    if (user) setAnonChoice(false);
+  }, [user]);
   const _router = useRouter();
   const navigate = (path: string) => _router.push(path);
   const search = useSearchParams().toString();
@@ -198,9 +206,9 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
   function start() {
     setValidation(null);
 
-    // No auth gate — anonymous users can generate. Sign-in is now an
-    // upsell for upcoming history/favorites features, surfaced in the
-    // header rather than blocking the generator.
+    // Signed-out visitors may run one free generation, but are asked first
+    // whether they'd rather sign in (needsAnonChoice). The server enforces
+    // the one-free-run limit per IP and answers 429 after it.
 
     // ─── Upload mode ──────────────────────────────────────
     if (bundleMode === "upload") {
@@ -216,6 +224,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         setValidation("Give the brand a name so we can title the design skill.");
         return;
       }
+      if (needsAnonChoice()) return;
       stopPolling();
       setStatus("running");
       setStepIdx(0);
@@ -241,6 +250,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
       return;
     }
 
+    if (needsAnonChoice()) return;
     stopPolling();
     setStatus("running");
     setStepIdx(0);
@@ -250,6 +260,28 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     setErrorCode(null);
 
     void startBundleJob(site.url);
+  }
+
+  /** Shows the sign-in-or-free-try choice to a signed-out visitor who hasn't
+   * picked yet. True means "stop here, the choice is on screen". */
+  function needsAnonChoice(): boolean {
+    if (user || authLoading || freeTryChosenRef.current) return false;
+    setAnonChoice(true);
+    return true;
+  }
+
+  function signInToGenerate() {
+    setAnonChoice(false);
+    // A typed address survives the sign-in redirect; a picked file can't.
+    const returnTo =
+      bundleMode === "url" && url.trim() ? `/generate?url=${encodeURIComponent(url.trim())}` : "/generate";
+    openAuthModal(returnTo, "Sign up or sign in to generate. You'll get the full DESIGN.md and companion prompt.");
+  }
+
+  function chooseFreeTry() {
+    freeTryChosenRef.current = true;
+    setAnonChoice(false);
+    start();
   }
 
   async function startBundleJob(submitUrl: string) {
@@ -672,6 +704,43 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               style={{ borderColor: PEACH, background: `${PEACH}10`, color: INK }}
             >
               {validation}
+            </div>
+          ) : null}
+
+          {anonChoice && status === "idle" ? (
+            <div
+              role="group"
+              aria-labelledby="anon-choice-title"
+              className="mt-4 max-w-2xl rounded-lg border p-4 text-left"
+              style={{ borderColor: BORDER, background: SURFACE }}
+            >
+              <div id="anon-choice-title" className="text-[13px] font-medium" style={{ color: INK }}>
+                Sign up free to get the whole design skill
+              </div>
+              <p className="mt-1 text-[12px] leading-[1.6]" style={{ color: SUB }}>
+                With an account you can read and download the full DESIGN.md and companion prompt, keep your
+                design skills, and run {SIGNED_IN_RUNS_PER_HOUR} generations an hour. Without one you get{" "}
+                {ANON_FREE_RUNS} free try that shows a preview only. After that you&apos;ll need to sign in.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={signInToGenerate}
+                  className="h-9 rounded-full px-4 text-[12.5px] font-medium"
+                  style={{ background: INK, color: INK_ON_LIGHT }}
+                >
+                  Sign up or sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={chooseFreeTry}
+                  className="h-9 rounded-full px-4 text-[12.5px] border"
+                  style={{ borderColor: BORDER, color: SUB, background: SURFACE_2 }}
+                >
+                  Use my free try
+                </button>
+              </div>
             </div>
           ) : null}
 

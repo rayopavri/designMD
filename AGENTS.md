@@ -110,7 +110,7 @@ Orama in-process full-text index (`src/lib/search/`), built lazily from publishe
 
 ## Rate limiting
 
-Upstash Redis gates `/api/generate`: anonymous clients receive one free generation per IP plus a 3/hour hard abuse ceiling; signed-in users receive 10/hour; editors are unlimited.
+Upstash Redis gates `/api/generate`: anonymous clients receive one free generation per IP plus a 3/hour hard abuse ceiling; signed-in users receive 10/hour; editors are unlimited. Before a signed-out visitor's first run, `/generate` offers "Sign up or sign in" or "Use my free try"; after the free run the server answers 429 and the page opens the sign-in modal. The draft a free run leaves (no owner, `personal`) is claimed when that browser signs in; drafts still unclaimed after 30 days are archived hourly by the `warm-db` cron (`src/lib/generator/anon-draft-cleanup.ts`).
 
 ---
 

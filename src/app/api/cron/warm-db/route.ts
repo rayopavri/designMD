@@ -5,6 +5,7 @@
  *      QStash dispatch was lost, so no worker will ever pick them up.
  *   3. Drop uploaded screenshots from runs that have ended.
  *   4-6. Failure and volume alerts, and hourly pruning of old job rows.
+ *   7. Hourly: archive anonymous drafts unclaimed after 30 days.
  *
  * `running` jobs are deliberately untouched here, single or batch: the
  * supervise-batches cron (every minute) owns them. Its reapStale resumes a
@@ -23,6 +24,8 @@ import { isCronAuthorized } from '@/lib/security/cron-auth';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { checkDailyVolume, checkGenerationFailures } from '@/lib/generator/failure-alert';
 import { isPruneTick, pruneOldJobs } from '@/lib/generator/job-retention';
+import { archiveUnclaimedAnonDrafts } from '@/lib/generator/anon-draft-cleanup';
+import { refreshAfterBundleChange } from '@/lib/generator/revalidate-bundle';
 
 export const runtime = 'nodejs';
 // Room for the two alert checks (each may send an email) after the cleanup.
@@ -105,6 +108,14 @@ export async function GET(req: NextRequest) {
           return 0;
         })
       : 0;
+    // 7. Archive anonymous drafts nobody claimed within 30 days (hourly, batched).
+    const archivedAnonDrafts = isPruneTick(now)
+      ? await archiveUnclaimedAnonDrafts(now).catch((err) => {
+          console.error('[cron:warm-db] anonymous draft cleanup failed:', safeDiagnosticErrorDetail(err));
+          return [] as string[];
+        })
+      : [];
+    if (archivedAnonDrafts.length > 0) refreshAfterBundleChange(archivedAnonDrafts);
 
     const elapsedMs = Date.now() - startedAt;
     return NextResponse.json({
@@ -115,6 +126,7 @@ export async function GET(req: NextRequest) {
       failureAlertSent: alerted,
       volumeAlertSent: volumeAlerted,
       prunedJobs,
+      archivedAnonDrafts: archivedAnonDrafts.length,
       elapsedMs,
     });
   } catch (err) {
