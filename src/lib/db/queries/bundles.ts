@@ -544,15 +544,17 @@ export async function listUserBundles(userId: string): Promise<UserBundleListIte
 }
 
 // ─── Related bundles query ────────────────────────────────────
-// Surfaces other published design systems that share a primary
-// category, design style, or compatible tool with the source bundle.
-// Returns the same row shape as listPublishedBundles so the existing
-// list→BundleItem mapper works unchanged.
+// Other published design systems from the same industry (business profile)
+// or, failing that, the same primary category. Same-industry first, then
+// shared design styles, then newest. Returns the same row shape as
+// listPublishedBundles so the list→BundleItem mapper works unchanged.
 
 const RELATED_DEFAULT_LIMIT = 6;
 
 export interface RelatedBundlesResult {
   items: BundleListItem[];
+  /** Industry slug the matches share, when the source has a usable one. */
+  sourceIndustry: string | null;
   sourceCategoryName: string | null;
   sourceCategorySlug: string | null;
 }
@@ -561,7 +563,6 @@ export async function getRelatedBundles(
   slug: string,
   limit = RELATED_DEFAULT_LIMIT,
 ): Promise<RelatedBundlesResult> {
-  // Look up the source bundle's matchable attributes by slug.
   const [source] = await db
     .select({
       id: bundles.id,
@@ -569,33 +570,38 @@ export async function getRelatedBundles(
       primaryCategoryName: categories.name,
       primaryCategorySlug: categories.slug,
       designStyle: bundles.designStyle,
-      compatibleTools: bundles.compatibleTools,
+      industry: sql<string | null>`${bundles.businessProfile}->>'industry'`,
     })
     .from(bundles)
     .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))
     .where(eq(bundles.slug, slug))
     .limit(1);
 
-  if (!source) return { items: [], sourceCategoryName: null, sourceCategorySlug: null };
+  const empty = { items: [], sourceIndustry: null, sourceCategoryName: null, sourceCategorySlug: null };
+  if (!source) return empty;
 
-  // Match on any of: same primary category, overlapping design styles,
-  // or overlapping compatible tools. Skip the array-overlap predicates
-  // when the source arrays are empty so we never emit `ARRAY[]::text[]`.
+  const industry = source.industry && source.industry !== 'other' ? source.industry : null;
+  const industrySql = sql`${bundles.businessProfile}->>'industry'`;
+
   const matchConditions: SQL[] = [];
+  if (industry) matchConditions.push(sql`${industrySql} = ${industry}`);
   if (source.primaryCategoryId) {
     matchConditions.push(eq(bundles.primaryCategoryId, source.primaryCategoryId));
   }
-  if (source.designStyle.length) {
-    matchConditions.push(arrayOverlaps(bundles.designStyle, source.designStyle));
-  }
-  if (source.compatibleTools.length) {
-    matchConditions.push(arrayOverlaps(bundles.compatibleTools, source.compatibleTools));
-  }
-
-  // Nothing to relate on (no category, no styles, no tools).
-  if (matchConditions.length === 0) return { items: [], sourceCategoryName: source.primaryCategoryName, sourceCategorySlug: source.primaryCategorySlug };
+  const meta = {
+    sourceIndustry: industry,
+    sourceCategoryName: source.primaryCategoryName,
+    sourceCategorySlug: source.primaryCategorySlug,
+  };
+  if (matchConditions.length === 0) return { items: [], ...meta };
 
   const matchClause = matchConditions.length === 1 ? matchConditions[0] : or(...matchConditions);
+  const sameIndustry = industry
+    ? sql`(CASE WHEN ${industrySql} = ${industry} THEN 1 ELSE 0 END)`
+    : sql`0`;
+  const styleOverlap = source.designStyle.length
+    ? sql`(CASE WHEN ${arrayOverlaps(bundles.designStyle, source.designStyle)} THEN 1 ELSE 0 END)`
+    : sql`0`;
 
   const rows = await db
     .select({
@@ -622,18 +628,15 @@ export async function getRelatedBundles(
       license: bundles.license,
       publishedAt: bundles.publishedAt,
       updatedAt: bundles.updatedAt,
+      businessProfile: bundles.businessProfile,
     })
     .from(bundles)
     .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))
     .where(and(eq(bundles.status, 'published'), ne(bundles.id, source.id), matchClause))
-    .orderBy(desc(bundles.positiveVoteRate), desc(bundles.voteCount))
+    .orderBy(desc(sameIndustry), desc(styleOverlap), desc(bundles.publishedAt), desc(bundles.id))
     .limit(limit);
 
-  return {
-    items: rows as BundleListItem[],
-    sourceCategoryName: source.primaryCategoryName,
-    sourceCategorySlug: source.primaryCategorySlug,
-  };
+  return { items: rows as BundleListItem[], ...meta };
 }
 
 export interface BundleIndexItem {

@@ -21,6 +21,7 @@ import {
   TYPE_META,
 } from '@/lib/ui-data/items';
 import type { Bundle as UiBundle, SectionCoverage } from '@/lib/ui-data/bundles';
+import { industryLabel, usableIndustry } from '@/lib/ui-data/industries';
 
 export interface ApiBundleListItem {
   id: string;
@@ -46,6 +47,8 @@ export interface ApiBundleListItem {
   license: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  /** Business profile; only the industry is read here. */
+  businessProfile?: { industry?: string | null } | null;
 }
 
 /** DB row shape (dates are Date objects); server-side callers pass this in. */
@@ -157,12 +160,21 @@ function relativeAgo(iso: string): string {
 // because the DB seed didn't match the UI taxonomy. After the category
 // migration, the DB now stores the canonical 9-domain taxonomy directly,
 // so we read `primaryCategoryName` from the API response and trust it.
-function itemCategoryFor(apiCategoryName: string | null): ItemCategory {
-  // After the migration this matches one of the 9 ItemCategory values
-  // exactly. If a bundle is still NULL (editor hasn't classified it yet),
-  // fall back to the most common category so the UI doesn't break.
-  if (!apiCategoryName) return 'Productivity & SaaS';
-  return apiCategoryName as ItemCategory;
+function itemCategoryFor(apiCategoryName: string | null, industry: string | null): ItemCategory {
+  // The business-profile industry is read from the site's own copy, so it is
+  // right more often than the old hand-set category; fall back to that.
+  const usable = usableIndustry(industry);
+  if (usable) return industryLabel(usable);
+  return apiCategoryName ?? 'Productivity & SaaS';
+}
+
+/**
+ * Card tagline: the description's first sentence, whole. Cards clamp it to
+ * two lines with CSS, so it is never cut mid-word.
+ */
+export function taglineFrom(description: string, title: string): string {
+  const first = description.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description;
+  return first.trim() || title;
 }
 
 export function apiToBundleItem(row: ApiBundleListItem): BundleItem {
@@ -190,7 +202,7 @@ export function apiToBundleItem(row: ApiBundleListItem): BundleItem {
     id: row.slug,
     num: '—',
     name: row.title,
-    tagline: row.description.split('.')[0]?.slice(0, 60) ?? row.title,
+    tagline: taglineFrom(row.description, row.title),
     description: row.description,
     category: uiCategoryFromSlug(row.primaryCategorySlug, row.slug),
     feel: feelFromDesignStyle(row.designStyle),
@@ -228,7 +240,9 @@ export function apiToBundleItem(row: ApiBundleListItem): BundleItem {
     updatedAgo: uiBundle.updatedAgo,
     accent: TYPE_META.bundle.accent,
     icon: TYPE_META.bundle.icon,
-    category: itemCategoryFor(row.primaryCategoryName),
+    category: itemCategoryFor(row.primaryCategoryName, row.businessProfile?.industry ?? null),
+    industry: usableIndustry(row.businessProfile?.industry) ?? undefined,
+    publishedAt: row.publishedAt ?? row.updatedAt,
     attribution: {
       sourceUrl: `https://${row.sourceDomain ?? ''}`,
       author: row.authorName ?? '',

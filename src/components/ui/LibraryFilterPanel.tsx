@@ -1,16 +1,21 @@
 import { ChevronDown, Search } from "lucide-react";
 import { BORDER, INK, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
-import { CATEGORIES, useLibraryFilters, type Category } from "@/lib/ui-data/libraryFilters";
+import {
+  useLibraryFilters,
+  type IndustryFilter,
+  type IndustryOption,
+} from "@/lib/ui-data/libraryFilters";
 
 type Props = {
   query: string;
   onQueryChange: (v: string) => void;
+  options: IndustryOption[];
 };
 
 const LABEL_CLASS = "block text-[12px] mb-3 font-medium";
 
-export function LibraryFilterPanel({ query, onQueryChange }: Props) {
-  const { filters, setCategory } = useLibraryFilters();
+export function LibraryFilterPanel({ query, onQueryChange, options }: Props) {
+  const { filters, setIndustry } = useLibraryFilters();
 
   return (
     <div className="space-y-6 md:space-y-8">
@@ -38,20 +43,20 @@ export function LibraryFilterPanel({ query, onQueryChange }: Props) {
 
       {/* Phones: one native select, so the results start a screen sooner. */}
       <div className="md:hidden">
-        <label htmlFor="library-category" className={LABEL_CLASS} style={{ color: MUTED }}>
-          Category
+        <label htmlFor="library-industry" className={LABEL_CLASS} style={{ color: MUTED }}>
+          Industry
         </label>
         <div className="relative">
           <select
-            id="library-category"
-            value={filters.category}
-            onChange={(e) => setCategory(e.target.value as Category)}
+            id="library-industry"
+            value={filters.industry}
+            onChange={(e) => setIndustry(e.target.value as IndustryFilter)}
             className="w-full h-10 appearance-none rounded-md border pl-3 pr-9 text-[16px]"
             style={{ borderColor: BORDER, background: SURFACE, color: INK }}
           >
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
+            {options.map((o) => (
+              <option key={o.value || "all"} value={o.value}>
+                {o.label} ({o.count})
               </option>
             ))}
           </select>
@@ -66,15 +71,17 @@ export function LibraryFilterPanel({ query, onQueryChange }: Props) {
       {/* Tablet and up: the full list, as one radio group. */}
       <fieldset className="hidden md:block">
         <legend className={LABEL_CLASS} style={{ color: MUTED }}>
-          Category
+          Industry
         </legend>
         <div className="space-y-1.5">
-          {CATEGORIES.map((c) => (
+          {options.map((o) => (
             <Row
-              key={c}
-              label={c}
-              checked={filters.category === c}
-              onChange={() => setCategory(c)}
+              key={o.value || "all"}
+              label={o.label}
+              count={o.count}
+              value={o.value || "all"}
+              checked={filters.industry === o.value}
+              onChange={() => setIndustry(o.value)}
             />
           ))}
         </div>
@@ -85,10 +92,14 @@ export function LibraryFilterPanel({ query, onQueryChange }: Props) {
 
 function Row({
   label,
+  count,
+  value,
   checked,
   onChange,
 }: {
   label: string;
+  count: number;
+  value: string;
   checked: boolean;
   onChange: () => void;
 }) {
@@ -96,8 +107,8 @@ function Row({
     <label className="flex items-center gap-2.5 text-[12.5px] cursor-pointer">
       <input
         type="radio"
-        name="library-category"
-        value={label}
+        name="library-industry"
+        value={value}
         checked={checked}
         onChange={onChange}
         className="sr-only"
@@ -114,6 +125,9 @@ function Row({
       </span>
       <span className="flex-1 truncate" style={{ color: checked ? INK : SUB }}>
         {label}
+      </span>
+      <span className="tabular-nums text-[12px]" style={{ color: MUTED }}>
+        {count}
       </span>
     </label>
   );

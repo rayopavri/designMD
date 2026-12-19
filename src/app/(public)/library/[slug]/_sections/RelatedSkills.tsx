@@ -4,20 +4,22 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { ItemCard } from "@/components/ui/ItemCard";
 import { useRelatedBundles } from "@/hooks/useRelatedBundles";
-import { BORDER, BORDER_SOFT, MONO, MUTED, SUB, VIOLET } from "@/lib/ui-data/tokens";
+import { BORDER, BORDER_SOFT, MUTED, SUB, VIOLET } from "@/lib/ui-data/tokens";
+import { industryLabel, usableIndustry } from "@/lib/ui-data/industries";
 
 /**
- * "Related design skills" — neighbours matched on category / design style /
- * tool compatibility (see getRelatedBundles). Renders nothing while loading
+ * "Related design skills": same industry, else same category, with shared
+ * design styles ranked higher (see getRelatedBundles). Renders nothing while loading
  * or when there are no matches, so the section never shows an empty shell.
  */
 export function RelatedSkills({ slug }: { slug: string }) {
-  const { items, loading, sourceCategoryName, sourceCategorySlug } = useRelatedBundles(slug);
+  const { items, loading, sourceIndustry, sourceCategoryName } = useRelatedBundles(slug);
   if (loading || items.length === 0) return null;
 
-  const seeAllHref = sourceCategorySlug
-    ? `/library?category=${encodeURIComponent(sourceCategorySlug)}`
-    : "/library";
+  const industry = usableIndustry(sourceIndustry);
+  const groupName = industry ? industryLabel(industry) : sourceCategoryName;
+  const sameGroup = industry ? items.filter((it) => it.industry === industry).length : 0;
+  const seeAllHref = industry ? `/library?industry=${industry}` : "/library";
 
   return (
     <section className="border-b" style={{ borderColor: BORDER_SOFT }}>
@@ -28,9 +30,11 @@ export function RelatedSkills({ slug }: { slug: string }) {
               Related design skills
             </h2>
             <p className="mt-5 text-[13.5px] leading-[1.6]" style={{ color: SUB }}>
-              {sourceCategoryName
-                ? <>Filtered to <span style={{ color: SUB }}>{sourceCategoryName}</span>.</>
-                : "Matched on category, design style, and tool compatibility."}
+              {industry && sameGroup === items.length
+                ? `More from ${groupName}, closest style first.`
+                : groupName
+                  ? `Brands close to this one, starting with ${groupName}.`
+                  : "Brands close to this one."}
             </p>
           </div>
           <div className="col-span-12 lg:col-span-9">
@@ -48,7 +52,7 @@ export function RelatedSkills({ slug }: { slug: string }) {
                 className="inline-flex items-center gap-1.5 text-[12px] font-medium"
                 style={{ color: MUTED }}
               >
-                See all{sourceCategoryName ? ` in ${sourceCategoryName}` : ""}
+                {industry ? `See all in ${groupName}` : "See the library"}
                 <ArrowUpRight className="h-3 w-3" style={{ color: VIOLET }} />
               </Link>
             </div>

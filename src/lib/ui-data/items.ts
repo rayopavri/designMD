@@ -41,16 +41,12 @@ type BaseItem = {
   updatedAgo: string;
   accent: string;
   icon: string;
-  category:
-    | "AI & LLM Platforms"
-    | "Developer Tools & IDEs"
-    | "Database & DevOps"
-    | "Productivity & SaaS"
-    | "Design & Creative Tools"
-    | "Fintech & Crypto"
-    | "E-commerce & Retail"
-    | "Media & Consumer Tech"
-    | "Automotive";
+  /** Industry label from the business profile, else the old category name. */
+  category: string;
+  /** Business-profile industry slug, when known (filters use this). */
+  industry?: string;
+  /** ISO time the item was published (or last updated), for sorting. */
+  publishedAt?: string;
 };
 
 export type BundleItem = BaseItem & {

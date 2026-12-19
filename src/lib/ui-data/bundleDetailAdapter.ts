@@ -12,6 +12,8 @@
  */
 import type { BusinessProfile } from '@/lib/ai/business-profile';
 import { NO_LICENSE_LABEL } from '@/lib/ui-data/license';
+import { industryLabel, usableIndustry } from '@/lib/ui-data/industries';
+import { taglineFrom } from '@/lib/ui-data/bundleListAdapter';
 import { parseProvenance } from '@/lib/ai/provenance';
 import {
   type BundleItem,
@@ -195,8 +197,10 @@ const ITEM_CATEGORY_BY_SLUG: Record<string, ItemCategory> = {
   atlassian: 'Productivity & SaaS',
 };
 
-function itemCategoryFor(bundleSlug: string): ItemCategory {
-  return ITEM_CATEGORY_BY_SLUG[bundleSlug] ?? 'Productivity & SaaS';
+function itemCategoryFor(row: ApiBundleDetail): ItemCategory {
+  const industry = usableIndustry(row.businessProfile?.industry);
+  if (industry) return industryLabel(industry);
+  return row.primaryCategoryName ?? ITEM_CATEGORY_BY_SLUG[row.slug] ?? 'Productivity & SaaS';
 }
 
 export function detailToBundleItem(row: ApiBundleDetail): BundleItem {
@@ -227,7 +231,7 @@ export function detailToBundleItem(row: ApiBundleDetail): BundleItem {
     id: row.slug,
     num: '—',
     name: row.title,
-    tagline: row.description.split('.')[0]?.slice(0, 60) ?? row.title,
+    tagline: taglineFrom(row.description, row.title),
     description: row.description,
     category: uiCategoryFromSlug(row.primaryCategorySlug, row.slug),
     feel: feelFromDesignStyle(row.designStyle),
@@ -285,7 +289,8 @@ export function detailToBundleItem(row: ApiBundleDetail): BundleItem {
     updatedAgo,
     accent: TYPE_META.bundle.accent,
     icon: TYPE_META.bundle.icon,
-    category: itemCategoryFor(row.slug),
+    category: itemCategoryFor(row),
+    industry: usableIndustry(row.businessProfile?.industry) ?? undefined,
     attribution: {
       sourceUrl: row.sourceUrl ?? (row.sourceDomain ? `https://${row.sourceDomain}` : ''),
       author: row.authorName ?? '',

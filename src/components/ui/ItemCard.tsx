@@ -42,7 +42,7 @@ export function ItemCard({ item }: { item: Item }) {
           <div className="wrap-anywhere text-[16px] font-medium mb-2" style={{ color: INK }}>
             {item.name}
           </div>
-          <div className="text-[12.5px]" style={{ color: SUB }}>
+          <div className="text-[12.5px] line-clamp-2" style={{ color: SUB }}>
             {item.tagline}
           </div>
         </div>

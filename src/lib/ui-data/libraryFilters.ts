@@ -3,52 +3,39 @@
 import { useMemo } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { Item } from "./items";
+import { INDUSTRY_LABELS, usableIndustry } from "./industries";
+import type { Industry } from "@/lib/ai/business-profile";
 
-export const CATEGORIES = [
-  "All",
-  "AI & LLM Platforms",
-  "Developer Tools & IDEs",
-  "Database & DevOps",
-  "Productivity & SaaS",
-  "Design & Creative Tools",
-  "Fintech & Crypto",
-  "E-commerce & Retail",
-  "Media & Consumer Tech",
-  "Automotive",
-] as const;
-export type Category = (typeof CATEGORIES)[number];
+/** "" means every industry. */
+export type IndustryFilter = Industry | "";
 
-export const slugify = (s: string): string =>
-  s
-    .toLowerCase()
-    .replace(/&/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9-]/g, "");
+export type IndustryOption = { value: IndustryFilter; label: string; count: number };
 
-const CATEGORY_FROM_SLUG = new Map<string, Category>(
-  CATEGORIES.map((c) => [slugify(c), c]),
-);
-
-export function categoryFromParam(v: string | null): Category {
-  if (!v) return "All";
-  return CATEGORY_FROM_SLUG.get(v.toLowerCase()) ?? "All";
+/**
+ * Filter options: "All", then each industry that has at least one item, most
+ * common first. Built from the items so the list never offers an empty filter.
+ */
+export function industryOptions(items: Item[]): IndustryOption[] {
+  const counts = new Map<Industry, number>();
+  for (const it of items) {
+    const ind = usableIndustry(it.industry);
+    if (ind) counts.set(ind, (counts.get(ind) ?? 0) + 1);
+  }
+  const options = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || INDUSTRY_LABELS[a[0]].localeCompare(INDUSTRY_LABELS[b[0]]))
+    .map(([value, count]) => ({ value, label: INDUSTRY_LABELS[value], count }));
+  return [{ value: "", label: "All", count: items.length }, ...options];
 }
 
-export function categorySlug(c: Category): string {
-  return c === "All" ? "" : slugify(c);
+export function matchesIndustry(it: Item, industry: IndustryFilter): boolean {
+  return industry === "" || it.industry === industry;
 }
 
-export function matchesCategory(it: Item, c: Category): boolean {
-  return c === "All" || it.category === c;
-}
-
-export type LibraryFilters = { category: Category };
+export type LibraryFilters = { industry: IndustryFilter };
 
 export function useLibraryFilters(): {
   filters: LibraryFilters;
-  setCategory: (c: Category) => void;
+  setIndustry: (i: IndustryFilter) => void;
   reset: () => void;
   activeCount: number;
 } {
@@ -60,26 +47,32 @@ export function useLibraryFilters(): {
   const params = useMemo(() => new URLSearchParams(search), [search]);
 
   const filters: LibraryFilters = {
-    category: categoryFromParam(params.get("category")),
+    industry: usableIndustry(params.get("industry")) ?? "",
   };
 
-  const setCategory = (c: Category) => {
-    const next = new URLSearchParams(search);
-    if (c === "All") next.delete("category");
-    else next.set("category", categorySlug(c));
+  const replace = (next: URLSearchParams) => {
     const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname);
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  const setIndustry = (i: IndustryFilter) => {
+    const next = new URLSearchParams(search);
+    // The old nine categories were replaced by industries; drop stale links' param.
+    next.delete("category");
+    if (i === "") next.delete("industry");
+    else next.set("industry", i);
+    replace(next);
   };
 
   const reset = () => {
     const next = new URLSearchParams(search);
     next.delete("category");
+    next.delete("industry");
     next.delete("q");
-    const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname);
+    replace(next);
   };
 
-  const activeCount = filters.category !== "All" ? 1 : 0;
+  const activeCount = filters.industry !== "" ? 1 : 0;
 
-  return { filters, setCategory, reset, activeCount };
+  return { filters, setIndustry, reset, activeCount };
 }

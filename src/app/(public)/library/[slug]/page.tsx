@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { industryLabel, usableIndustry } from '@/lib/ui-data/industries';
 import { humanizeSlug } from '@/lib/ai/business-profile';
 import { notFound } from 'next/navigation';
 import { getVisibleBundleBySlug } from '@/lib/db/queries/bundles';
@@ -36,9 +37,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const bundle = await getVisibleBundleBySlug(slug);
   if (!bundle) return { title: 'Design skill not found' };
 
-  const coverage = bundle.coverageScore != null ? `quality ${bundle.coverageScore}/100` : null;
+  const coverage = bundle.coverageScore != null ? `Quality ${bundle.coverageScore}/100.` : null;
   const topTools = bundle.compatibleTools.slice(0, 3).join(', ');
-  const category = bundle.primaryCategoryName ? ` · ${bundle.primaryCategoryName}` : '';
+  const industry = usableIndustry(bundle.businessProfile?.industry);
+  const groupName = industry ? industryLabel(industry) : bundle.primaryCategoryName;
+  const category = groupName ? ` · ${groupName}` : '';
 
   const title = `${bundle.title} Design System`;
   const description = [
@@ -56,7 +59,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .join(',');
   const brandHexParam = (bundle.brandColor ?? '8B7BFF').replace('#', '');
   const initialParam = bundle.brandInitial ?? bundle.title.charAt(0).toUpperCase();
-  const categoryParam = bundle.primaryCategoryName ?? '';
+  const categoryParam = groupName ?? '';
   const ogImageUrl =
     `https://uiuxskills.com/api/og` +
     `?t=${encodeURIComponent(bundle.title)}` +

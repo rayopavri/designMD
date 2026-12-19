@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { LibraryFilterPanel } from "@/components/ui/LibraryFilterPanel";
-import { matchesCategory, useLibraryFilters } from "@/lib/ui-data/libraryFilters";
+import { industryOptions, matchesIndustry, useLibraryFilters } from "@/lib/ui-data/libraryFilters";
 import { ArrowUpRight } from "lucide-react";
 import { ItemCard } from "@/components/ui/ItemCard";
 import {
@@ -23,25 +23,20 @@ import {
 import { type Item, type BundleItem } from "@/lib/ui-data/items";
 import { useBundleItems } from "@/hooks/useBundleItems";
 
-type Sort = "popular" | "coverage" | "recent" | "alpha";
+type Sort = "newest" | "coverage" | "alpha";
 
-function recentRank(ago: string): number {
-  const m = ago.match(/^(\d+)\s*(h|d|w|mo|y)/);
-  if (!m) return 999;
-  const n = parseInt(m[1] ?? "1", 10);
-  const u = m[2];
-  if (u === "h") return n;
-  if (u === "d") return 24 + n * 24;
-  if (u === "w") return 24 * 7 * (n + 1);
-  if (u === "mo") return 24 * 30 * (n + 5);
-  return 24 * 365 * (n + 12);
+/** Newest first; items without a date go last. */
+function byNewest(a: Item, b: Item): number {
+  const at = a.publishedAt ? Date.parse(a.publishedAt) : 0;
+  const bt = b.publishedAt ? Date.parse(b.publishedAt) : 0;
+  return bt - at;
 }
 
 function Library({ initialItems }: { initialItems?: BundleItem[] }) {
   const search = useSearchParams().toString();
   const initialQ = useMemo(() => new URLSearchParams(search).get("q") ?? "", [search]);
   const [query, setQuery] = useState(initialQ);
-  const [sort, setSort] = useState<Sort>("popular");
+  const [sort, setSort] = useState<Sort>("newest");
   const { filters, reset, activeCount } = useLibraryFilters();
 
   // Keep the query in sync if the URL ?q= changes (e.g. arriving from 404).
@@ -80,9 +75,11 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
 
   const allItems = dbBundleItems;
 
+  const options = useMemo(() => industryOptions(allItems), [allItems]);
+
   const filtered = useMemo(() => {
     let list: Item[] = allItems.filter((it) => {
-      if (!matchesCategory(it, filters.category)) return false;
+      if (!matchesIndustry(it, filters.industry)) return false;
       if (query.trim()) {
         // DB bundles use the Orama slug-set when available; non-bundle items
         // (skills/agents/mcps) always use the client-side haystack.
@@ -100,13 +97,7 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
       return true;
     });
     list = [...list];
-    if (sort === "popular") {
-      list.sort((a, b) => {
-        const av = a.type === "bundle" ? a.bundle.forks : 0;
-        const bv = b.type === "bundle" ? b.bundle.forks : 0;
-        return bv - av;
-      });
-    }
+    if (sort === "newest") list.sort(byNewest);
     if (sort === "coverage") {
       list.sort((a, b) => {
         const av = a.type === "bundle" ? a.bundle.coverage : 0;
@@ -115,11 +106,8 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
       });
     }
     if (sort === "alpha") list.sort((a, b) => a.name.localeCompare(b.name));
-    if (sort === "recent") {
-      list.sort((a, b) => recentRank(a.updatedAgo) - recentRank(b.updatedAgo));
-    }
     return list;
-  }, [allItems, query, filters.category, sort]);
+  }, [allItems, query, filters.industry, sort, searchSlugs]);
 
   const headingNoun = filtered.length === 1 ? "design skill" : "design skills";
 
@@ -170,7 +158,7 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-12">
         <div className="grid grid-cols-12 gap-y-8 md:gap-x-8 items-start">
           <aside className="col-span-12 md:col-span-3 md:sticky md:top-20 md:max-h-[calc(100vh-6rem)] md:overflow-y-auto">
-            <LibraryFilterPanel query={query} onQueryChange={setQuery} />
+            <LibraryFilterPanel query={query} onQueryChange={setQuery} options={options} />
           </aside>
 
           <section className="col-span-12 md:col-span-9">
@@ -273,9 +261,8 @@ function SortSelect({ value, onChange }: { value: Sort; onChange: (s: Sort) => v
         className="h-8 rounded-md border bg-transparent px-2 text-[12px]"
         style={{ borderColor: BORDER, background: SURFACE, color: INK }}
       >
-        <option value="popular">Most popular</option>
+        <option value="newest">Newest</option>
         <option value="coverage">Highest quality</option>
-        <option value="recent">Recently updated</option>
         <option value="alpha">A → Z</option>
       </select>
     </div>
