@@ -103,3 +103,61 @@ export function extractBrandLogoUrl(html: string | null, baseUrl: string): strin
   const fallback = resolveUrl('/favicon.ico', baseUrl);
   return fallback;
 }
+
+const SVG_SHAPE_RE = /<(path|circle|rect|ellipse|polygon|polyline|line)\b[^>]*>/gi;
+
+function fillFromStyle(tag: string): string | undefined {
+  const style = attr(tag, 'style');
+  if (!style) return undefined;
+  const m = style.match(/(?:^|;)\s*fill\s*:\s*([^;!]+)/i);
+  return m?.[1]?.trim().toLowerCase();
+}
+
+function decodeSvgDataUrl(url: string): string | null {
+  const m = url.match(/^data:image\/svg\+xml(;[^,]*)?,([\s\S]*)$/i);
+  if (!m) return null;
+  const params = (m[1] ?? '').toLowerCase();
+  const body = m[2] ?? '';
+  try {
+    return params.includes(';base64')
+      ? Buffer.from(body, 'base64').toString('utf8')
+      : decodeURIComponent(body);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True when `url` is an inline SVG that is a stroked UI icon (a plus, chevron,
+ * menu or close glyph) rather than a brand mark: every shape in it is drawn
+ * with no fill. Firecrawl's branding detector sometimes returns such an icon
+ * from the page header as the logo (hubris.live gave a "+" icon). Brand marks
+ * are filled shapes, so a fill-less SVG is rejected and the caller falls back
+ * to the HTML head icons. Non-SVG and remote URLs are never rejected.
+ */
+export function isUiIconLogo(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const svg = decodeSvgDataUrl(url.trim());
+  if (!svg) return false;
+  const root = svg.match(/<svg\b[^>]*>/i)?.[0];
+  if (!root) return false;
+  const rootFill = (fillFromStyle(root) ?? attr(root, 'fill') ?? 'black').toLowerCase();
+  const shapes = [...svg.matchAll(SVG_SHAPE_RE)].map((m) => m[0]);
+  if (shapes.length === 0) return false;
+  return shapes.every((tag) => {
+    // <line> and <polyline> are open paths: only a stroke ever shows.
+    if (/^<(line|polyline)\b/i.test(tag)) return true;
+    const fill = fillFromStyle(tag) ?? attr(tag, 'fill')?.toLowerCase() ?? rootFill;
+    return fill === 'none' || fill === 'transparent';
+  });
+}
+
+/** The renderer's logo unless it is a UI icon, else the first usable fallback. */
+export function pickBrandLogoUrl(
+  rendererLogo: string | null | undefined,
+  ...fallbacks: (string | null | undefined)[]
+): string | null {
+  if (rendererLogo && !isUiIconLogo(rendererLogo)) return rendererLogo;
+  for (const f of fallbacks) if (f && !isUiIconLogo(f)) return f;
+  return null;
+}

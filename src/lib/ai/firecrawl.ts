@@ -17,7 +17,7 @@ import Firecrawl, {
 } from '@mendable/firecrawl-js';
 import { env } from '@/lib/env';
 
-import { extractBrandLogoUrl } from './logo-extract';
+import { extractBrandLogoUrl, pickBrandLogoUrl } from './logo-extract';
 import { MEASURE_PAGE_SCRIPT, parseMeasurement, type PageMeasurement } from '@/lib/generator/measure-page';
 import { perf } from '@/lib/generator/perf-log';
 import { SETTLE_MAX_MS, screenshotWaitMaxMs, settleScript, type ScreenshotWait } from './screenshot-wait';
@@ -1036,9 +1036,9 @@ async function scrapeUrlOnce(
   const extractedLogo = extractBrandLogoUrl(html, url);
 
   // Logo priority: Firecrawl's renderer-extracted logo > our HTML head parsing > og:image.
-  // BrandingProfile.images.logo is `string | null | undefined`; coerce null to undefined
-  // so the ?? chain picks the next fallback instead of locking in null.
-  const brandLogoUrl = branding?.images?.logo ?? extractedLogo ?? ogImageUrl;
+  // A renderer logo that is an inline stroked UI icon (a "+", chevron or menu
+  // glyph from the header) is skipped in favour of the next fallback.
+  const brandLogoUrl = pickBrandLogoUrl(branding?.images?.logo, extractedLogo, ogImageUrl);
 
   return {
     url,
