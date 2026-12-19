@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-11T18:43:30Z",
+  "generatedAt": "2026-12-19T21:46:44Z",
   "title": "Design System: UIUXskills",
   "extensions": {
     "colorMeta": {
@@ -78,6 +78,21 @@
         "role": "secondary",
         "displayName": "Admin Cyan",
         "canonical": "#6CC9E4"
+      },
+      "ink-on-light": {
+        "role": "neutral",
+        "displayName": "Drawer Black",
+        "canonical": "#0A0A0B"
+      },
+      "hover-card": {
+        "role": "neutral",
+        "displayName": "Card Hover",
+        "canonical": "#101013"
+      },
+      "hover-row": {
+        "role": "neutral",
+        "displayName": "Hover Row",
+        "canonical": "#16161A"
       }
     },
     "typographyMeta": {
@@ -174,7 +189,7 @@
       "kind": "card",
       "refersTo": "card-skill",
       "description": "Signature: a library entry led by the brand's real palette strip.",
-      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-strip\"><i style=\"background:#5E6AD2\"></i><i style=\"background:#141518\"></i><i style=\"background:#8A8F98\"></i><i style=\"background:#F7F8F8\"></i></span><b>Linear</b><span class=\"ds-tag-line\">Linear's dark geometric system</span><span class=\"ds-meta\"><span class=\"ds-tag\">SaaS / Web apps</span><span>4 tools \u00b7 just now</span></span></a>",
+      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-strip\"><i style=\"background:#5E6AD2\"></i><i style=\"background:#141518\"></i><i style=\"background:#8A8F98\"></i><i style=\"background:#F7F8F8\"></i></span><b>Linear</b><span class=\"ds-tag-line\">Linear's dark geometric system</span><span class=\"ds-meta\"><span class=\"ds-tag\">SaaS / Web apps</span><span>4 tools · just now</span></span></a>",
       "css": ".ds-card{display:block;width:280px;padding:20px;background:#0A0A0B;border:1px solid #1F1F23;color:#F2F1EE;text-decoration:none;font-family:'Schibsted Grotesk',system-ui,sans-serif;transition:background .15s}.ds-card:hover{background:#101013}.ds-card:focus-visible{outline:2px solid #8B7BFF;outline-offset:2px}.ds-strip{display:flex;height:6px;margin-bottom:20px}.ds-strip i{flex:1}.ds-strip i:first-child{border-radius:2px 0 0 2px}.ds-strip i:last-child{border-radius:0 2px 2px 0}.ds-card b{display:block;font-weight:500;font-size:16px;margin-bottom:8px}.ds-tag-line{display:block;font-size:12.5px;color:#8E8E94;margin-bottom:16px}.ds-meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#85858C}.ds-tag{padding:2px 8px;border:1px solid #1F1F23;border-radius:4px;background:#15151A;color:#8E8E94}"
     },
     {
@@ -249,7 +264,9 @@
       "**Do** use JetBrains Mono only for code, values, file names, commands and timings.",
       "**Do** separate surfaces with tone and hairlines (#1F1F23, #17171A).",
       "**Do** check every new gray against the darkest hover row (#16161A) for 4.5:1.",
-      "**Do** bound any looping motion to under 5s, pause it off screen, on hover, on focus and in hidden tabs, and hold still under reduced motion."
+      "**Do** bound any looping motion to under 5s, pause it off screen, on hover, on focus and in hidden tabs, and hold still under reduced motion.",
+      "**Do** keep loading feedback under reduced motion without moving anything: spinners stop turning and breathe in opacity; opacity-only pulses keep running.",
+      "**Do** let a brand name break inside the box when it is one long word; never let it push the page sideways."
     ],
     "donts": [
       "**Don't** put a tracked-caps or monospace kicker above a heading.",
