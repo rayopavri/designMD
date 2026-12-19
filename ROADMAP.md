@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-13** (business profile on every design; search by business type and industry)
+> Last updated: **2026-12-19** (sign-up choice before the free try, anonymous draft cleanup, letter-spacing lint fix, homepage copy)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,10 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-19** - Homepage copy rewritten in plainer, more human words (new headline and subheading, plain button labels); corrected the skill count to 250+ and the free try to one per signed-out visitor (cf5938d)
+- [x] **2026-12-19** - Generate: signed-out visitors choose "Sign up or sign in" or "Use my free try" before their first run; the warm-db cron archives anonymous drafts unclaimed after 30 days (827acc4)
+- [x] **2026-12-19** - Percentage letter spacing and line height convert to em and a multiplier before lint, so they no longer hold auto-publish runs for review (f719171)
+- [x] **2026-12-19** - Admin bundle edit: after a screenshot recapture or upload, the Save button reads Done and returns to the bundle (f8a9b73)
 - [x] **2026-12-13** - Business profile: extraction records business type, industry, niche, offerings, features, pricing and keywords from the page copy; /api/search filters by ?type= and ?industry=; llms.txt, /raw and the detail page show it; backfill script for older bundles (be2c638)
 - [x] **2026-12-13** - Extraction gets more views: full-page homepage screenshot (sliced below the fold), phone screenshot, one subpage screenshot (pricing first); benchmark Jev flat (86 -> 85 median), +1.3 Firecrawl credits a site (3b917ae)
 - [x] **2026-12-13** - Screenshot gate: pipeline capture waits for the page to settle; Jev checks it is the real page; one frames capture + Gemini Flash-Lite pick when not; doubtful screenshots never auto-publish (12473e0)
