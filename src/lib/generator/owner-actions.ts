@@ -1,4 +1,4 @@
-// What the owner of a design skill may do with it from "Your design skills".
+// What the owner of a DESIGN.md may do with it from "Your DESIGN.md files".
 // Editors keep their own, wider controls in the admin area.
 
 export type OwnerAction = 'delete' | 'unpublish' | 'regenerate' | 'submit' | 'withdraw';
@@ -58,7 +58,7 @@ export function checkOwnerAction(
   canRegenerate: boolean,
 ): OwnerActionCheck {
   if (status === 'archived') {
-    return { ok: false, httpStatus: 404, message: 'This design skill has already been deleted.' };
+    return { ok: false, httpStatus: 404, message: 'This DESIGN.md has already been deleted.' };
   }
   switch (action) {
     case 'delete':
@@ -70,11 +70,11 @@ export function checkOwnerAction(
     case 'withdraw':
       return status === 'pending_review'
         ? { ok: true }
-        : { ok: false, httpStatus: 409, message: "This design skill isn't waiting for review, so there's nothing to withdraw." };
+        : { ok: false, httpStatus: 409, message: "This DESIGN.md isn't waiting for review, so there's nothing to withdraw." };
     case 'unpublish':
       return status === 'published'
         ? { ok: true }
-        : { ok: false, httpStatus: 409, message: "This design skill isn't published, so there's nothing to unpublish." };
+        : { ok: false, httpStatus: 409, message: "This DESIGN.md isn't published, so there's nothing to unpublish." };
     case 'regenerate':
       if (!canRegenerate) {
         return {
@@ -101,7 +101,7 @@ export function checkOwnerAction(
         return {
           ok: false,
           httpStatus: 409,
-          message: 'An editor is handling this design skill, so it can’t be re-run right now. You can still delete it.',
+          message: 'An editor is handling this DESIGN.md, so it can’t be re-run right now. You can still delete it.',
         };
       }
       return { ok: true };

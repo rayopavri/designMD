@@ -77,7 +77,7 @@ export function HeroScreenshot({ bundle }: { bundle: Bundle }) {
         className="px-4 py-2 border-t text-[12px]"
         style={{ borderColor: BORDER_SOFT, color: MUTED }}
       >
-        The page we captured. This design skill was built from what this view shows.
+        The page as we captured it. This DESIGN.md was built from this view.
       </figcaption>
     </figure>
   );

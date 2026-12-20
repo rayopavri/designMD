@@ -8,7 +8,7 @@ import { BORDER, BORDER_SOFT, MUTED, SUB, VIOLET } from "@/lib/ui-data/tokens";
 import { industryLabel, usableIndustry } from "@/lib/ui-data/industries";
 
 /**
- * "Related design skills": same industry, else same category, with shared
+ * "Similar websites": same industry, else same category, with shared
  * design styles ranked higher (see getRelatedBundles). Renders nothing while loading
  * or when there are no matches, so the section never shows an empty shell.
  */
@@ -27,7 +27,7 @@ export function RelatedSkills({ slug }: { slug: string }) {
         <div className="grid grid-cols-12 gap-y-8 lg:gap-x-8">
           <div className="col-span-12 lg:col-span-3">
             <h2 className="text-[28px] leading-[1.08] font-medium tracking-[-0.018em]">
-              Related design skills
+              Similar websites
             </h2>
             <p className="mt-5 text-[13.5px] leading-[1.6]" style={{ color: SUB }}>
               {industry && sameGroup === items.length

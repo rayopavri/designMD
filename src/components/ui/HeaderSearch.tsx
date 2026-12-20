@@ -156,7 +156,7 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
           ref={listRef}
           role="listbox"
           id={listId}
-          aria-label="Design skill results"
+          aria-label="Search results"
           className={`${variant === "inline" ? "max-h-[60vh]" : "max-h-[70vh]"} overflow-y-auto`}
         >
           {shown.map((hit, i) => (
@@ -191,7 +191,7 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
           {!loading && shown.length === 0 ? (
             <div className="px-3 py-4">
               <div className="text-[13px]" style={{ color: INK }}>
-                No design skills match “{q}”.
+                Nothing in the library matches “{q}”.
               </div>
               <div className="mt-1 text-[12px]" style={{ color: MUTED }}>
                 Try another brand name, or:

@@ -9,7 +9,7 @@ export const TERMINAL_STEPS = [
   'held_for_review', // bulk upload, below the bar: waits for an editor
   'ready_for_review', // a strong draft (the owner can submit it)
   'held_as_draft', // a draft that stays private
-  'rerun_complete', // a re-run of an existing design skill
+  'rerun_complete', // a re-run of an existing DESIGN.md
   'done_unchecked', // saved, but the quality checks could not run
 ] as const;
 

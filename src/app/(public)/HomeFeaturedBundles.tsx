@@ -50,7 +50,7 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
           <LoadingSkeleton />
         ) : error ? (
           <div className="py-10 text-center text-[13px]" style={{ color: SUB }}>
-            Couldn&apos;t load design skills.
+            Couldn&apos;t load DESIGN.md files.
           </div>
         ) : (
           <BundleGrid bundles={latest} />
@@ -68,7 +68,7 @@ export function HomeFeaturedBundles({ initialItems }: { initialItems?: BundleIte
               borderTop: 'none',
             }}
           >
-            View all {formatCount(bundles.length)} design skills
+            View all {formatCount(bundles.length)} DESIGN.md files
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         )}

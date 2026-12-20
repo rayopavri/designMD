@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Sign in',
-  description: 'Sign in to UIUXskills to generate design skills and save your favourites.',
+  description: 'Sign in to UIUXskills to generate DESIGN.md files and save your favourites.',
   robots: { index: false, follow: true },
 };
 

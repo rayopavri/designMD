@@ -1,5 +1,5 @@
 /**
- * Admin dashboard: every account with the design skills it generated, and
+ * Admin dashboard: every account with the DESIGN.md files it generated, and
  * per-skill downloads, copies and likes (favorites). Editor-only — callers
  * must check `isEditor` before calling.
  */

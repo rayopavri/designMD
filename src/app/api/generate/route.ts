@@ -552,7 +552,7 @@ function rateLimitMessage(
     case 'user_hourly':
       return hourlyLimitMessage(rl.limit, rl.retryAfter);
     case 'network_hourly':
-      return `Too many design skills have been generated from your network in the last hour. Sign in, or try again in about ${minutes} min.`;
+      return `Your network has reached the hourly limit for runs without an account. Sign in, or try again in about ${minutes} min.`;
     case 'free_used':
       return "You've used your free generation. Sign in to generate more.";
   }

@@ -66,7 +66,7 @@ export const TYPE_META: Record<
   ItemType,
   { label: string; plural: string; accent: string; icon: string }
 > = {
-  bundle: { label: "Design skill", plural: "Design skills", accent: VIOLET, icon: "▢" },
+  bundle: { label: "DESIGN.md", plural: "DESIGN.md files", accent: VIOLET, icon: "▢" },
 };
 
 // ─────────────────────────────────────────────────────────────

@@ -42,7 +42,7 @@ export function HomeSignIn() {
               className="h-10 rounded-full px-5 text-[13px] font-medium inline-flex items-center gap-2"
               style={{ background: INK, color: INK_ON_LIGHT }}
             >
-              Design skills
+              Library
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
@@ -72,9 +72,9 @@ export function HomeSignIn() {
               Put your name on what you make.
             </h2>
             <p className="text-[16px] leading-[1.65]" style={{ color: SUB }}>
-              Sign in and every design skill you make is saved to your account. Publish one to the
+              Sign in and every DESIGN.md you make is saved to your account. Publish one to the
               library and it carries your name. You also get {SIGNED_IN_RUNS_PER_HOUR} generations an hour,
-              where a visitor gets {ANON_FREE_RUNS} free try.
+              where a visitor gets {ANON_FREE_RUNS} preview run.
             </p>
           </div>
 

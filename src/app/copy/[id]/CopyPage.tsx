@@ -1,6 +1,6 @@
 "use client";
 
-// Old copy links (/copy/:id) now live on the design skill's own page, which
+// Old copy links (/copy/:id) now live on the DESIGN.md's own page, which
 // has the install steps inline. Redirect there, or to the library for an id
 // that no longer exists.
 import { useEffect } from "react";

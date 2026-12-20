@@ -221,7 +221,7 @@ export async function runAuthorDesignMd(payload: AuthorDesignMdPayload): Promise
       : null;
 
   try {
-    // Auto-published design skills move from their unguessable draft address
+    // Auto-published DESIGN.md files move from their unguessable draft address
     // to a clean public one.
     let publicSlug: string | null = null;
     if (!preserveStatus && meetsAutoPublishBar) {

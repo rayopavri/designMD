@@ -28,7 +28,7 @@ export const SITE_BLOCKS_BOTS: JobErrorCopy = {
 
 export const OUR_SIDE: JobErrorCopy = {
   label: "error",
-  message: "Something went wrong on our side while making this design skill. Try again in a minute, or try another URL.",
+  message: "Something went wrong on our side while making this DESIGN.md. Try again in a minute, or try another URL.",
   footer: "our pipeline failed · try again in a minute",
   screenshot: false,
 };
@@ -60,7 +60,7 @@ export const JOB_ERRORS: Record<string, JobErrorCopy> = {
   generation_timed_out: {
     label: "slow",
     message:
-      "This is taking much longer than usual. It may still finish in the background: check Your design skills (if you're signed in) or the library in a few minutes, or upload a screenshot instead.",
+      "This is taking much longer than usual. It may still finish in the background: check Your DESIGN.md files (if you're signed in) or the library in a few minutes, or upload a screenshot instead.",
     footer: "taking longer than usual · it may still finish",
     screenshot: true,
   },
@@ -95,14 +95,14 @@ export const JOB_ERRORS: Record<string, JobErrorCopy> = {
   job_missing: {
     label: "lost track",
     message:
-      "We lost track of this run: it may have been started in another browser or account. Check Your design skills if you're signed in, or start it again.",
+      "We lost track of this run: it may have been started in another browser or account. Check Your DESIGN.md files if you're signed in, or start it again.",
     footer: "run not found for this browser",
     screenshot: false,
   },
   unreachable: {
     label: "can't reach us",
     message:
-      "We couldn't reach UIUXskills for several minutes, so we stopped checking. Your run may still have finished: check Your design skills if you're signed in, or the progress pill in the top bar.",
+      "We couldn't reach UIUXskills for several minutes, so we stopped checking. Your run may still have finished: check Your DESIGN.md files if you're signed in, or the progress pill in the top bar.",
     footer: "couldn't reach UIUXskills",
     screenshot: false,
   },

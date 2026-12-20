@@ -221,7 +221,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         return;
       }
       if (!brandName.trim()) {
-        setValidation("Give the brand a name so we can title the design skill.");
+        setValidation("Enter the brand name. It becomes the title of the DESIGN.md.");
         return;
       }
       if (needsAnonChoice()) return;
@@ -305,7 +305,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
         setStatus("failed");
         // A week-old draft can be replaced by anyone who is signed in.
         if (body.reason === "draft_stale_sign_in") {
-          openAuthModal(`/generate?url=${encodeURIComponent(submitUrl)}`, "Sign in to generate a fresh design skill for this address.");
+          openAuthModal(`/generate?url=${encodeURIComponent(submitUrl)}`, "Sign in to generate a new DESIGN.md for this address.");
         }
         return;
       }
@@ -716,12 +716,12 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               style={{ borderColor: BORDER, background: SURFACE }}
             >
               <div id="anon-choice-title" className="text-[13px] font-medium" style={{ color: INK }}>
-                Sign up free to get the whole design skill
+                Get the full DESIGN.md with a free account
               </div>
               <p className="mt-1 text-[12px] leading-[1.6]" style={{ color: SUB }}>
-                With an account you can read and download the full DESIGN.md and companion prompt, keep your
-                design skills, and run {SIGNED_IN_RUNS_PER_HOUR} generations an hour. Without one you get{" "}
-                {ANON_FREE_RUNS} free try that shows a preview only. After that you&apos;ll need to sign in.
+                With an account you can read and download the full DESIGN.md and companion prompt, everything you
+                generate is saved, and you can run {SIGNED_IN_RUNS_PER_HOUR} generations an hour. Without one you get{" "}
+                {ANON_FREE_RUNS} preview run. After that you&apos;ll need to sign in.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
@@ -739,7 +739,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
                   className="h-9 rounded-full px-4 text-[12.5px] border"
                   style={{ borderColor: BORDER, color: SUB, background: SURFACE_2 }}
                 >
-                  Use my free try
+                  Use my free preview
                 </button>
               </div>
             </div>
@@ -788,7 +788,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
             {status === "running" && stepIdx >= 0 && stepIdx < steps.length
               ? `Step ${stepIdx + 1} of ${steps.length}: ${steps[stepIdx]?.label}`
               : status === "done"
-                ? "Done. Opening your design skill."
+                ? "Done. Opening your DESIGN.md."
                 : ""}
           </div>
 
@@ -805,7 +805,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
 
           {existingSlug ? (
             <div className="mt-4 inline-flex items-center gap-2 text-[12px]" style={{ color: SUB }}>
-              {noticeMsg ?? "already a design skill —"}
+              {noticeMsg ?? "Already in the library:"}
               <a
                 href={`/library/${existingSlug}`}
                 className="underline underline-offset-4"
@@ -823,7 +823,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
               ? `${(elapsedMs / 1000).toFixed(1)}s · step ${stepIdx + 1} of ${steps.length} · ${steps[Math.max(0, Math.min(stepIdx, steps.length - 1))]?.label ?? "starting"}`
               : status === "failed"
               ? errorCode ? jobErrorCopy(errorCode).footer : "couldn't start · see the message above"
-              : `done · ${(elapsedMs / 1000).toFixed(1)}s · opening design skill…`}
+              : `done · ${(elapsedMs / 1000).toFixed(1)}s · opening your DESIGN.md…`}
           </div>
         </div>
       </section>

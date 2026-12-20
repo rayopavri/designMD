@@ -44,7 +44,7 @@ export function LandingView({
             aria-label="Breadcrumb"
           >
             <Link href="/library" style={{ color: SUB }}>
-              Design skills
+              Library
             </Link>
             <span>/</span>
             <span style={{ color: INK }}>{kicker}</span>
@@ -64,7 +64,7 @@ export function LandingView({
           className="text-[12px] mb-6 font-medium"
           style={{ color: MUTED }}
         >
-          {items.length} {items.length === 1 ? 'design skill' : 'design skills'}
+          {items.length} {items.length === 1 ? 'DESIGN.md' : 'DESIGN.md files'}
         </div>
 
         {items.length === 0 ? (

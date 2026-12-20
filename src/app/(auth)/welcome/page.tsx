@@ -121,7 +121,7 @@ function Welcome() {
           Welcome. A few optional details.
         </h1>
         <p className="text-[14px] leading-[1.6]" style={{ color: SUB }}>
-          These power your byline when you submit a design skill, and they tune your
+          These power your byline when you submit a DESIGN.md, and they tune your
           recommendations. Everything here is optional — you can skip and add it later.
         </p>
         <p className="mt-2 text-[13px]" style={{ color: MUTED }}>

@@ -1,5 +1,5 @@
 /**
- * Permanent removal of design skills (bundles), shared by admin delete, admin
+ * Permanent removal of DESIGN.md files (bundles), shared by admin delete, admin
  * bulk delete and account deletion. Everything pointing at the rows (votes,
  * favorites cascade, collection items, job/request/discovery references) is
  * cleared first, then the rows go, all in one transaction so a failure part

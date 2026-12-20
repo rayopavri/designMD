@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     .returning({ id: bundles.id });
   if (changed.length === 0) {
     return NextResponse.json(
-      { error: 'conflict', message: 'This design skill just changed (the owner may have deleted it). Refresh and try again.' },
+      { error: 'conflict', message: 'This DESIGN.md just changed (the owner may have deleted it). Refresh and try again.' },
       { status: 409 },
     );
   }

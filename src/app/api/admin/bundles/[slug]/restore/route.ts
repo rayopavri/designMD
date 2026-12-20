@@ -69,7 +69,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   const now = new Date();
-  // Published design skills have a clean address; anything restored to a
+  // Published DESIGN.md files have a clean address; anything restored to a
   // non-public status gets an unguessable draft address again.
   const finalSlug =
     target === 'published' ? await publishedSlug(slug) : isDraftSlug(slug) ? slug : draftSlug(slug);
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     .returning({ id: bundles.id });
   if (changed.length === 0) {
     return NextResponse.json(
-      { error: 'conflict', message: 'This design skill just changed (the owner may have deleted it). Refresh and try again.' },
+      { error: 'conflict', message: 'This DESIGN.md just changed (the owner may have deleted it). Refresh and try again.' },
       { status: 409 },
     );
   }

@@ -1,7 +1,7 @@
 /**
  * GET /api/me/bundles/owned?slug=...
  *
- * Tells the result page whether the signed-in viewer owns this design skill,
+ * Tells the result page whether the signed-in viewer owns this DESIGN.md,
  * and if so whether it can be submitted to the library (with the reasons in
  * plain words when it can't). Not signed in, or not the owner: { owned: false }.
  */

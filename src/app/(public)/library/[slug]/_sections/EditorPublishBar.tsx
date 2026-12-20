@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/ui-data/mockAuth";
 type Status = "personal" | "pending_review" | "published" | "flagged" | "rejected" | undefined;
 
 // Editors' generations no longer publish themselves. This bar sits under the
-// captured screenshot so the editor looks at what the design skill was built
+// captured screenshot so the editor looks at what the DESIGN.md was built
 // from, then publishes with one click.
 export function EditorPublishBar({ slug, status }: { slug: string; status: Status }) {
   const { user } = useAuth();
@@ -66,7 +66,7 @@ export function EditorPublishBar({ slug, status }: { slug: string; status: Statu
     >
       <div className="flex-1 min-w-[220px]" style={{ color: SUB }}>
         <span style={{ color: INK }}>Editor check.</span> Is the captured page above the right site, and
-        does the design skill match it? Publishing lists it in the library for everyone.
+        does the DESIGN.md match it? Publishing lists it in the library for everyone.
         {status === "personal" ? (
           <> This is still a private draft; its creator stays credited as the author.</>
         ) : null}

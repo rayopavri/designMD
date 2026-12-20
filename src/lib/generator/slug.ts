@@ -74,7 +74,7 @@ export function draftSlug(base: string): string {
 }
 
 /**
- * The address a design skill should have once published: its draft address
+ * The address a DESIGN.md should have once published: its draft address
  * becomes a clean, unique "<name>"; an already-clean one is kept.
  */
 export async function publishedSlug(currentSlug: string): Promise<string> {

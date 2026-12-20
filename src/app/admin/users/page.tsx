@@ -1,5 +1,5 @@
 /**
- * Admin dashboard: every account, its email, the design skills it generated,
+ * Admin dashboard: every account, its email, the DESIGN.md files it generated,
  * and their downloads, copies and likes. Editor-only — checked here as well
  * as in the admin layout, because layouts and pages render in parallel.
  */

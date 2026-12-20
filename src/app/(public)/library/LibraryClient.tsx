@@ -109,10 +109,10 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
     return list;
   }, [allItems, query, filters.industry, sort, searchSlugs]);
 
-  const headingNoun = filtered.length === 1 ? "design skill" : "design skills";
+  const headingNoun = filtered.length === 1 ? "DESIGN.md" : "DESIGN.md files";
 
   const requestKind: { label: string; href: string } = {
-    label: "Design skill",
+    label: "DESIGN.md",
     href: "/generate",
   };
 
@@ -127,8 +127,9 @@ function Library({ initialItems }: { initialItems?: BundleItem[] }) {
                 Design systems, written for AI tools
               </h1>
               <p className="mt-5 max-w-[36rem] text-[14.5px] leading-[1.6]" style={{ color: SUB }}>
-                Each design skill is a DESIGN.md spec of a real brand&apos;s colors, type, spacing and
-                components, plus a companion prompt that tells the model how to use it.
+                Each entry is a DESIGN.md: a website&apos;s colours, type, spacing and components, written
+                down for AI tools, with a companion prompt that tells the model how to use it. They are
+                based on public websites, not official brand files.
               </p>
             </div>
             <div className="col-span-12 lg:col-span-5">

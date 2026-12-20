@@ -9,13 +9,13 @@ import LibraryClient from './LibraryClient';
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: 'Design Skills',
+  title: 'DESIGN.md Library',
   description:
-    'Curated design skills for Linear, Stripe, Vercel, Apple HIG, and more. Drop one into Claude, Cursor, or Lovable to ship on-brand UI instantly.',
+    'DESIGN.md files based on Linear, Stripe, Vercel and over 250 other websites. Give one to Claude, Cursor or Codex before you ask for UI.',
   openGraph: {
-    title: 'Design Skills',
+    title: 'DESIGN.md Library',
     description:
-      'Browse design skills across 40+ brands. One paste, on-brand AI output.',
+      'DESIGN.md files based on over 250 real websites, ready for your AI tool.',
     url: 'https://uiuxskills.com/library',
     images: [{ url: '/api/og?t=Design+System+Library&i=D&b=8B7BFF&cat=library', width: 1200, height: 630 }],
   },
@@ -34,7 +34,7 @@ const collectionJsonLd = {
   '@id': 'https://uiuxskills.com/library',
   name: 'UIUXskills Design Library',
   description:
-    'Curated design skills for Linear, Stripe, Vercel, Apple HIG, and more. Drop one into Claude, Cursor, or Lovable to ship on-brand UI instantly.',
+    'DESIGN.md files based on Linear, Stripe, Vercel and over 250 other websites. Give one to Claude, Cursor or Codex before you ask for UI.',
   url: 'https://uiuxskills.com/library',
   publisher: {
     '@type': 'Organization',

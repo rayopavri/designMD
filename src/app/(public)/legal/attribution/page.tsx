@@ -16,12 +16,12 @@ import { BORDER_SOFT, INK, MUTED, MONO, SUB } from "@/lib/ui-data/tokens";
 const CREDITS = [
   {
     name: "@google/design.md",
-    role: "The open-source design.md format that powers every design skill.",
+    role: "The open-source design.md format that powers every DESIGN.md.",
     license: "Apache 2.0",
   },
   {
     name: "Firecrawl",
-    role: "Web scraping and content extraction used in the design skill generation pipeline.",
+    role: "Web scraping and content extraction used in the DESIGN.md generation pipeline.",
     license: "AGPL-3.0",
   },
   {

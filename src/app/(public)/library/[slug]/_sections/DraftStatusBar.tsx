@@ -24,7 +24,7 @@ const COPY: Record<Exclude<Status, "published" | undefined>, { label: string; de
   },
   flagged: {
     label: "Under re-review",
-    detail: "People flagged this design skill, so editors are checking it again.",
+    detail: "Readers reported a problem, so editors are reviewing it again.",
   },
 };
 
@@ -32,7 +32,7 @@ type Ownership =
   | { owned: false }
   | { owned: true; id: string; status: string; canSubmit: boolean; reasons: string[] };
 
-// Status of a design skill that isn't published, shown at the top of the
+// Status of a DESIGN.md that isn't published, shown at the top of the
 // result page: what it is, who can see it, and (for its owner) what they can
 // do next. Nothing goes to the library unless the owner submits it.
 export function DraftStatusBar({ slug, status }: { slug: string; status: Status }) {
@@ -78,7 +78,7 @@ export function DraftStatusBar({ slug, status }: { slug: string; status: Status 
     if (
       action === "submit" &&
       !window.confirm(
-        "Submit this design skill to the library? Editors review it, and if they approve, it's listed publicly for everyone.",
+        "Submit this DESIGN.md to the library? Editors review it, and if they approve, it's listed publicly for everyone.",
       )
     ) {
       return;
@@ -114,7 +114,7 @@ export function DraftStatusBar({ slug, status }: { slug: string; status: Status 
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: SUB }} aria-hidden />
-        <span style={{ color: INK }}>{owned ? `Your design skill · ${copy.label}` : copy.label}</span>
+        <span style={{ color: INK }}>{owned ? `Your DESIGN.md · ${copy.label}` : copy.label}</span>
         <span style={{ color: SUB }}>{copy.detail}</span>
       </div>
 
@@ -171,7 +171,7 @@ export function DraftStatusBar({ slug, status }: { slug: string; status: Status 
           Made this without an account?{" "}
           <button
             type="button"
-            onClick={() => openAuthModal(`/library/${slug}`, "Sign in to keep this design skill in your account.")}
+            onClick={() => openAuthModal(`/library/${slug}`, "Sign in to keep this DESIGN.md in your account.")}
             className="underline"
             style={{ color: INK }}
           >

@@ -139,7 +139,7 @@ export function InstallSection({
                   {companionReady
                     ? `for ${bundle.worksWith.join(" · ")}`
                     : bundle.companionStatus === "failed"
-                      ? "couldn't be written for this design skill"
+                      ? "couldn't be written for this DESIGN.md"
                       : "still being written, check back shortly"}
                 </div>
               </button>

@@ -1,5 +1,5 @@
 /**
- * "Is a run writing this design skill right now?" — one answer for every
+ * "Is a run writing this DESIGN.md right now?" — one answer for every
  * caller (start a run, owner actions, editor publish, account list).
  *
  * A run is linked to a bundle either as the run that created it

@@ -24,7 +24,7 @@ async function findCategory(slug: string) {
 }
 
 function describe(name: string, count: number): string {
-  const noun = count === 1 ? 'design skill' : 'design skills';
+  const noun = count === 1 ? 'DESIGN.md' : 'DESIGN.md files';
   return `${count} ${name} ${noun} — DESIGN.md specs paired with companion prompts for Claude, Cursor, Lovable, and Figma Make. Drop one into your AI tool to ship on-brand UI.`;
 }
 
@@ -73,7 +73,7 @@ export default async function CategoryLandingPage({ params }: Props) {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Design Skills', item: `${BASE}/library` },
+          { '@type': 'ListItem', position: 1, name: 'Library', item: `${BASE}/library` },
           {
             '@type': 'ListItem',
             position: 2,

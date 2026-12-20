@@ -1,5 +1,5 @@
 /**
- * Sign-in gate for a design skill's source files.
+ * Sign-in gate for a DESIGN.md's source files.
  *
  * Signed-out visitors may browse, generate and see the live preview, but the
  * full DESIGN.md, the companion prompt, copying and downloading need an

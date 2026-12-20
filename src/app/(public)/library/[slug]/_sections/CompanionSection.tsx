@@ -189,7 +189,7 @@ function CompanionFailed({ stuck = false, canRerun }: { stuck?: boolean; canReru
         {stuck ? "It didn't finish. " : "It couldn't be written. "}
         The design.md is complete and usable on its own.
         {canRerun
-          ? " If this design skill is yours, re-run it from Your DESIGN.md files to try again."
+          ? " If this DESIGN.md is yours, re-run it from Your DESIGN.md files to try again."
           : " You can still give the DESIGN.md to your AI tool directly."}
       </div>
     </div>

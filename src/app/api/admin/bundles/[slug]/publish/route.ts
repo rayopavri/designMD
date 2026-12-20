@@ -66,14 +66,14 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
   if (!existing.hasDesignMd) {
     return NextResponse.json(
-      { error: 'This design skill has no DESIGN.md yet. Wait for the run to finish.' },
+      { error: 'This entry has no DESIGN.md yet. Wait for the run to finish.' },
       { status: 409 },
     );
   }
   const running = await activeRunForBundle(existing.id);
   if (running) {
     return NextResponse.json(
-      { error: 'A run is still updating this design skill. Publish it once the run finishes.' },
+      { error: 'A run is still updating this DESIGN.md. Publish it once the run finishes.' },
       { status: 409 },
     );
   }
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     .returning({ id: bundles.id });
   if (changed.length === 0) {
     return NextResponse.json(
-      { error: 'conflict', message: 'This design skill just changed (the owner may have deleted it). Refresh and try again.' },
+      { error: 'conflict', message: 'This DESIGN.md just changed (the owner may have deleted it). Refresh and try again.' },
       { status: 409 },
     );
   }

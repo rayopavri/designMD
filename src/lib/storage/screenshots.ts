@@ -51,7 +51,7 @@ export async function captureAndStoreScreenshot({
 
 /**
  * Stores a screenshot the user uploaded (upload-mode generations) as the
- * design skill's preview, exactly like a captured one. A desktop image is
+ * DESIGN.md's preview, exactly like a captured one. A desktop image is
  * cropped from the top like a page capture; a phone screen (narrow, tall) is
  * fitted whole on a transparent 16:10 canvas instead of being cut off.
  * Returns the public URL or null; never throws.
@@ -180,7 +180,7 @@ export async function probeScreenshotStorage(): Promise<{
 }
 
 /**
- * Best-effort removal of stored screenshots for deleted design skills. Takes
+ * Best-effort removal of stored screenshots for deleted DESIGN.md files. Takes
  * the stored public URL (keys vary: bundle id, versioned admin uploads) plus
  * the default `<bundleId>.webp`, and the kept original uploads in the private
  * sources bucket. Never throws.

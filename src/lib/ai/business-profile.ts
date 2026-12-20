@@ -1,6 +1,6 @@
 /**
  * Business profile: what a scraped site's business is and sells, so people
- * and AI agents can search the library by kind of business ("design skills
+ * and AI agents can search the library by kind of business ("DESIGN.md files
  * for a dental clinic", "fintech SaaS") rather than only by look.
  *
  * Extracted from the page copy in the same Gemini call as the brand tokens

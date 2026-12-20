@@ -13,7 +13,7 @@ const START_ERROR_MESSAGES: Record<string, string> = {
   // Screenshot uploads.
   invalid_upload: "That upload didn't come through. Pick the screenshot again and retry.",
   image_required: "Pick a screenshot to upload.",
-  brand_name_required: "Give the brand a name so we can title the design skill.",
+  brand_name_required: "Enter the brand name. It becomes the title of the DESIGN.md.",
   unsupported_image_type: "That image type isn't supported. Use a PNG, JPEG or WebP screenshot.",
   image_too_large: "This screenshot is too large to upload. Try a smaller image (under 4 MB).",
   invalid_image:
@@ -23,9 +23,9 @@ const START_ERROR_MESSAGES: Record<string, string> = {
   queue_unavailable: OUR_SIDE,
   generation_failed: OUR_SIDE,
   generation_paused:
-    "Generating new design skills is paused for a little while. You can still browse the library. Please try again later.",
+    "Generation is paused for now. The library is open as usual. Try again later.",
   daily_limit_reached:
-    "UIUXskills has made as many design skills as it can today. Please try again tomorrow — the library is still open to browse.",
+    "We've reached today's generation limit. Try again tomorrow. The library is open as usual.",
 };
 
 /** Message for a non-OK, non-409, non-429 start response. */
@@ -40,15 +40,15 @@ export function startErrorMessage(status: number, code: unknown): string {
 export const NETWORK_ERROR_MESSAGE =
   "We couldn't reach UIUXskills. Check your internet connection and try again.";
 
-/** Copy for a 409: this address already has a design skill or one in progress. */
+/** Copy for a 409: this address already has a DESIGN.md or one in progress. */
 export function existingBundleMessage(reason: unknown): string {
   switch (reason) {
     case 'published':
-      return 'This address already has a design skill in the library. (Other pages of the same site can each have their own.)';
+      return 'This page is already in the library. Other pages on the same site can each have their own DESIGN.md.';
     case 'yours':
-      return 'You already generated a design skill for this address.';
+      return 'You\'ve already generated a DESIGN.md for this address.';
     case 'in_review':
-      return 'A design skill for this address was already made and is waiting for review. It will appear in the library once approved.';
+      return 'A DESIGN.md for this address is waiting for review. It appears in the library once approved.';
     case 'draft_held':
       return "Someone made a private draft for this address without an account in the last week. If it isn't used, you can generate it yourself after a week. Or upload a screenshot of the site now.";
     case 'draft_private':
@@ -56,7 +56,7 @@ export function existingBundleMessage(reason: unknown): string {
     case 'draft_stale_sign_in':
       return "Someone else's old draft is holding this address. Sign in and try again to generate a fresh one.";
     default:
-      return 'A design skill for this address is being generated right now. Check the library again in a few minutes, or upload a screenshot instead.';
+      return 'A DESIGN.md for this address is being generated now. Check the library in a few minutes, or upload a screenshot instead.';
   }
 }
 

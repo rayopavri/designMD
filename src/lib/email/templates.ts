@@ -42,8 +42,8 @@ export function welcomeEmail(input: { displayName: string | null; appUrl: string
 
 export function bundleApprovedEmail(input: { title: string; bundleUrl: string }): RenderedEmail {
   return render(`${input.title} is now in the UIUXskills library`, {
-    preheader: 'An editor reviewed your design skill and published it.',
-    heading: 'Your design skill is published',
+    preheader: 'An editor reviewed your DESIGN.md and published it.',
+    heading: 'Your DESIGN.md is published',
     blocks: [
       {
         kind: 'paragraph',
@@ -51,14 +51,14 @@ export function bundleApprovedEmail(input: { title: string; bundleUrl: string })
       },
     ],
     cta: { label: 'View it in the library', href: input.bundleUrl },
-    footnote: 'You are getting this because you created this design skill on UIUXskills.',
+    footnote: 'You are getting this because you created this DESIGN.md on UIUXskills.',
   });
 }
 
 export function bundleRejectedEmail(input: { title: string; reason: string; accountUrl: string }): RenderedEmail {
   return render(`${input.title} wasn't added to the library`, {
-    preheader: 'An editor reviewed your design skill. Here is why it was not published.',
-    heading: "Your design skill wasn't published",
+    preheader: 'An editor reviewed your DESIGN.md. Here is why it was not published.',
+    heading: "Your DESIGN.md wasn't published",
     blocks: [
       {
         kind: 'paragraph',
@@ -71,7 +71,7 @@ export function bundleRejectedEmail(input: { title: string; reason: string; acco
       },
     ],
     cta: { label: 'Open Your DESIGN.md files', href: input.accountUrl },
-    footnote: 'You are getting this because you created this design skill on UIUXskills.',
+    footnote: 'You are getting this because you created this DESIGN.md on UIUXskills.',
   });
 }
 

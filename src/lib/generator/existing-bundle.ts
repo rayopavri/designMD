@@ -1,5 +1,5 @@
 // What to do when someone asks to generate a website that already has an
-// active design skill. Only one active design skill per website is allowed,
+// active DESIGN.md. Only one active DESIGN.md per website is allowed,
 // so either the old one is freed (archived) or the request is refused with a
 // reason the client turns into plain copy (see existingBundleMessage).
 
@@ -65,7 +65,7 @@ export function decideExistingBundle(
 }
 
 /**
- * Body of the 409 for an existing design skill. Only a published one or the
+ * Body of the 409 for an existing DESIGN.md. Only a published one or the
  * viewer's own gets its link: someone else's private draft or a run in
  * progress must not leak its address.
  */

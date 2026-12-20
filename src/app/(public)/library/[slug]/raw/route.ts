@@ -1,7 +1,7 @@
 /**
  * GET /library/[slug]/raw
  *
- * The clean-markdown summary of a published design skill: a small metadata
+ * The clean-markdown summary of a published DESIGN.md: a small metadata
  * header plus the opening lines of its DESIGN.md. This is
  * the endpoint AI crawlers/agents (and the `text/markdown` alternate on the
  * detail page + llms.txt) point at — plain text, no JS, trivially ingestible
@@ -81,7 +81,7 @@ export async function GET(_req: Request, ctx: RouteContext) {
     status: 200,
     headers: {
       'Content-Type': 'text/markdown; charset=utf-8',
-      // Short edge cache: an unpublished or deleted design skill must stop
+      // Short edge cache: an unpublished or deleted DESIGN.md must stop
       // being served within minutes, not a day.
       'Cache-Control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=300',
     },

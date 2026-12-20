@@ -35,7 +35,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const bundle = await getVisibleBundleBySlug(slug);
-  if (!bundle) return { title: 'Design skill not found' };
+  if (!bundle) return { title: 'DESIGN.md not found' };
 
   const coverage = bundle.coverageScore != null ? `Quality ${bundle.coverageScore}/100.` : null;
   const topTools = bundle.compatibleTools.slice(0, 3).join(', ');
@@ -45,10 +45,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const title = `${bundle.title} Design System`;
   const description = [
-    `${bundle.title} design skill${category}.`,
+    `A DESIGN.md based on ${bundle.sourceDomain ?? bundle.title}${category}.`,
     coverage,
     topTools ? `Works with ${topTools}.` : null,
-    'Drop into Claude, Cursor, or Lovable to ship on-brand UI.',
+    'Give it to Claude, Cursor or Codex before you ask for UI.',
   ]
     .filter(Boolean)
     .join(' ');
@@ -140,7 +140,7 @@ export default async function Page({ params }: Props) {
           {
             '@type': 'ListItem',
             position: 1,
-            name: 'Design Skills',
+            name: 'Library',
             item: 'https://uiuxskills.com/library',
           },
           {
@@ -155,7 +155,7 @@ export default async function Page({ params }: Props) {
         '@type': 'CreativeWork',
         '@id': `https://uiuxskills.com/library/${slug}`,
         name: `${bundle.title} Design System`,
-        description: `Design skill for ${bundle.title}. Brand tokens, color palette, typography, and component specs for Claude, Cursor, and Lovable.`,
+        description: `A DESIGN.md based on ${bundle.sourceDomain ?? bundle.title}: colours, type, spacing and components for Claude, Cursor and Codex. Not an official ${bundle.title} file.`,
         url: `https://uiuxskills.com/library/${slug}`,
         encodingFormat: 'text/markdown',
         // The full spec needs a free account; tell Google which part of the

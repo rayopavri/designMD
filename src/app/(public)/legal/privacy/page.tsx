@@ -15,10 +15,10 @@ import { BORDER_SOFT, INK, MUTED, MONO, SUB } from "@/lib/ui-data/tokens";
 
 const THIRD_PARTIES = [
   { name: "Firebase Auth", role: "Authentication — stores your email and auth tokens." },
-  { name: "Supabase / Postgres", role: "Database — stores design skills, accounts, and usage data." },
+  { name: "Supabase / Postgres", role: "Database — stores DESIGN.md files, accounts, and usage data." },
   { name: "Upstash Redis", role: "Rate limiting — transiently stores IP addresses to enforce request limits." },
   { name: "Vercel", role: "Hosting and edge delivery — processes all requests." },
-  { name: "Anthropic Claude API", role: "AI processing — submitted URLs and their scraped content are sent to generate design skills." },
+  { name: "Anthropic Claude API", role: "AI processing — submitted URLs and their scraped content are sent to generate DESIGN.md files." },
   { name: "Google Gemini API", role: "AI processing — same as above; used in the generation pipeline." },
   { name: "Firecrawl", role: "Web scraping — submitted URLs are crawled to extract content for generation." },
 ];
@@ -48,7 +48,7 @@ export default function PrivacyPage() {
             What we collect
           </h2>
           <p className="mt-3 max-w-[58ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
-            We collect your email address when you sign in, URLs you submit for design skill generation,
+            We collect your email address when you sign in, URLs you submit for DESIGN.md generation,
             and basic usage data (pages visited, actions taken). We do not sell your data.
           </p>
         </div>
@@ -60,8 +60,8 @@ export default function PrivacyPage() {
             How we use it
           </h2>
           <p className="mt-3 max-w-[58ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
-            Your email is used to authenticate you and associate generated design skills with your account.
-            Submitted URLs are processed through our AI pipeline to produce design skills.
+            Your email is used to authenticate you and associate generated DESIGN.md files with your account.
+            Submitted URLs are processed through our AI pipeline to produce DESIGN.md files.
             Usage data helps us improve the service.
           </p>
         </div>
@@ -101,11 +101,11 @@ export default function PrivacyPage() {
           <p className="mt-3 max-w-[58ch] text-[14px] leading-[1.7]" style={{ color: SUB }}>
             Account data is retained until you delete your account, which you can do yourself from your
             Account page. Deleting it removes your account, private drafts, favorites and votes.
-            Design skills you published stay in the library, without your name. Records of
+            DESIGN.md files you published stay in the library, without your name. Records of
             individual generation runs are deleted automatically after 90 days. A screenshot you
-            upload is kept with the design skill made from it so the skill can be regenerated: the
+            upload is kept with the DESIGN.md made from it so it can be regenerated: the
             original stays private, a resized copy is shown as the skill&apos;s preview, and both are
-            deleted when the design skill is deleted.
+            deleted when the DESIGN.md is deleted.
           </p>
         </div>
       </section>

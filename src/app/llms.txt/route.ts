@@ -3,7 +3,7 @@
  *
  * The emerging llms.txt convention (https://llmstxt.org): a plain-text,
  * markdown-formatted map of the site for LLMs and AI crawlers. Lists every
- * published design skill and links each to its clean-markdown representation
+ * published DESIGN.md and links each to its clean-markdown representation
  * (/library/[slug]/raw), so an agent can discover and ingest the whole library
  * without executing JavaScript.
  */
@@ -36,26 +36,26 @@ export async function GET() {
   const doc = [
     '# UIUXskills',
     '',
-    '> Design skills paired with companion Claude prompts. Each design skill is a DESIGN.md spec plus a companion system prompt that makes AI coding tools (Claude, Cursor, Lovable, Figma Make) generate on-brand UI for a specific brand or design system.',
+    '> DESIGN.md files for over 250 websites, each with a companion prompt. A DESIGN.md records a site\'s colours, type, spacing and components as rules AI coding tools (Claude, Cursor, Codex, Lovable, Figma Make) can follow. Entries are reconstructions based on public websites, not official brand files.',
     '',
-    'Browse a searchable library of design skills, or generate a new one from any URL. Every skill has a clean-markdown summary — append `/raw` to any library URL (already done in the links below). It holds the metadata and the opening of the DESIGN.md; the full spec and companion prompt need a free account on the site.',
+    'Browse a searchable library of DESIGN.md files, or generate a new one from a URL. Every entry has a clean-markdown summary — append `/raw` to any library URL (already done in the links below). It holds the metadata and the opening of the DESIGN.md; the full spec and companion prompt need a free account on the site.',
     '',
     '## Find a design by kind of business',
     '',
-    'Each skill notes the business behind it (in brackets below, and in full on its /raw page). To list skills for one kind of business, call the search API:',
+    'Each entry notes the business behind it (in brackets below, and in full on its /raw page). To list entries for one kind of business, call the search API:',
     '',
     `- \`${BASE}/api/search?type=<type>\` — types: ${BUSINESS_TYPES.join(', ')}`,
     `- \`${BASE}/api/search?industry=<industry>\` — industries: ${INDUSTRIES.join(', ')}`,
     `- Add \`q=<words>\` to search text as well, e.g. \`${BASE}/api/search?q=booking&industry=health-wellness\`. Results are JSON: slug, title, description, businessType, industry, niche.`,
     '',
-    '## Design skills',
+    '## DESIGN.md files',
     '',
-    ...(skillLines.length > 0 ? skillLines : ['- (No published design skills yet.)']),
+    ...(skillLines.length > 0 ? skillLines : ['- (Nothing published yet.)']),
     '',
     '## Site',
     '',
-    `- [Design skill library](${BASE}/library): browse and search every design skill`,
-    `- [Generate a design skill](${BASE}/generate): create a new one from any URL`,
+    `- [Library](${BASE}/library): browse and search every DESIGN.md`,
+    `- [Generate a DESIGN.md](${BASE}/generate): create a new one from a URL`,
     `- [Attribution & licensing](${BASE}/legal/attribution): how sources are credited`,
     '',
   ].join('\n');

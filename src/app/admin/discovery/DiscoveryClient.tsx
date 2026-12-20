@@ -334,7 +334,7 @@ export function DiscoveryClient({
                 {row.bundle ? (
                   <p className="mt-1 text-[12px]">
                     <Link href={`/library/${row.bundle.slug}`} className="hover:underline" style={{ color: VIOLET }}>
-                      Open the design skill ({row.bundle.status === "personal" ? "draft" : row.bundle.status})
+                      Open the DESIGN.md ({row.bundle.status === "personal" ? "draft" : row.bundle.status})
                     </Link>
                   </p>
                 ) : row.status === "approved" ? (

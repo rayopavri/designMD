@@ -27,7 +27,7 @@ function Account() {
           Hello, {user.displayName}.
         </h1>
         <p className="text-[14px] leading-[1.6]" style={{ color: SUB }}>
-          Your sign-in details are below. Design skills you generated are in{" "}
+          Your sign-in details are below. DESIGN.md files you generated are in{" "}
           <Link href="/account/bundles" className="underline underline-offset-2" style={{ color: INK }}>
             Your DESIGN.md files
           </Link>
@@ -100,7 +100,7 @@ function DeleteAccount() {
         Delete account
       </h2>
       <p className="mt-2 text-[13px] leading-[1.6]" style={{ color: SUB }}>
-        This removes your account, your private drafts, your favorites and your votes. Design skills
+        This removes your account, your private drafts, your favorites and your votes. DESIGN.md files
         already published in the library stay there, without your name. This can&apos;t be undone.
       </p>
       {!open ? (

@@ -47,7 +47,7 @@ export async function POST(_req: NextRequest, ctx: RouteContext) {
   // A run still writing to it would hit a missing row: stop it first.
   if ((await bundlesWithLiveRun([bundle.id])).size > 0) {
     return NextResponse.json(
-      { error: 'in_progress', message: 'A run is still updating this design skill. Try again when it ends.' },
+      { error: 'in_progress', message: 'A run is still updating this DESIGN.md. Try again when it ends.' },
       { status: 409 },
     );
   }

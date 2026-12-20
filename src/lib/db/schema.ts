@@ -236,7 +236,7 @@ export const bundles = pgTable(
     // shown as the detail-page hero. Populated by the capture-screenshot worker
     // (new generations) and scripts/backfill-screenshots.ts (existing bundles).
     previewImageUrl: text('preview_image_url'),
-    // Upload-mode design skills: object path of the original uploaded image in
+    // Upload-mode DESIGN.md files: object path of the original uploaded image in
     // the private `bundle-sources` bucket, kept so the skill can be re-run.
     // Deleted with the skill (deleteScreenshots).
     sourceImagePath: text('source_image_path'),

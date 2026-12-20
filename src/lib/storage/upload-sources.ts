@@ -1,5 +1,5 @@
 /**
- * Original images behind upload-mode design skills, kept in the PRIVATE
+ * Original images behind upload-mode DESIGN.md files, kept in the PRIVATE
  * `bundle-sources` bucket so an editor can re-run the skill later. Only the
  * service role can read them (no public URL). One object per skill, keyed by
  * bundle id; a re-run overwrites it and deleting the skill removes it.

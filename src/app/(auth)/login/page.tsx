@@ -36,9 +36,9 @@ function Login() {
           <ul className="hidden lg:block space-y-4 text-[15px] leading-[1.6]" style={{ color: SUB }}>
             <li>
               <span className="font-medium" style={{ color: INK }}>Browsing is open.</span>{" "}
-              Every design skill and its token preview is free to look through, no account needed.{" "}
+              Every DESIGN.md in the library, with its token preview, is free to browse without an account.{" "}
               <Link href="/library" className="underline underline-offset-4" style={{ color: INK }}>
-                Browse design skills
+                Browse the library
               </Link>
             </li>
             <li>

@@ -1,12 +1,12 @@
 /**
  * POST /api/me/bundles/[id]/actions
  *
- * Owner-only controls for a design skill the signed-in user generated.
+ * Owner-only controls for a DESIGN.md the signed-in user generated.
  * Body: { action: 'delete' | 'unpublish' | 'regenerate' | 'submit' | 'withdraw' }
  *
  *   - delete: archives it. It leaves the library and the owner's list, and the
  *     website can be generated again.
- *   - unpublish: takes a published design skill out of the library; it stays
+ *   - unpublish: takes a published DESIGN.md out of the library; it stays
  *     as the owner's private draft, at a new unguessable address.
  *   - submit: sends a private draft to the editors' review queue, if it
  *     clears the quality bar (checkSubmitQuality). Nothing is submitted
@@ -68,7 +68,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
 
   const { id } = await ctx.params;
   if (!UUID_RE.test(id)) {
-    return NextResponse.json({ error: 'not_found', message: 'Design skill not found.' }, { status: 404 });
+    return NextResponse.json({ error: 'not_found', message: 'DESIGN.md not found.' }, { status: 404 });
   }
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
@@ -92,7 +92,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
     .where(and(eq(bundles.id, id), eq(bundles.createdBy, user.id)))
     .limit(1);
   if (!bundle) {
-    return NextResponse.json({ error: 'not_found', message: 'Design skill not found.' }, { status: 404 });
+    return NextResponse.json({ error: 'not_found', message: 'DESIGN.md not found.' }, { status: 404 });
   }
 
   const canRegenerate = Boolean(bundle.sourceUrl && !bundle.sourceUrl.startsWith('upload://'));
@@ -101,17 +101,17 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
     return NextResponse.json({ error: 'not_allowed', message: check.message }, { status: check.httpStatus });
   }
 
-  // A run still writing this design skill (its first run or a re-run) blocks
+  // A run still writing this DESIGN.md (its first run or a re-run) blocks
   // anything that would clash with it: a second paid run, deleting it under
   // the run, or submitting a half-written version.
   if (action === 'regenerate' || action === 'delete' || action === 'submit') {
     const live = await activeRunForBundle(bundle.id);
     if (live) {
       const message = live.isFirstRun
-        ? 'This design skill is still being written. Try again once it has finished.'
+        ? 'This DESIGN.md is still being written. Try again once it has finished.'
         : action === 'regenerate'
-          ? 'This design skill is already being re-run. Check back in a few minutes.'
-          : 'A re-run is still updating this design skill. Try again once it finishes.';
+          ? 'This DESIGN.md is already being re-run. Check back in a few minutes.'
+          : 'A re-run is still updating this DESIGN.md. Try again once it finishes.';
       return NextResponse.json({ error: 'in_progress', message }, { status: 409 });
     }
   }
@@ -143,7 +143,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
       .returning({ id: bundles.id });
     if (updated.length === 0) {
       return NextResponse.json(
-        { error: 'conflict', message: 'This design skill just changed. Refresh and try again.' },
+        { error: 'conflict', message: 'This DESIGN.md just changed. Refresh and try again.' },
         { status: 409 },
       );
     }
@@ -168,7 +168,7 @@ async function handleAction(req: NextRequest, ctx: RouteContext): Promise<Respon
       .returning({ id: bundles.id, slug: bundles.slug });
     if (updated.length === 0) {
       return NextResponse.json(
-        { error: 'conflict', message: 'This design skill just changed. Refresh and try again.' },
+        { error: 'conflict', message: 'This DESIGN.md just changed. Refresh and try again.' },
         { status: 409 },
       );
     }

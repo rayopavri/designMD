@@ -1,5 +1,5 @@
 /**
- * Drops the cached pages of one design skill so a finished run (or re-run,
+ * Drops the cached pages of one DESIGN.md so a finished run (or re-run,
  * or companion prompt) shows up at once instead of after the page cache
  * expires. Best-effort: a failure only means the old page shows a bit longer.
  */
@@ -18,7 +18,7 @@ export async function revalidateBundlePages(bundleId: string): Promise<void> {
       .where(eq(bundles.id, bundleId))
       .limit(1);
     if (!row) return;
-    // A published design skill also shows in the library listing, the home
+    // A published DESIGN.md also shows in the library listing, the home
     // page and search (e.g. after a bulk-upload auto-publish or a re-run).
     if (row.status === 'published') {
       refreshAfterBundleChange([row.slug]);
@@ -32,10 +32,10 @@ export async function revalidateBundlePages(bundleId: string): Promise<void> {
 }
 
 /**
- * After an editor or owner changes a design skill's status or content: drop
+ * After an editor or owner changes a DESIGN.md's status or content: drop
  * its cached pages (every slug it had, e.g. before and after publish), the
  * library listing and the home page, and the search index. Without this an
- * archived or deleted design skill stayed visible at its address for up to
+ * archived or deleted DESIGN.md stayed visible at its address for up to
  * 5 minutes, and its raw DESIGN.md for up to an hour.
  */
 export function refreshAfterBundleChange(slugs: Array<string | null | undefined>): void {

@@ -37,7 +37,7 @@ function BundleDetail({ initialItem }: { initialItem?: BundleItem | null }) {
     return (
       <div className="mx-auto max-w-3xl px-6 lg:px-8 py-32 text-center">
         <h1 className="text-[28px] font-medium" style={{ color: SUB }}>
-          Fetching design skill…
+          Loading…
         </h1>
       </div>
     );
@@ -48,14 +48,14 @@ function BundleDetail({ initialItem }: { initialItem?: BundleItem | null }) {
       <div className="mx-auto max-w-3xl px-6 lg:px-8 py-32 text-center">
         <h1 className="text-[28px] font-medium">Something went wrong.</h1>
         <p className="mt-3 text-[13.5px]" style={{ color: SUB }}>
-          We couldn&apos;t load this design skill just now. Refresh the page in a minute to try again.
+          We couldn&apos;t load this DESIGN.md just now. Refresh the page in a minute to try again.
         </p>
         <Link
           href="/library"
           className="mt-6 inline-flex items-center gap-1.5 text-[13px]"
           style={{ color: VIOLET }}
         >
-          Back to design skills
+          Back to the library
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -71,7 +71,7 @@ function BundleDetail({ initialItem }: { initialItem?: BundleItem | null }) {
           className="mt-6 inline-flex items-center gap-1.5 text-[13px]"
           style={{ color: VIOLET }}
         >
-          Back to design skills
+          Back to the library
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -114,12 +114,12 @@ function BundleView({ item }: { item: BundleItem }) {
   useEffect(() => {
     if (!showInstall || !gated || authLoading || user || promptedInstallRef.current) return;
     promptedInstallRef.current = true;
-    promptSignIn("Sign in free to get the install steps and files for this design skill.");
+    promptSignIn("Sign in free to get the setup steps and files for this DESIGN.md.");
   }, [showInstall, gated, authLoading, user]);
 
   function onUse() {
     if (gated && !user) {
-      promptSignIn("Sign in free to use this design skill in your AI tool.");
+      promptSignIn("Sign in free to use this DESIGN.md in your AI tool.");
       return;
     }
     setShowInstall(true);
@@ -277,7 +277,7 @@ function Breadcrumb({ item }: { item: BundleItem }) {
         style={{ color: MUTED }}
       >
         <Link href="/library" className="shrink-0 whitespace-nowrap" style={{ color: SUB }}>
-          Design skills
+          Library
         </Link>
         <ChevronRight aria-hidden className="h-3 w-3 shrink-0" />
         <span aria-current="page" className="min-w-0 wrap-anywhere" style={{ color: INK }}>

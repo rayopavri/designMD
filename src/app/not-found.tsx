@@ -23,7 +23,7 @@ export default function NotFound() {
         That page isn&apos;t in the library
       </h1>
       <p className="mt-5 text-[14px]" style={{ color: SUB }}>
-        It may have been renamed or taken down. Search for it, or browse every design skill.
+        It may have been renamed or taken down. Search for it, or browse the library.
       </p>
 
       <form
@@ -57,7 +57,7 @@ export default function NotFound() {
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
         <Link href="/library" className="inline-flex items-center gap-1.5" style={{ color: VIOLET }}>
-          Back to design skills
+          Back to the library
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
         <Link href="/generate" className="inline-flex items-center gap-1.5" style={{ color: SUB }}>

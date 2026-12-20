@@ -1,5 +1,5 @@
 /**
- * Starts an editor re-run of one design skill: the shared steps behind the
+ * Starts an editor re-run of one DESIGN.md: the shared steps behind the
  * single re-run and bulk re-run admin routes, so the two can't drift apart.
  *
  *   1. Refuse bundles with neither a scrapeable source URL nor a kept

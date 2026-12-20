@@ -7,7 +7,7 @@
  *   - their private drafts (personal / pending_review / rejected / flagged)
  *     are permanently deleted (hardDeleteBundlesIn); the caller removes their
  *     stored screenshots and refreshes their pages once this commits;
- *   - their published design skills stay in the library, without their name
+ *   - their published DESIGN.md files stay in the library, without their name
  *     (created_by cleared) — they are public contributions;
  *   - votes, generation jobs, verification applications and bans: deleted;
  *   - favorites: deleted by the existing ON DELETE CASCADE;
@@ -37,14 +37,14 @@ const PRIVATE_STATUSES = ['personal', 'pending_review', 'rejected', 'flagged'] a
 export interface DeletedAccountData {
   /** Private drafts removed: for screenshot clean-up and page refresh. */
   deletedDrafts: DeletedBundle[];
-  /** Published design skills kept without a name: their pages show the change. */
+  /** Published DESIGN.md files kept without a name: their pages show the change. */
   anonymisedSlugs: string[];
 }
 
 export async function deleteAccountData(userId: string): Promise<DeletedAccountData> {
   return db.transaction(async (tx) => {
     const now = new Date();
-    // Their own design skills: private ones are deleted, public ones stay.
+    // Their own DESIGN.md files: private ones are deleted, public ones stay.
     const drafts = await tx
       .select({ id: bundles.id })
       .from(bundles)

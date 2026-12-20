@@ -537,7 +537,7 @@ export async function listUserBundles(userId: string): Promise<UserBundleListIte
     })
     .from(bundles)
     .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))
-    // Deleted (archived) design skills drop out of the owner's list.
+    // Deleted (archived) DESIGN.md files drop out of the owner's list.
     .where(and(eq(bundles.createdBy, userId), ne(bundles.status, 'archived')))
     .orderBy(desc(bundles.updatedAt), desc(bundles.createdAt));
   return rows as UserBundleListItem[];
