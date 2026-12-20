@@ -104,8 +104,13 @@ function RotatingBrand() {
       // clip-path, not overflow:hidden: an overflow-clipped inline box takes its
       // baseline from its bottom edge and would drop the word below the line.
       // Clips only vertically; the sides stay open while the width eases.
+      // At leading 1.02 the line above's descenders reach ~0.1em into this box
+      // and this word's ascenders start ~0.115em down, so the top edge sits at
+      // 0.1em: the leaving word never crosses into the line above (it did on
+      // phones, where "design" sits right above). The bottom is open by 0.12em
+      // so descenders (Spotify, Stripe) aren't cut.
       style={{
-        clipPath: "inset(-0.05em -1em 0 -1em)",
+        clipPath: "inset(0.1em -1em -0.12em -1em)",
         width: widths ? `${widths[index]}em` : undefined,
         // Width eases once the old word has left, so the line never jumps.
         transition: easeWidth && !reduceMotion ? `width 320ms cubic-bezier(${ARRIVE.join(",")}) ${EXIT_S * 1000}ms` : "none",
