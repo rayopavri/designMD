@@ -8,13 +8,18 @@ const DIAGNOSTIC_ERROR_TYPES = new Set([
   'Error',
   'FetchError',
   'PostgresError',
+  // QStash SDK errors. The names are fixed by the SDK; the daily one means
+  // the plan's message quota is spent and every dispatch fails until reset.
+  'QstashDailyRatelimitError',
+  'QstashError',
+  'QstashRatelimitError',
   'TimeoutError',
   'TypeError',
   'ZodError',
 ]);
 
-const SAFE_DETAIL_PATTERN = /^(?:diagnostic|generation)_error type=(?:AbortError|Error|FetchError|PostgresError|TimeoutError|TypeError|ZodError|non_error_throw)$/;
-const SAFE_GENERATION_DETAIL_PATTERN = /^generation_error type=(?:AbortError|Error|FetchError|PostgresError|TimeoutError|TypeError|ZodError|non_error_throw)$/;
+const SAFE_DETAIL_PATTERN = /^(?:diagnostic|generation)_error type=(?:AbortError|Error|FetchError|PostgresError|QstashDailyRatelimitError|QstashError|QstashRatelimitError|TimeoutError|TypeError|ZodError|non_error_throw)$/;
+const SAFE_GENERATION_DETAIL_PATTERN = /^generation_error type=(?:AbortError|Error|FetchError|PostgresError|QstashDailyRatelimitError|QstashError|QstashRatelimitError|TimeoutError|TypeError|ZodError|non_error_throw)$/;
 const DIAGNOSTIC_UNSAFE_CHARACTER = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 const DIAGNOSTIC_UNSAFE_CHARACTERS = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
 

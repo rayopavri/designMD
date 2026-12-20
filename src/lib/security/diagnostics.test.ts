@@ -4,6 +4,7 @@ import {
   safeDiagnosticErrorDetail,
   safeDiagnosticErrorDetailWithCode,
   safeDiagnosticUrl,
+  safeGenerationErrorDetail,
   safePersistedGenerationErrorDetail,
   safePerfDiagnosticValue,
 } from './diagnostics';
@@ -19,6 +20,17 @@ describe('diagnostic redaction', () => {
 
     assert.equal(detail, 'diagnostic_error type=TypeError');
     assert.doesNotMatch(detail, /prompt|authorization|token|secret|private\.example|api\.example/i);
+  });
+
+  it('names a QStash daily quota failure without its message', () => {
+    const err = new Error(`Exceeded daily rate limit. ${providerPayload}`);
+    err.name = 'QstashDailyRatelimitError';
+    const detail = safeGenerationErrorDetail(err);
+
+    assert.equal(detail, 'generation_error type=QstashDailyRatelimitError');
+    assert.doesNotMatch(detail, /prompt|authorization|token/i);
+    // Persisted job errors in this form survive admin redaction.
+    assert.equal(safePersistedGenerationErrorDetail(detail), detail);
   });
 
   it('keeps a namespaced provider error code but drops anything else in that field', () => {
