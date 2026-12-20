@@ -11,7 +11,7 @@ describe('checkOwnerAction', () => {
     assert.equal(checkOwnerAction('delete', 'archived', true).ok, false);
   });
 
-  it('only unpublishes published design skills', () => {
+  it('only unpublishes published DESIGN.md files', () => {
     assert.deepEqual(checkOwnerAction('unpublish', 'published', true), { ok: true });
     assert.equal(checkOwnerAction('unpublish', 'personal', true).ok, false);
   });

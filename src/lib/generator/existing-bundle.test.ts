@@ -40,7 +40,7 @@ describe('decideExistingBundle', () => {
     assert.deepEqual(d, { kind: 'block', reason: 'in_progress' });
   });
 
-  it('never frees a published design skill', () => {
+  it('never frees a published DESIGN.md', () => {
     const d = decideExistingBundle(facts({ status: 'published', updatedAt: ago(STALE_DRAFT_AGE_MS * 10) }), 'me', NOW);
     assert.deepEqual(d, { kind: 'block', reason: 'published' });
   });
@@ -96,7 +96,7 @@ describe('existingBundleBody (each 409 reason)', () => {
     'draft_stale_sign_in',
   ];
 
-  it('links only to a published design skill or your own', () => {
+  it('links only to a published DESIGN.md or your own', () => {
     for (const reason of ALL) {
       const body = existingBundleBody(reason, 'acme');
       assert.equal(body.reason, reason);

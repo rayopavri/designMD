@@ -72,7 +72,7 @@ export async function GET(_req: Request, ctx: RouteContext) {
       '',
     );
   } else {
-    sections.push('_The DESIGN.md for this skill is still being generated._', '');
+    sections.push('_This DESIGN.md is still being generated._', '');
   }
 
   const body = sections.join('\n');

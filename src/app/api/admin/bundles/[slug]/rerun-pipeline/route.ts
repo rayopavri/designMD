@@ -77,7 +77,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
         return NextResponse.json(
           {
             error:
-              'Nothing to re-run from: no source URL, and this skill was made from an upload before uploaded images were kept.',
+              'Nothing to re-run from: no source URL, and this DESIGN.md was made from an upload before uploaded images were kept.',
           },
           { status: 409 },
         );

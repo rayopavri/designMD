@@ -173,7 +173,7 @@ export function UsersDashboard({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, email, skill or domain"
+            placeholder="Search name, email, DESIGN.md or domain"
             className="flex-1 bg-transparent outline-none text-[13px]"
             style={{ color: INK }}
             aria-label="Search users"
