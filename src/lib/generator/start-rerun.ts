@@ -63,6 +63,12 @@ export async function startRerun(opts: {
   await supersedeDeadRuns(bundle.id, 'Superseded by manual re-run: no progress within the run lease.');
 
   const hash = upload ? createHash('sha256').update(Buffer.from(upload.imageBase64, 'base64')).digest('hex') : null;
+  // The run lease counts from updated_at (warm-db's lost-dispatch watchdog,
+  // activeRunForBundle, supersedeDeadRuns). A delayed job can't start before
+  // its delay, so its lease starts then too. Without this, bulk re-runs
+  // queued more than the lease apart were failed as "dispatch lost" before
+  // QStash delivered them.
+  const updatedAt = scheduledStart(opts.delaySeconds);
   const [job] = await db
     .insert(generationJobs)
     .values(
@@ -79,6 +85,7 @@ export async function startRerun(opts: {
             userId: opts.editorId,
             targetBundleId: bundle.id,
             autoPublish: false,
+            updatedAt,
           }
         : {
             url: bundle.sourceUrl!,
@@ -88,6 +95,7 @@ export async function startRerun(opts: {
             userId: opts.editorId,
             targetBundleId: bundle.id,
             autoPublish: false,
+            updatedAt,
           },
     )
     .returning({ id: generationJobs.id });
@@ -105,4 +113,9 @@ export async function startRerun(opts: {
     return { ok: false, reason: 'queue_failed' };
   }
   return { ok: true, jobId: job.id };
+}
+
+/** When a job enqueued with this QStash delay can first start. */
+export function scheduledStart(delaySeconds: number | undefined, now: number = Date.now()): Date {
+  return new Date(now + Math.max(0, delaySeconds ?? 0) * 1000);
 }
