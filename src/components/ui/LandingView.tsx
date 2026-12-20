@@ -44,7 +44,7 @@ export function LandingView({
             aria-label="Breadcrumb"
           >
             <Link href="/library" style={{ color: SUB }}>
-              Design skills
+              Library
             </Link>
             <span>/</span>
             <span style={{ color: INK }}>{kicker}</span>

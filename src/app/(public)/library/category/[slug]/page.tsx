@@ -73,7 +73,7 @@ export default async function CategoryLandingPage({ params }: Props) {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Design Skills', item: `${BASE}/library` },
+          { '@type': 'ListItem', position: 1, name: 'Library', item: `${BASE}/library` },
           {
             '@type': 'ListItem',
             position: 2,

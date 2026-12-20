@@ -277,7 +277,7 @@ function Breadcrumb({ item }: { item: BundleItem }) {
         style={{ color: MUTED }}
       >
         <Link href="/library" className="shrink-0 whitespace-nowrap" style={{ color: SUB }}>
-          Design skills
+          Library
         </Link>
         <ChevronRight aria-hidden className="h-3 w-3 shrink-0" />
         <span aria-current="page" className="min-w-0 wrap-anywhere" style={{ color: INK }}>

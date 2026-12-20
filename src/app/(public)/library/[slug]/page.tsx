@@ -140,7 +140,7 @@ export default async function Page({ params }: Props) {
           {
             '@type': 'ListItem',
             position: 1,
-            name: 'Design Skills',
+            name: 'Library',
             item: 'https://uiuxskills.com/library',
           },
           {
