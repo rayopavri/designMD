@@ -4,8 +4,7 @@ import { useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Command, CornerDownLeft, Loader2, Search, X } from "lucide-react";
-import { BG_SOFT_HEADER } from "@/lib/ui-data/constants";
-import { BORDER, HOVER_ROW, INK, MONO, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
+import { BG, BORDER, HOVER_ROW, INK, MONO, MUTED, SUB, SURFACE, VIOLET } from "@/lib/ui-data/tokens";
 import { useSearchHits, type SearchHit } from "@/hooks/useSearchHits";
 
 const MIN_CHARS = 2;
@@ -382,7 +381,7 @@ export function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: (
         className="absolute inset-0"
         style={{ background: "rgba(4, 4, 6, 0.78)", backdropFilter: "blur(6px)" }}
       />
-      <div className="absolute inset-x-0 top-0 border-b p-3" style={{ background: BG_SOFT_HEADER, borderColor: BORDER }}>
+      <div className="absolute inset-x-0 top-0 border-b p-3" style={{ background: BG, borderColor: BORDER }}>
         <div className="mx-auto max-w-6xl">
           <SearchCore variant="sheet" inputRef={inputRef} onAfterNavigate={onClose} onRequestClose={onClose} />
         </div>

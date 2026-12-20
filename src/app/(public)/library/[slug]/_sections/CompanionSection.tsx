@@ -244,8 +244,12 @@ function GatedFile({
         }
       >
         <div
-          className="gated-content rounded-xl border px-6 py-5 text-center max-w-sm"
-          style={{ borderColor: BORDER, background: SURFACE_2 }}
+          className={
+            kind === "design.md" && bundle.designMd
+              ? "gated-content rounded-xl border px-6 py-5 text-center max-w-sm"
+              : "gated-content text-center max-w-sm"
+          }
+          style={kind === "design.md" && bundle.designMd ? { borderColor: BORDER, background: SURFACE_2 } : undefined}
         >
           <div className="text-[14px] font-medium" style={{ color: INK }}>
             {signedIn ? "Loading the full files…" : "Free with an account"}

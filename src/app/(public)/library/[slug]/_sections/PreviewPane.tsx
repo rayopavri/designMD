@@ -248,7 +248,9 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
                 const displayPx = Math.min(rawPx, 44);
                 const sampleText = t!.name.replace(/-/g, ' ');
                 return (
-                  <div key={t!.name} className="flex items-baseline gap-3 overflow-hidden">
+                  // On a phone the sample takes its own line under the name
+                  // and size, so it isn't cut to "Dis…".
+                  <div key={t!.name} className="flex flex-wrap sm:flex-nowrap items-baseline gap-x-3 gap-y-1 overflow-hidden">
                     <span
                       className="shrink-0 text-[12px] w-20 font-medium"
                       style={{ color: mutedText }}
@@ -256,11 +258,10 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
                       {t!.name}
                     </span>
                     <span
-                      className="truncate leading-tight"
+                      className="order-last basis-full sm:order-none sm:basis-auto truncate leading-tight"
                       style={{
                         fontFamily: fontFamilyWithFallback(t!.fontFamily),
-                        // Shrinks with a phone's width so the sample isn't cut to "Dis…".
-                        fontSize: `min(${displayPx}px, 7.5vw)`,
+                        fontSize: `min(${displayPx}px, 9vw)`,
                         fontWeight: t!.fontWeight ?? 400,
                         letterSpacing: t!.letterSpacing ?? undefined,
                         color: textColor,
