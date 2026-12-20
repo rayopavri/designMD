@@ -104,7 +104,7 @@ export default function PrivacyPage() {
             DESIGN.md files you published stay in the library, without your name. Records of
             individual generation runs are deleted automatically after 90 days. A screenshot you
             upload is kept with the DESIGN.md made from it so it can be regenerated: the
-            original stays private, a resized copy is shown as the skill&apos;s preview, and both are
+            original stays private, a resized copy is shown as the DESIGN.md&apos;s preview, and both are
             deleted when the DESIGN.md is deleted.
           </p>
         </div>
