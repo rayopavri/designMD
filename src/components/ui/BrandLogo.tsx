@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = {
   /** Preferred logo URL (e.g. extracted apple-touch-icon). May be empty/null. */
@@ -25,6 +25,16 @@ export function BrandLogo({ src, fallbackDomain, alt = "", size = DEFAULT_SIZE }
   const initial: "primary" | "fallback" | "hidden" =
     src ? "primary" : fallbackDomain ? "fallback" : "hidden";
   const [stage, setStage] = useState<"primary" | "fallback" | "hidden">(initial);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const fail = () => setStage((prev) => (prev === "primary" && fallbackDomain ? "fallback" : "hidden"));
+
+  // A server-rendered <img> can fail before React hydrates, and then onError
+  // never fires and the broken-image icon stays. Check once it is mounted.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) fail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
 
   if (stage === "hidden") return null;
 
@@ -39,6 +49,7 @@ export function BrandLogo({ src, fallbackDomain, alt = "", size = DEFAULT_SIZE }
 
   return (
     <img
+      ref={imgRef}
       src={url}
       alt={alt}
       width={size}
@@ -46,9 +57,7 @@ export function BrandLogo({ src, fallbackDomain, alt = "", size = DEFAULT_SIZE }
       style={{ width: size, height: size }}
       className="rounded shrink-0 object-contain"
       loading="lazy"
-      onError={() => {
-        setStage((prev) => (prev === "primary" && fallbackDomain ? "fallback" : "hidden"));
-      }}
+      onError={fail}
     />
   );
 }

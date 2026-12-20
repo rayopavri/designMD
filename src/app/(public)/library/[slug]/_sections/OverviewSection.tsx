@@ -88,7 +88,9 @@ function BusinessNote({ profile }: { profile: BusinessProfile }) {
 
 function AccessibilityNote({ notes }: { notes: string }) {
   const lines = notes.split("\n").map((l) => l.trim()).filter(Boolean);
-  const [summary, ...rest] = lines;
+  const [stored, ...rest] = lines;
+  // Notes written before the grammar fix say "1 color combination don't meet".
+  const summary = stored?.replace(/^1 color combination don't meet/, "1 color combination doesn't meet");
   return (
     <div className="rounded-xl border p-5" style={{ borderColor: BORDER, background: SURFACE }}>
       <div

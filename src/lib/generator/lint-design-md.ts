@@ -112,7 +112,7 @@ export async function lintDesignMd(content: string): Promise<LintSummary> {
 export function renderAccessibilityAdvisory(s: LintSummary): string | null {
   if (s.contrastFailures.length === 0) return null;
   const count = s.contrastFailures.length;
-  const head = `${count} color combination${count === 1 ? '' : 's'} don't meet WCAG AA. Verify before shipping.`;
+  const head = `${count} color combination${count === 1 ? " doesn't" : "s don't"} meet WCAG AA. Verify before shipping.`;
   const pairs = s.contrastFailures.map((cf) => `${cf.componentPath}: ${cf.message}`);
   return [head, ...pairs].join('\n');
 }

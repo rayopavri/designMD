@@ -227,15 +227,21 @@ function GatedFile({
             title={`${bundle.name.toLowerCase()} / design.md`}
             language="yaml"
             source={bundle.designMd}
-            onCopyOverride={() => promptSignIn(intent)}
+            locked
           />
         </div>
-      ) : (
-        <div className="h-64 rounded-xl border" style={{ borderColor: BORDER, background: SURFACE }} />
-      )}
+      ) : null}
       <div
-        className="absolute inset-x-0 bottom-0 h-[70%] rounded-b-xl flex items-end justify-center pb-8"
-        style={{ background: `linear-gradient(to bottom, transparent, ${SURFACE} 55%)` }}
+        className={
+          kind === "design.md" && bundle.designMd
+            ? "absolute inset-x-0 bottom-0 h-[70%] rounded-b-xl flex items-end justify-center pb-8"
+            : "rounded-xl border flex items-center justify-center px-6 py-12"
+        }
+        style={
+          kind === "design.md" && bundle.designMd
+            ? { background: `linear-gradient(to bottom, transparent, ${SURFACE} 55%)` }
+            : { borderColor: BORDER, background: SURFACE }
+        }
       >
         <div
           className="gated-content rounded-xl border px-6 py-5 text-center max-w-sm"

@@ -233,6 +233,9 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
 
   return (
     <div ref={rootRef} className="relative w-full">
+      {/* The icons sit on the input's own box: centred on the root, they slid
+          down into the results once the sheet's list opened below the input. */}
+      <div className="relative">
       <Search
         className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
         style={{ color: MUTED }}
@@ -296,6 +299,7 @@ function SearchCore({ variant, inputRef, onAfterNavigate, onRequestClose }: Sear
           <X className="h-4 w-4" />
         </button>
       )}
+      </div>
 
       {variant === "inline"
         ? open && (

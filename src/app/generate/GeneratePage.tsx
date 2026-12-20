@@ -125,12 +125,7 @@ function GenerateContent({ modelLabel }: { modelLabel: string }) {
     const base = bundleMode === "upload" ? BUNDLE_STEPS_UPLOAD : BUNDLE_STEPS_URL;
     return base.map((s) =>
       s.id === "extract" || s.id === "author"
-        ? {
-            ...s,
-            tool: modelLabel,
-            detail:
-              s.id === "author" ? `${modelLabel} · write canonical DESIGN.md` : s.detail,
-          }
+        ? { ...s, tool: modelLabel }
         : s,
     );
   }, [bundleMode, modelLabel]);

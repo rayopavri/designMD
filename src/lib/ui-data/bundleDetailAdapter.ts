@@ -221,7 +221,9 @@ export function detailToBundleItem(row: ApiBundleDetail): BundleItem {
   };
 
   const tagSet = new Set<string>();
-  if (row.primaryCategoryName) tagSet.add(row.primaryCategoryName);
+  // The same label as the card and "Similar websites": the industry when we
+  // have one, otherwise the old category.
+  tagSet.add(itemCategoryFor(row));
   for (const s of row.designStyle) tagSet.add(s);
   const tags = Array.from(tagSet);
 

@@ -116,7 +116,9 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
     const body     = pick([/body-lg/i, /body-md/i, /body/i]);
     const label    = pick([/button-md/i, /label-md/i, /label/i, /button/i]);
     const caption  = pick([/caption/i, /micro/i, /small/i, /label-sm/i]);
-    return [display, heading, body, label, caption].filter(Boolean).slice(0, 5);
+    // Two roles can pick the same level (e.g. label-sm as both label and
+    // caption): list each level once.
+    return [...new Set([display, heading, body, label, caption].filter(Boolean))].slice(0, 5);
   })();
 
   // ── Component selection ───────────────────────────────────────────────────
@@ -235,7 +237,11 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
         {/* ─── Section 2: Typography Scale ─── */}
         {hasTypo && (
           <div style={sectionDivider}>
-            <PreviewSectionLabel label={`Type scale · ${parsed.typography.length} levels`} muted={mutedText} isDark={bgIsDark} />
+            <PreviewSectionLabel label={
+                typoLevels.length < parsed.typography.length
+                  ? `Type scale · ${typoLevels.length} of ${parsed.typography.length} levels`
+                  : `Type scale · ${parsed.typography.length} levels`
+              } muted={mutedText} isDark={bgIsDark} />
             <div className="space-y-2">
               {typoLevels.map(t => {
                 const rawPx = parsePx(t!.fontSize);
@@ -253,7 +259,8 @@ export function PreviewPane({ bundle }: { bundle: Bundle }) {
                       className="truncate leading-tight"
                       style={{
                         fontFamily: fontFamilyWithFallback(t!.fontFamily),
-                        fontSize: `${displayPx}px`,
+                        // Shrinks with a phone's width so the sample isn't cut to "Dis…".
+                        fontSize: `min(${displayPx}px, 7.5vw)`,
                         fontWeight: t!.fontWeight ?? 400,
                         letterSpacing: t!.letterSpacing ?? undefined,
                         color: textColor,

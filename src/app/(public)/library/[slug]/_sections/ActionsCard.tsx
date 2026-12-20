@@ -171,12 +171,19 @@ export function ActionsCard({
               </span>
               <span>v{bundle.version} · {item.updatedAgo}</span>
             </div>
-            <span
-              title="An automated check of how concrete and usable each section of this DESIGN.md is: components with their states, rules tied to tokens, spacing and type roles. It does not measure how closely the file matches the live site, so check it against the source."
-              className="mt-1 inline-block cursor-help underline decoration-dotted underline-offset-2"
-            >
-              Scores usability, not accuracy
-            </span>
+            {/* A tap-to-open note, not a title tooltip: touch screens and
+                keyboards never show a title. */}
+            <details className="mt-1 group">
+              <summary className="inline-block cursor-pointer list-none underline decoration-dotted underline-offset-2 [&::-webkit-details-marker]:hidden">
+                Scores usability, not accuracy
+              </summary>
+              <p className="mt-2 leading-[1.55]" style={{ color: SUB }}>
+                An automated check of how concrete and usable each section of this DESIGN.md is:
+                components with their states, rules tied to tokens, spacing and type roles. It
+                doesn&apos;t measure how closely the file matches the live site, so check it against
+                the source.
+              </p>
+            </details>
           </div>
         </div>
 

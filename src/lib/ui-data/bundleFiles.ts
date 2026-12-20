@@ -186,7 +186,7 @@ function buildReadme(args: BundleFileArgs, skillName: string): string {
     `- \`skills/${skillName}/\` — an Agent Skill (\`SKILL.md\` plus its own copy of \`design.md\`). For Claude Code, move it to \`.claude/skills/${skillName}/\`; for Claude apps, zip the folder and upload it under Settings → Capabilities → Skills.`,
     `- \`README.md\` — this file: how to install in ${label}.`,
     ``,
-    `Unzip the folder into your project root so coding tools find \`.cursor/\`, \`AGENTS.md\` and \`CLAUDE.md\` where they look for them.`,
+    `Put these files at the top of your project, next to \`package.json\`, so coding tools find \`.cursor/\`, \`AGENTS.md\` and \`CLAUDE.md\` where they look for them. If unzipping made a new folder, move its contents up (\`.cursor/\` is hidden on a Mac: press Cmd+Shift+. in Finder to see it). You need only one Claude Code setup: \`CLAUDE.md\` or the Agent Skill, not both.`,
     ``,
     `## How to use this in ${label}`,
     ``,

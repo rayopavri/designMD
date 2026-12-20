@@ -78,6 +78,7 @@ export function CodePanel({
   highlights,
   onCopyOverride,
   onCopied,
+  locked = false,
 }: {
   title: string;
   language?: string;
@@ -89,6 +90,9 @@ export function CodePanel({
   onCopyOverride?: () => void;
   /** Called after `source` was copied (usage tracking). */
   onCopied?: () => void;
+  /** A signed-out teaser: no copy button or line count (the source is only
+   * the opening lines), and long lines wrap so a phone shows them whole. */
+  locked?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const lines = useMemo(() => source.split("\n"), [source]);
@@ -135,6 +139,7 @@ export function CodePanel({
         </div>
         <div className="flex items-center gap-4 text-[12px]" style={{ fontFamily: MONO, color: SUB }}>
           {rightMeta}
+          {locked ? null : (
           <button
             className="inline-flex items-center gap-1.5 hover:text-[color:var(--ink)]"
             onClick={onCopy}
@@ -144,9 +149,11 @@ export function CodePanel({
             {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
             <span>{copied ? "copied" : "copy"}</span>
           </button>
+          )}
         </div>
       </div>
-      <div className="grid grid-cols-[44px_1fr] font-mono max-h-[520px] overflow-auto">
+      <div className={`grid ${locked ? "grid-cols-1" : "grid-cols-[44px_1fr]"} font-mono max-h-[520px] overflow-auto`}>
+        {locked ? null : (
         <div
           className="text-right text-[12px] leading-[1.85] py-5 pr-3 border-r select-none"
           style={{ borderColor: BORDER, color: "#37373C", background: "#0D0D10" }}
@@ -167,6 +174,7 @@ export function CodePanel({
             );
           })}
         </div>
+        )}
         <pre
           className="py-5 px-5 text-[12.5px] leading-[1.85] overflow-x-auto"
           style={{ color: INK, fontFamily: MONO, margin: 0 }}
@@ -189,7 +197,9 @@ export function CodePanel({
                 >
                   {tag === "add" ? "+" : tag === "mod" ? "~" : " "}
                 </span>
-                <span style={{ whiteSpace: "pre" }}>{renderLine(l)}</span>
+                <span style={{ whiteSpace: locked ? "pre-wrap" : "pre", overflowWrap: locked ? "anywhere" : undefined }}>
+                  {renderLine(l)}
+                </span>
               </div>
             );
           })}
@@ -203,13 +213,8 @@ export function CodePanel({
           <span>UTF-8</span>
           <span>LF</span>
           <span>{language.toUpperCase()}</span>
-          <span style={{ color: SUB }}>last verified · 4h ago</span>
         </div>
-        <div className="flex items-center gap-3">
-          <span>{lines.length} lines</span>
-          <span style={{ color: SUB }}>·</span>
-          <span>open in claude</span>
-        </div>
+        {locked ? null : <span>{lines.length} lines</span>}
       </div>
     </div>
   );

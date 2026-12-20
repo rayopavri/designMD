@@ -9,12 +9,12 @@ export const INSTALL_STEPS: Record<ToolId, InstallStep[]> = {
     { n: "3", t: "Paste the companion prompt as the project's custom instructions" },
     {
       n: "4",
-      t: "Using Claude Code? Unzip the bundle into your project root: CLAUDE.md loads AGENTS.md, which points Claude at design.md",
+      t: "Using Claude Code? Put the zip's files at the top of your project: CLAUDE.md loads AGENTS.md, which points Claude at design.md",
       cmd: "For the skill, move skills/<name>/ to .claude/skills/<name>/",
     },
   ],
   cursor: [
-    { n: "1", t: "Download the zip and unzip it into your project root", cmd: ".cursor/rules/design-system.mdc + design.md" },
+    { n: "1", t: "Download the zip and put its files at the top of your project", cmd: ".cursor/rules/design-system.mdc + design.md" },
     { n: "2", t: "Cursor applies .cursor/rules/design-system.mdc to every request: it points the agent at design.md" },
     { n: "3", t: "Check it's listed under Cursor Settings → Rules", cmd: "Settings → Rules → Project rules" },
     { n: "4", t: "Use @design.md in Cursor chat to anchor every generation" },
