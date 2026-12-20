@@ -596,12 +596,15 @@ export async function getRelatedBundles(
   if (matchConditions.length === 0) return { items: [], ...meta };
 
   const matchClause = matchConditions.length === 1 ? matchConditions[0] : or(...matchConditions);
-  const sameIndustry = industry
-    ? sql`(CASE WHEN ${industrySql} = ${industry} THEN 1 ELSE 0 END)`
-    : sql`0`;
-  const styleOverlap = source.designStyle.length
-    ? sql`(CASE WHEN ${arrayOverlaps(bundles.designStyle, source.designStyle)} THEN 1 ELSE 0 END)`
-    : sql`0`;
+  // Add a ranking term only when it applies. A constant in its place would be
+  // `ORDER BY 0`, which Postgres reads as "sort by column 0" and rejects: every
+  // entry without a usable industry failed this way.
+  const order: SQL[] = [];
+  if (industry) order.push(desc(sql`(CASE WHEN ${industrySql} = ${industry} THEN 1 ELSE 0 END)`));
+  if (source.designStyle.length) {
+    order.push(desc(sql`(CASE WHEN ${arrayOverlaps(bundles.designStyle, source.designStyle)} THEN 1 ELSE 0 END)`));
+  }
+  order.push(desc(bundles.publishedAt), desc(bundles.id));
 
   const rows = await db
     .select({
@@ -633,7 +636,7 @@ export async function getRelatedBundles(
     .from(bundles)
     .leftJoin(categories, eq(bundles.primaryCategoryId, categories.id))
     .where(and(eq(bundles.status, 'published'), ne(bundles.id, source.id), matchClause))
-    .orderBy(desc(sameIndustry), desc(styleOverlap), desc(bundles.publishedAt), desc(bundles.id))
+    .orderBy(...order)
     .limit(limit);
 
   return { items: rows as BundleListItem[], ...meta };
