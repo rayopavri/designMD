@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay — Release notes for small software teams</title>
+<meta name="description" content="Relay turns merged pull requests into clear release notes. Review once, publish everywhere.">
+<style>
+:root{
+  --primary:#F7F8F8;
+  --secondary:#9C9DA1;
+  --bg:#000000;
+  --surface:#121212;
+  --container:#191D20;
+  --outline:#383B3F;
+  --blue:#02B8CC;
+  --indigo:#6366F1;
+  --error:#EB5757;
+  --success:#27A644;
+  --font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sm:0 1px 2px rgba(0,0,0,.5);
+  --md:0 4px 12px rgba(0,0,0,.6);
+  --lg:0 12px 24px rgba(0,0,0,.8);
+  --ease:cubic-bezier(.4,0,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--primary);font-family:var(--font);font-size:1rem;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+ul{list-style:none}
+.container{max-width:1120px;margin:0 auto;padding:0 24px}
+:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;font:500 .875rem/1 var(--font);padding:12px 18px;border-radius:8px;border:1px solid transparent;cursor:pointer;transition:background-color 100ms var(--ease),color 100ms var(--ease),border-color 100ms var(--ease)}
+.btn-primary{background:var(--primary);color:#000}
+.btn-primary:hover{background:#fff}
+.btn-secondary{background:var(--container);color:var(--primary);border-color:var(--outline)}
+.btn-secondary:hover{border-color:var(--secondary)}
+.btn-sm{padding:9px 14px}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;gap:6px;background:var(--container);color:var(--secondary);font:500 .75rem/1 var(--font);letter-spacing:.05em;padding:6px 10px;border-radius:9999px;white-space:nowrap}
+.badge.ok{background:rgba(39,166,68,.07);color:var(--success)}
+.badge.err{background:rgba(243,78,82,.1);color:var(--error)}
+.badge.info{color:var(--blue)}
+.badge.brand{color:var(--indigo)}
+
+/* Nav */
+.nav{position:sticky;top:0;z-index:50;background:rgba(0,0,0,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--outline)}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em;font-size:1.0625rem}
+.logo-mark{width:24px;height:24px;border-radius:6px;background:var(--indigo);display:grid;place-items:center}
+.nav-links{display:flex;gap:28px}
+.nav-links a,.link{color:var(--secondary);font-size:.875rem;line-height:1.5;transition:color 100ms var(--ease)}
+.nav-links a:hover,.link:hover{color:var(--primary)}
+.nav-cta{display:flex;align-items:center;gap:20px}
+.menu-toggle,.menu-btn,.drawer{display:none}
+
+/* Hero */
+.hero{position:relative;text-align:center;padding:96px 0 0;overflow:hidden}
+.hero::before{content:"";position:absolute;left:50%;top:-120px;width:900px;height:520px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(99,102,241,.16),transparent);pointer-events:none}
+.hero .badge{margin-bottom:28px;border:1px solid var(--outline)}
+h1{font-size:3.5rem;font-weight:700;line-height:1.1;letter-spacing:-.03em;max-width:780px;margin:0 auto}
+.hero p.sub{color:var(--secondary);font-size:1.125rem;max-width:560px;margin:24px auto 36px}
+.hero .meta{margin-top:16px;color:var(--secondary);font-size:.875rem}
+
+/* Product mockup */
+.shot-wrap{position:relative;margin-top:72px}
+.shot{position:relative;background:var(--surface);border:1px solid var(--outline);border-radius:12px;box-shadow:var(--lg);text-align:left;overflow:hidden;box-shadow:0 0 0 1px rgba(99,102,241,.12),var(--lg)}
+.shot-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--outline);background:#0b0b0c}
+.dots{display:flex;gap:6px}
+.dots i{width:10px;height:10px;border-radius:3px;background:var(--outline)}
+.crumb{font-size:.75rem;color:var(--secondary);font-family:var(--mono)}
+.shot-body{display:grid;grid-template-columns:220px 1fr 280px;min-height:480px}
+.side{border-right:1px solid var(--outline);padding:16px 12px;background:#0b0b0c}
+.side h6,.panel h6{font:500 .75rem/1 var(--font);letter-spacing:.05em;color:var(--secondary);text-transform:uppercase;padding:8px 8px 10px}
+.side li{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;font-size:.875rem;color:var(--secondary)}
+.side li.on{background:var(--container);color:var(--primary);border:1px solid var(--outline);padding:7px}
+.side li span{font-family:var(--mono);font-size:.75rem}
+.doc{padding:28px 32px}
+.doc-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.doc h3{font-size:1.5rem;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.doc .date{color:var(--secondary);font-size:.875rem;margin:4px 0 24px}
+.group{margin-bottom:22px}
+.group .badge{margin-bottom:10px}
+.entry{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--outline);font-size:.875rem;line-height:1.5}
+.entry:last-child{border-bottom:1px solid var(--outline)}
+.entry b{font-weight:500}
+.entry .pr{font-family:var(--mono);font-size:.75rem;color:var(--secondary);white-space:nowrap;margin-left:auto}
+.entry .txt{color:var(--secondary)}
+.panel{border-left:1px solid var(--outline);padding:16px;background:#0b0b0c}
+.chan{display:flex;justify-content:space-between;align-items:center;padding:12px;margin-bottom:8px;background:var(--surface);border:1px solid var(--outline);border-radius:8px;font-size:.875rem}
+.chan small{display:block;color:var(--secondary);font-size:.75rem}
+.tog{width:30px;height:18px;border-radius:9999px;background:var(--outline);position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--secondary)}
+.tog.on{background:var(--indigo)}
+.tog.on::after{left:14px;background:#fff}
+.panel .btn{width:100%;justify-content:center;margin-top:8px}
+
+/* Sections */
+section{padding:112px 0 0}
+.eyebrow{font:500 .75rem/1 var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--indigo);margin-bottom:16px;display:block}
+h2{font-size:2.5rem;font-weight:600;line-height:1.2;letter-spacing:-.02em;max-width:640px}
+.lede{color:var(--secondary);max-width:540px;margin-top:16px}
+.sec-head{margin-bottom:48px}
+
+/* Logos strip */
+.strip{padding:72px 0 0;text-align:center}
+.strip p{color:var(--secondary);font-size:.875rem;margin-bottom:24px}
+.strip ul{display:flex;flex-wrap:wrap;justify-content:center;gap:16px 48px;color:var(--secondary);font-weight:600;letter-spacing:-.01em;opacity:.8}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--outline);border-radius:12px;padding:28px;box-shadow:var(--sm)}
+.card h3{font-size:1.25rem;font-weight:500;line-height:1.4;margin:20px 0 8px}
+.card p{color:var(--secondary);font-size:.875rem;line-height:1.5}
+.card.elev{background:var(--container);box-shadow:var(--md)}
+.icon{width:36px;height:36px;border-radius:8px;border:1px solid var(--outline);background:var(--container);display:grid;place-items:center;color:var(--primary)}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.span-2{grid-column:span 2}
+.code{margin-top:20px;background:#000;border:1px solid var(--outline);border-radius:8px;padding:16px;font:.8125rem/1.7 var(--mono);color:var(--secondary);overflow-x:auto;white-space:pre}
+.code .k{color:var(--indigo)}
+.code .s{color:var(--primary)}
+.code .c{color:#5f6165}
+.diff{margin-top:20px;border:1px solid var(--outline);border-radius:8px;overflow:hidden;font:.8125rem/1.5 var(--mono)}
+.diff div{padding:8px 14px}
+.diff .del{background:rgba(235,87,87,.08);color:var(--error)}
+.diff .add{background:rgba(39,166,68,.08);color:var(--success)}
+.stat-row{display:flex;gap:32px;margin-top:20px;flex-wrap:wrap}
+.stat b{display:block;font-size:2rem;font-weight:600;letter-spacing:-.02em;line-height:1.25}
+.stat span{color:var(--secondary);font-size:.875rem}
+
+/* Use cases */
+.uc{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--outline);border-radius:12px;background:var(--surface);overflow:hidden}
+.uc article{padding:32px;border-right:1px solid var(--outline)}
+.uc article:last-child{border-right:0}
+.uc h3{font-size:1.5rem;font-weight:600;letter-spacing:-.01em;line-height:1.3;margin:16px 0 12px}
+.uc p{color:var(--secondary);font-size:.875rem;line-height:1.5;margin-bottom:20px}
+.uc li{display:flex;gap:10px;align-items:baseline;padding:10px 0;border-top:1px solid var(--outline);font-size:.875rem;color:var(--secondary)}
+.uc li::before{content:"→";color:var(--primary)}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9999px;background:var(--container);border:1px solid var(--outline);font-size:.75rem;font-weight:500}
+
+/* CTA */
+.cta{margin-top:112px}
+.cta-box{border:1px solid var(--outline);border-radius:12px;background:var(--surface);padding:72px 32px;text-align:center;position:relative;overflow:hidden}
+.cta-box::before{content:"";position:absolute;left:50%;top:-200px;width:700px;height:300px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(99,102,241,.14),transparent)}
+.cta-box>*{position:relative}
+.cta-box h2{margin:0 auto}
+.cta-box p{color:var(--secondary);margin:16px auto 32px;max-width:460px}
+form{display:flex;gap:8px;max-width:440px;margin:0 auto}
+input{flex:1;min-width:0;background:var(--surface);color:var(--primary);border:1px solid var(--outline);border-radius:8px;padding:12px 14px;font:400 .875rem/1.5 var(--font);transition:border-color 100ms var(--ease)}
+input::placeholder{color:var(--secondary)}
+input:focus{outline:0;border-color:var(--indigo)}
+.cta-box small{display:block;margin-top:14px;color:var(--secondary);font-size:.875rem}
+
+/* Footer */
+footer{margin-top:112px;border-top:1px solid var(--outline);padding:64px 0 40px}
+.foot{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:32px}
+.foot p{color:var(--secondary);font-size:.875rem;line-height:1.5;margin-top:16px;max-width:260px}
+.foot h4{font:500 .75rem/1 var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--primary);margin-bottom:16px}
+.foot li{margin-bottom:10px}
+.legal{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:56px;padding-top:24px;border-top:1px solid var(--outline);color:var(--secondary);font-size:.875rem}
+.status{display:inline-flex;align-items:center;gap:8px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--success)}
+
+/* Responsive */
+@media (max-width:1000px){
+  .shot-body{grid-template-columns:200px 1fr}
+  .panel{display:none}
+}
+@media (max-width:768px){
+  .nav-links,.nav-cta{display:none}
+  .menu-btn{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--outline);border-radius:8px;background:var(--container);cursor:pointer}
+  .menu-toggle{display:block;position:absolute;opacity:0;pointer-events:none}
+  .menu-toggle:focus-visible+.menu-btn{outline:2px solid var(--indigo);outline-offset:2px}
+  .drawer{display:block;position:fixed;top:60px;left:0;right:0;background:var(--surface);border-bottom:1px solid var(--outline);box-shadow:var(--lg);padding:16px 24px 24px;transform:translateY(-8px);opacity:0;visibility:hidden;transition:all 200ms var(--ease)}
+  .menu-toggle:checked~.drawer{transform:none;opacity:1;visibility:visible}
+  .drawer a.d{display:block;padding:14px 0;border-bottom:1px solid var(--outline);color:var(--secondary)}
+  .drawer .btn{margin-top:16px;width:100%;justify-content:center}
+  .hero{padding-top:64px}
+  h1{font-size:2.5rem}
+  h2{font-size:2rem}
+  .shot-body{grid-template-columns:1fr}
+  .side{display:none}
+  .doc{padding:20px}
+  section{padding-top:80px}
+  .grid-3,.grid-2,.uc,.foot{grid-template-columns:1fr}
+  .span-2{grid-column:auto}
+  .uc article{border-right:0;border-bottom:1px solid var(--outline)}
+  .uc article:last-child{border-bottom:0}
+  form{flex-direction:column}
+  .cta,footer{margin-top:80px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="container nav-inner">
+    <a href="#" class="logo" aria-label="Relay home">
+      <span class="logo-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h9M8 4l4 4-4 4"/></svg></span>
+      Relay
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#use-cases">Use cases</a>
+      <a href="#">Changelog</a>
+      <a href="#">Docs</a>
+      <a href="#">Pricing</a>
+    </nav>
+    <div class="nav-cta">
+      <a href="#" class="link">Log in</a>
+      <a href="#start" class="btn btn-primary btn-sm">Start free</a>
+    </div>
+    <input type="checkbox" id="menu" class="menu-toggle" aria-label="Toggle menu">
+    <label for="menu" class="menu-btn" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#F7F8F8" stroke-width="1.5" stroke-linecap="round"><path d="M3 5h12M3 9h12M3 13h12"/></svg>
+    </label>
+    <div class="drawer">
+      <a class="d" href="#features">Features</a>
+      <a class="d" href="#use-cases">Use cases</a>
+      <a class="d" href="#">Changelog</a>
+      <a class="d" href="#">Docs</a>
+      <a class="d" href="#">Pricing</a>
+      <a href="#start" class="btn btn-primary">Start free →</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- Hero -->
+<div class="hero">
+  <div class="container">
+    <span class="badge"><span style="color:var(--indigo)">New</span> Audience-aware rewrites are live →</span>
+    <h1>Release notes your team ships with the release.</h1>
+    <p class="sub">Relay turns merged pull requests into clear, reviewed release notes, then publishes them to your changelog, Slack and customers in one click.</p>
+    <a href="#start" class="btn btn-primary">Start free →</a>
+    <p class="meta">Free for teams up to 5. Connects to GitHub in 2 minutes.</p>
+
+    <div class="shot-wrap">
+      <div class="shot" role="img" aria-label="Relay app showing a draft of release v2.14.0 with generated notes and publishing channels">
+        <div class="shot-bar">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <span class="crumb">acme / releases / v2.14.0</span>
+        </div>
+        <div class="shot-body">
+          <aside class="side">
+            <h6>Releases</h6>
+            <ul>
+              <li class="on">v2.14.0 <span>draft</span></li>
+              <li>v2.13.2 <span>Mar 28</span></li>
+              <li>v2.13.1 <span>Mar 19</span></li>
+              <li>v2.13.0 <span>Mar 11</span></li>
+              <li>v2.12.4 <span>Feb 27</span></li>
+            </ul>
+            <h6 style="margin-top:20px">Sources</h6>
+            <ul>
+              <li>acme/web <span>41 PRs</span></li>
+              <li>acme/api <span>23 PRs</span></li>
+            </ul>
+          </aside>
+          <div class="doc">
+            <div class="doc-head">
+              <h3>v2.14.0</h3>
+              <span class="badge">Draft · 12 PRs grouped</span>
+            </div>
+            <p class="date">Compiled from 12 merged pull requests · 3 reviewers</p>
+
+            <div class="group">
+              <span class="badge ok">NEW</span>
+              <div class="entry"><b>Bulk export for audit logs</b><span class="txt">Download up to 90 days as CSV.</span><span class="pr">#1842</span></div>
+              <div class="entry"><b>Keyboard shortcuts for the command menu</b><span class="pr">#1837</span></div>
+            </div>
+            <div class="group">
+              <span class="badge info">IMPROVED</span>
+              <div class="entry"><b>Dashboard loads 2.3× faster</b><span class="txt">Queries are now cached per workspace.</span><span class="pr">#1829</span></div>
+            </div>
+            <div class="group" style="margin-bottom:0">
+              <span class="badge err">FIXED</span>
+              <div class="entry"><b>Timezone drift in scheduled reports</b><span class="pr">#1841</span></div>
+              <div class="entry"><b>Webhook retries no longer duplicate events</b><span class="pr">#1833</span></div>
+            </div>
+          </div>
+          <aside class="panel">
+            <h6>Publish to</h6>
+            <div class="chan"><div>Changelog page<small>acme.relay.page</small></div><span class="tog on"></span></div>
+            <div class="chan"><div>Slack<small>#product-updates</small></div><span class="tog on"></span></div>
+            <div class="chan"><div>Email digest<small>1,204 subscribers</small></div><span class="tog"></span></div>
+            <div class="chan"><div>RSS feed<small>/changelog.xml</small></div><span class="tog on"></span></div>
+            <a class="btn btn-primary" href="#start">Publish v2.14.0</a>
+            <a class="btn btn-secondary" href="#start">Preview</a>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Strip -->
+<div class="strip">
+  <div class="container">
+    <p>Small teams that ship weekly rely on Relay</p>
+    <ul>
+      <li>Northwind</li><li>Parcelo</li><li>Hatch</li><li>Quillbase</li><li>Tidepool</li><li>Fernwood</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Features -->
+<section id="features">
+  <div class="container">
+    <div class="sec-head">
+      <span class="eyebrow">Features</span>
+      <h2>From merged to published without the Friday scramble.</h2>
+      <p class="lede">Stop digging through commit history. Relay does the first draft, you do the judgment call.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card span-2 elev">
+        <div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="4" r="2"/><circle cx="5" cy="14" r="2"/><circle cx="13" cy="9" r="2"/><path d="M5 6v6M7 9h4"/></svg></div>
+        <h3>Drafts from your pull requests</h3>
+        <p>Relay reads titles, descriptions and labels, groups changes into New, Improved and Fixed, and rewrites developer shorthand into plain language. Nothing goes out until a human approves it.</p>
+        <div class="diff" aria-label="Example rewrite">
+          <div class="del">- fix: tz offset in cron scheduler (#1841)</div>
+          <div class="add">+ Fixed scheduled reports arriving an hour late after daylight saving changes.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="3"/><path d="M3 15c0-3 2.7-4.5 6-4.5s6 1.5 6 4.5"/></svg></div>
+        <h3>One change, two voices</h3>
+        <p>Write once. Relay produces a technical version for engineers and a short, benefit-first version for customers.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5l3.5 3.5L15 4.5"/></svg></div>
+        <h3>Review like code</h3>
+        <p>Comment on lines, suggest edits and require sign-off from product or support before a release goes live.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h5l2-5 2 10 2-5h3"/></svg></div>
+        <h3>Publish everywhere</h3>
+        <p>Hosted changelog, Slack, email digest and RSS. Edit in one place and every channel stays in sync.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5L2 9l4 4M12 5l4 4-4 4"/></svg></div>
+        <h3>Configured in your repo</h3>
+        <p>Keep rules next to your code. Map labels to sections and skip noise like dependency bumps.</p>
+        <div class="code"><span class="c"># relay.yml</span>
+<span class="k">sections</span>:
+  <span class="k">New</span>: [<span class="s">feature</span>]
+  <span class="k">Fixed</span>: [<span class="s">bug</span>]
+<span class="k">ignore</span>: [<span class="s">chore</span>, <span class="s">deps</span>]</div>
+      </div>
+
+      <div class="card span-2">
+        <div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15V8M8 15V3M13 15v-5"/></svg></div>
+        <h3>Know who actually reads them</h3>
+        <p>See opens, clicks and which entries get the most attention, so you can tell what customers care about.</p>
+        <div class="stat-row">
+          <div class="stat"><b>12 min</b><span>Median time to publish</span></div>
+          <div class="stat"><b>68%</b><span>Digest open rate</span></div>
+          <div class="stat"><b>4×</b><span>More releases documented</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Use cases -->
+<section id="use-cases">
+  <div class="container">
+    <div class="sec-head">
+      <span class="eyebrow">Use cases</span>
+      <h2>Built for the people who answer "what changed?"</h2>
+    </div>
+    <div class="uc">
+      <article>
+        <span class="av">E</span>
+        <h3>Engineering</h3>
+        <p>Ship without writing a second document. Release notes appear as PRs merge.</p>
+        <ul>
+          <li>Auto-grouped by label and scope</li>
+          <li>Semver suggestions from change type</li>
+          <li>Git tag and GitHub release sync</li>
+        </ul>
+      </article>
+      <article>
+        <span class="av">P</span>
+        <h3>Product</h3>
+        <p>Control the story. Edit tone, pick highlights and schedule announcements.</p>
+        <ul>
+          <li>Pin headline features per release</li>
+          <li>Approval flow before publishing</li>
+          <li>Scheduled and staged rollouts</li>
+        </ul>
+      </article>
+      <article>
+        <span class="av">S</span>
+        <h3>Support</h3>
+        <p>Answer customers with a link, not a guess. Every fix is searchable.</p>
+        <ul>
+          <li>Search by feature, bug or version</li>
+          <li>Per-customer email digests</li>
+          <li>Embed changelog in your help center</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section id="start" class="cta" style="padding-top:0">
+  <div class="container">
+    <div class="cta-box">
+      <h2>Your next release, documented before you merge.</h2>
+      <p>Connect a repo and get your first draft in under five minutes.</p>
+      <form onsubmit="return false">
+        <input type="email" placeholder="you@company.com" aria-label="Work email" autocomplete="email">
+        <button class="btn btn-primary" type="submit">Get started →</button>
+      </form>
+      <small>No credit card required.</small>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="foot">
+      <div>
+        <a href="#" class="logo"><span class="logo-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h9M8 4l4 4-4 4"/></svg></span>Relay</a>
+        <p>Release notes for small software teams. Review once, publish everywhere.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a class="link" href="#features">Features</a></li>
+          <li><a class="link" href="#">Integrations</a></li>
+          <li><a class="link" href="#">Pricing</a></li>
+          <li><a class="link" href="#">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Resources</h4>
+        <ul>
+          <li><a class="link" href="#">Docs</a></li>
+          <li><a class="link" href="#">API reference</a></li>
+          <li><a class="link" href="#">Release notes guide</a></li>
+          <li><a class="link" href="#">Templates</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a class="link" href="#">About</a></li>
+          <li><a class="link" href="#">Customers</a></li>
+          <li><a class="link" href="#">Security</a></li>
+          <li><a class="link" href="#">Contact</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="legal">
+      <span>© 2025 Relay Labs, Inc.</span>
+      <span class="status"><i></i>All systems operational</span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

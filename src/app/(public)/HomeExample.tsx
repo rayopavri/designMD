@@ -9,6 +9,18 @@ import { HOME_FAQ } from "./home-faq";
 const EXAMPLE_SLUG = "linear";
 const EXCERPT_LINES = 16;
 
+/**
+ * A real, unedited result: Claude was given the example's full DESIGN.md and
+ * the instruction below, and its HTML is saved as it came back. Re-run this
+ * and replace both files together if the example entry changes.
+ */
+const AI_PAGE = {
+  image: "/examples/relay-from-linear.webp",
+  html: "/examples/relay-from-linear.html",
+  instruction:
+    'Using the DESIGN.md below, build a landing page for a made-up product called "Relay", a release-notes tool for small software teams. Don\'t use the name Linear anywhere. Return one self-contained HTML file with inline CSS and no external images or scripts. Only the HTML, no explanation.',
+};
+
 const STEPS = [
   {
     title: "Paste a website address",
@@ -85,6 +97,38 @@ export async function HomeExample() {
               >
                 {excerpt}
               </pre>
+            </div>
+            <div style={{ background: SURFACE }}>
+              <div className="px-4 py-2.5 text-[12px] border-b" style={{ borderColor: BORDER, color: MUTED }}>
+                What Claude built from it
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={AI_PAGE.image}
+                alt="A dark landing page for Relay, a made-up release-notes tool, built by Claude from this DESIGN.md"
+                loading="lazy"
+                className="block w-full aspect-[16/10] object-cover object-top"
+              />
+            </div>
+            <div className="px-4 py-4 text-[13.5px] leading-[1.65]" style={{ background: SURFACE, color: SUB }}>
+              <p>
+                We gave Claude the full file and one instruction: build a landing page for Relay, a
+                made-up release-notes tool, as a single HTML file. This is its first complete result,
+                unedited. The black canvas, off-white buttons, thin grey borders, small corners and
+                tight headings all come from the file.
+              </p>
+              <p className="mt-3 text-[12px]" style={{ color: MUTED }}>
+                Instruction: &ldquo;{AI_PAGE.instruction}&rdquo;
+              </p>
+              <a
+                href={AI_PAGE.html}
+                target="_blank"
+                rel="noopener"
+                className="mt-3 inline-block text-[12px] underline underline-offset-2"
+                style={{ color: INK }}
+              >
+                Open the page Claude built
+              </a>
             </div>
             <figcaption className="lg:col-span-2 px-4 py-3 text-[12px] leading-[1.6]" style={{ background: SURFACE, color: MUTED }}>
               The first {EXCERPT_LINES} of {example.designMdLineCount ?? "its"} lines.
