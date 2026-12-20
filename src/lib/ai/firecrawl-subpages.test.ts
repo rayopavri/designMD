@@ -1,6 +1,13 @@
-import { test } from 'node:test';
+import { describe, it, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clipText, mergePageText, PAGE_TEXT_BUDGET, pickSubpages } from './firecrawl';
+import {
+  clipText,
+  MAP_CLIENT_TIMEOUT_MS,
+  MAP_SERVER_TIMEOUT_MS,
+  mergePageText,
+  PAGE_TEXT_BUDGET,
+  pickSubpages,
+} from './firecrawl';
 
 const BASE = 'https://acme.com';
 
@@ -82,4 +89,16 @@ test('mergePageText gives the homepage what short subpages leave', () => {
   assert.ok(merged.length <= PAGE_TEXT_BUDGET);
   assert.ok(merged.length > PAGE_TEXT_BUDGET - 100);
   assert.ok(merged.endsWith('Plans'));
+});
+
+describe('map timeouts', () => {
+  // Measured 2026-12-20: Firecrawl maps of marketing sites took 4-8s, and a
+  // 3s server limit failed about 80% of them, dropping every subpage.
+  it('gives Firecrawl long enough to map a typical site', () => {
+    assert.ok(MAP_SERVER_TIMEOUT_MS >= 8_000);
+  });
+
+  it('waits on the client longer than the server limit', () => {
+    assert.ok(MAP_CLIENT_TIMEOUT_MS > MAP_SERVER_TIMEOUT_MS);
+  });
 });

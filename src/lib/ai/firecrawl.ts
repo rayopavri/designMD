@@ -131,6 +131,11 @@ const SUBPAGE_TYPES: Array<{ type: SubpageType; segment: RegExp; minDepth?: numb
 /** Most subpages scraped next to the homepage (Firecrawl Hobby: 5 concurrent). */
 export const MAX_SUBPAGES = 4;
 
+/** Firecrawl's own limit for a map (sitemap + crawl discovery). */
+export const MAP_SERVER_TIMEOUT_MS = 10_000;
+/** Our cutoff for the map call: the server limit plus network latency. */
+export const MAP_CLIENT_TIMEOUT_MS = 13_000;
+
 /** First path segment that looks like a locale ("fr", "en-gb", "pt_BR"). */
 const LOCALE_SEGMENT = /^[a-z]{2}(?:[-_][a-z]{2,4})?$/i;
 
@@ -346,20 +351,22 @@ async function scrapeUrlSmartDesktop(url: string, opts?: SmartScrapeOptions): Pr
   perf('scrape.primary', 'ok', afterPrimary);
 
   // Skip map() if the primary ate enough of our budget that adding
-  // map (8s) + batch (14s) would overrun. -12s = map wrapper +
+  // map (13s) + batch (15s) would overrun. -16s = map wrapper +
   // small headroom; if a successful map() pushes us past the batch
   // threshold we'll skip batch on the next check.
-  if (afterPrimary > FIRECRAWL_BUDGET_MS - 12_000) {
+  if (afterPrimary > FIRECRAWL_BUDGET_MS - MAP_CLIENT_TIMEOUT_MS - 3_000) {
     console.warn(
       `[firecrawl] skipping enrichment for ${safeDiagnosticUrl(url)} — primary used ${afterPrimary}ms of ${FIRECRAWL_BUDGET_MS}ms budget`,
     );
     return primary;
   }
 
-  // Step 2: Discover subpages. Wrapper budget bumped to 8s so legitimate
-  // slow-but-successful maps (cold Vercel + remote latency + Firecrawl's
-  // own 3s server timeout) don't get cut off as if they hung. Warn-log
-  // when we DO trip the wrapper so a regression in this path is visible.
+  // Step 2: Discover subpages. Firecrawl's map usually takes 4-8s on a
+  // marketing site (measured 2026-12-20; it was under 3s when this was
+  // first tuned). With a 3s server timeout about 80% of maps failed and
+  // runs lost their pricing/product/docs subpages, so the server gets 10s
+  // and the client wrapper a little more for latency. Warn-log when we do
+  // trip either, so a regression in this path is visible.
   // No search filter by default: pickSubpages chooses by page type, and a
   // search would hide pages like /pricing that don't mention design words.
   let picked: Array<{ url: string; type: SubpageType }> = [];
@@ -369,10 +376,10 @@ async function scrapeUrlSmartDesktop(url: string, opts?: SmartScrapeOptions): Pr
       () =>
         client().map(url, {
           limit: 100,
-          timeout: 3000,
+          timeout: MAP_SERVER_TIMEOUT_MS,
           ...(opts?.searchQuery ? { search: opts.searchQuery } : {}),
         }),
-      8_000,
+      MAP_CLIENT_TIMEOUT_MS,
       `firecrawl map(${url})`,
     );
     if (mapped.links?.length) {
