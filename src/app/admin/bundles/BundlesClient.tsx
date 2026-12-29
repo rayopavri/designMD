@@ -139,7 +139,11 @@ export default function AdminBundlesPage({
     [statusFilter, activeQuery, categoryFilter, sort]
   );
 
+  // Only the newest request may fill the list: an older, slower one must not
+  // overwrite the results of what was typed after it.
+  const listRequest = useRef(0);
   const loadList = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoadState("loading");
     setErrorMsg(null);
     try {
@@ -147,6 +151,7 @@ export default function AdminBundlesPage({
       let cursor: string | null = null;
       do {
         const res = await fetch(buildListUrl(cursor));
+        if (request !== listRequest.current) return;
         if (res.status === 401 || res.status === 403) {
           setLoadState("forbidden");
           return;
@@ -164,13 +169,21 @@ export default function AdminBundlesPage({
         all.push(...body.items.filter((r) => !seen.has(r.id)));
         cursor = body.nextCursor;
       } while (cursor);
+      if (request !== listRequest.current) return;
       setRows(all);
       setLoadState("ready");
     } catch (err) {
+      if (request !== listRequest.current) return;
       setErrorMsg(err instanceof Error ? err.message : "Network error");
       setLoadState("error");
     }
   }, [buildListUrl]);
+
+  // Search as you type, once typing pauses. Enter searches at once.
+  useEffect(() => {
+    const timer = setTimeout(() => setActiveQuery(searchInput), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   // Load categories once.
   useEffect(() => {

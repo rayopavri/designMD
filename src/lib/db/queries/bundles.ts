@@ -247,7 +247,12 @@ export async function listAdminBundles(
   }
   if (filters.q) {
     const term = `%${filters.q.trim()}%`;
-    const qCond = or(ilike(bundles.title, term), ilike(bundles.description, term));
+    const qCond = or(
+      ilike(bundles.title, term),
+      ilike(bundles.slug, term),
+      ilike(bundles.sourceDomain, term),
+      ilike(bundles.description, term),
+    );
     if (qCond) conditions.push(qCond);
   }
   // Admin sort modes: 'recent' = updatedAt desc, 'submitted' = submittedAt desc,

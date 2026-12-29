@@ -69,7 +69,15 @@ export function BundleList({
     <div className="flex flex-col" style={{ background: BG, minHeight: 540 }}>
       {/* Filters */}
       <div className="p-3 border-b" style={{ borderColor: BORDER_SOFT }}>
-        <form onSubmit={onSearchSubmit} className="flex items-center gap-2">
+        <form
+          onSubmit={(e) => {
+            // Without this the browser submits the form and reloads the page,
+            // which clears the search and the ticked rows.
+            e.preventDefault();
+            onSearchSubmit();
+          }}
+          className="flex items-center gap-2"
+        >
           <div
             className="flex-1 h-9 rounded-full border flex items-center gap-2 px-3"
             style={{ borderColor: BORDER, background: SURFACE }}
@@ -79,7 +87,7 @@ export function BundleList({
               type="text"
               value={searchInput}
               onChange={(e) => onSearchInputChange(e.target.value)}
-              placeholder="Search title or description"
+              placeholder="Search name, website or description"
               className="flex-1 bg-transparent text-[12.5px] outline-none"
               style={{ color: INK }}
             />
