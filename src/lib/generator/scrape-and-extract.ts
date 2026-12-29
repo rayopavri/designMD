@@ -31,7 +31,9 @@ import {
   type ExtractedBrand,
   type ScreenshotImage,
 } from '@/lib/ai/gemini';
-import { captureFrames, scrapeUrlSmart, type ScrapeResult } from '@/lib/ai/firecrawl';
+import { captureFrames, mergePageText, scrapeUrlSmart, type ScrapeResult } from '@/lib/ai/firecrawl';
+import { describeGates, replacedThePage } from '@/lib/ai/live-capture';
+import { FRAME_PICK_TIMEOUT_MS, takeLiveScreenshot } from '@/lib/generator/live-screenshot';
 import { enqueueTask } from '@/lib/queue';
 import {
   extractComputedStyles,
@@ -77,20 +79,26 @@ const PHASE_2_MARKDOWN_CAP = 40_000;
 // scrapes exactly as fresh runs do.
 export const FRESH_RUN_SEARCH_QUERY: string | undefined = undefined;
 
-// The frame capture (≤ ~73s) and pick (≤ 20s) only start while the run is this
-// young, so extraction (≤ 90s) still finishes inside the 290s watchdog.
-const FRAMES_START_BY_MS = 85_000;
-const FRAME_PICK_TIMEOUT_MS = 20_000;
+// The second capture (≤ 92s live) and pick (≤ 20s) only start while the run is
+// this young, so extraction (≤ 90s) still finishes inside the 290s watchdog.
+const FRAMES_START_BY_MS = 75_000;
+// A live session that fails this fast is followed by the frames scrape (≤ ~73s).
+const LIVE_FALLBACK_WITHIN_MS = 15_000;
+// Less visible text than this isn't worth replacing the first scrape's.
+const MIN_LIVE_TEXT = 200;
 
 export interface ScrapeAndExtractPayload {
   jobId: string;
   /** On re-runs: free-text editor feedback about what was wrong last time. Threaded into
    *  Gemini extraction and forwarded to the author worker. Ephemeral to this run (payload-only). */
   feedback?: string;
+  /** Take the screenshot in a live browser session even if the first one looks
+   *  fine: set by Re-capture, where an editor said it doesn't. Payload-only. */
+  live?: boolean;
 }
 
 export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Promise<void> {
-  const { jobId, feedback } = payload;
+  const { jobId, feedback, live = false } = payload;
   const runStartedAt = Date.now();
 
   const [job] = await db
@@ -160,6 +168,8 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   let computedForEvidence: ComputedStyleSnapshot | null = null;
   // Gate 0's outcome, kept for the reviewer and the auto-publish decision.
   let screenshotCheck: AuthorPhasePayload['screenshotCheck'];
+  // A live capture's frame: bytes with no URL, stored directly at the end.
+  let liveImage: ScreenshotImage | null = null;
 
   if (isUpload) {
     // ─── 1u. Process uploaded image ────────────────────
@@ -245,9 +255,10 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
 
     // ─── 1b. Is the screenshot the real page? (Jev) ─────
     // The capture already waited for the page to settle. Jev looks once; if it
-    // sees a loading screen, blank screen, notice or covering popup, one more
-    // visit takes a few frames over ~15s and Gemini Flash-Lite picks the one
-    // that shows the page. At most one Jev call, one capture and one pick: no
+    // sees a loading screen, blank screen, notice or covering popup, one live
+    // browser session clears what is in the way and takes a few frames, and
+    // Gemini Flash-Lite picks the one that shows the page. At most one Jev call,
+    // one capture and one pick: no
     // loop. Every failure keeps the first capture and moves on.
     if (scrape.screenshotUrl) {
       const t0 = Date.now();
@@ -263,32 +274,52 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
         perf('extract.screenshot-check', 'ok', Date.now() - t0, { jobId, ready: verdict.ready, kind: verdict.kind });
         if (!verdict.ready) {
           screenshotCheck = { model: verdict.model, firstCapture: verdict.kind, p: Number(verdict.pPage.toFixed(2)), ready: false };
-          if (Date.now() - runStartedAt <= FRAMES_START_BY_MS) {
-            const recovered = await recoverScreenshot(jobId, scrape.finalUrl ?? scrape.url);
-            if (!recovered) {
-              screenshotCheck.skipped = 'the second capture failed';
-            } else {
-              screenshotCheck.frames = recovered.frameCount;
-              screenshotCheck.shows = recovered.shows;
-              const chosen = recovered.chosen;
-              if (chosen) {
-                screenshotCheck.pickedFrame = chosen.frame;
-                screenshotCheck.ready = true;
-                scrape = {
-                  ...scrape,
-                  screenshotUrl: chosen.url,
-                  measured: chosen.measured ?? scrape.measured,
-                  html: chosen.html ?? scrape.html,
-                };
-                screenshotImage = chosen.image;
-              }
-            }
-          } else {
-            screenshotCheck.skipped = 'no time left for a second capture';
-          }
         }
       } catch (err) {
         perf('extract.screenshot-check', 'err', Date.now() - t0, { jobId, error: safeGenerationErrorDetail(err) });
+      }
+    }
+    if (screenshotCheck || live) {
+      if (Date.now() - runStartedAt > FRAMES_START_BY_MS) {
+        if (screenshotCheck) screenshotCheck.skipped = 'no time left for a second capture';
+      } else {
+        await setJobStep(jobId, 'checking-screenshot');
+        const recovered = await recoverScreenshot(jobId, scrape.finalUrl ?? scrape.url);
+        if (screenshotCheck) {
+          if (!recovered) screenshotCheck.skipped = 'the second capture failed';
+          else {
+            screenshotCheck.frames = recovered.frameCount;
+            screenshotCheck.shows = recovered.shows;
+            if (recovered.gates) screenshotCheck.gates = recovered.gates;
+            if (recovered.chosen) {
+              screenshotCheck.pickedFrame = recovered.chosen.frame;
+              screenshotCheck.ready = true;
+            }
+          }
+        }
+        if (recovered?.chosen) {
+          const { image, url, measured, html, pageText } = recovered.chosen;
+          screenshotImage = image;
+          liveImage = url ? null : image;
+          scrape = {
+            ...scrape,
+            screenshotUrl: url,
+            measured: measured ?? scrape.measured,
+            html: html ?? scrape.html,
+            // Taken by the first visit, before the page was reached.
+            views: (scrape.views ?? []).filter((v) => v.kind !== 'below-fold'),
+            // The first visit only got as far as an age check, country picker
+            // or enter screen: what it read describes that screen.
+            ...(pageText !== null
+              ? {
+                  markdown: pageText.length >= MIN_LIVE_TEXT ? mergePageText(pageText, []) : scrape.markdown,
+                  branding: measured ? null : scrape.branding,
+                  mobileMeasured: null,
+                  views: [],
+                }
+              : {}),
+          };
+        }
       }
     }
     // A screenshot that still isn't the page would mislead extraction and the
@@ -514,7 +545,22 @@ export async function runScrapeAndExtract(payload: ScrapeAndExtractPayload): Pro
   // Best-effort: capture + persist an above-the-fold screenshot for the detail
   // hero. Fully off the critical path — skipped for scrapes that returned no
   // screenshot; a failure to enqueue never affects generation.
-  if (!isUpload && scrape.screenshotUrl) {
+  // A re-run whose screenshot isn't the page keeps the bundle's current image.
+  const keepCurrent = Boolean(job.targetBundleId) && screenshotCheck?.ready === false;
+  if (liveImage) {
+    // Versioned key: the old path is cached as immutable.
+    const url = await storeUploadedScreenshot({
+      imageBase64: Buffer.from(liveImage.bytes).toString('base64'),
+      key: `${bundleId}-${Date.now()}`,
+    });
+    if (url) {
+      await db
+        .update(bundles)
+        .set({ previewImageUrl: url })
+        .where(eq(bundles.id, bundleId))
+        .catch((err) => console.error('[scrape-and-extract] saving live screenshot failed:', safeGenerationErrorDetail(err)));
+    }
+  } else if (!isUpload && scrape.screenshotUrl && !keepCurrent) {
     try {
       await enqueueTask('capture-screenshot', { bundleId, screenshotUrl: scrape.screenshotUrl });
     } catch (err) {
@@ -684,19 +730,60 @@ class DuplicateActiveBundleError extends Error {
 }
 
 
-/**
- * Gate 0's second try: one visit that takes frames over ~15s, then one pick
- * by Gemini Flash-Lite. `chosen` is missing when no frame shows the page;
- * null when the capture or the pick failed.
- */
-async function recoverScreenshot(
-  jobId: string,
-  url: string,
-): Promise<{
+interface RecoveredScreenshot {
   frameCount: number;
   shows: string;
-  chosen?: { url: string; image: ScreenshotImage; frame: number; measured: ScrapeResult['measured']; html: string | null };
-} | null> {
+  /** Gates cleared on the way, in words. */
+  gates: string;
+  chosen?: {
+    image: ScreenshotImage;
+    /** Null for a live capture, which returns the bytes only. */
+    url: string | null;
+    frame: number;
+    measured: ScrapeResult['measured'];
+    html: string | null;
+    /** The page's text when a gate had hidden the page from the first visit. */
+    pageText: string | null;
+  };
+}
+
+/**
+ * Gate 0's second try: a live browser session that clears age checks, popups
+ * and enter screens, then one pick by Gemini Flash-Lite. When no session can
+ * be opened, one scrape that takes frames over ~15s instead. `chosen` is
+ * missing when no frame shows the page; null when the capture or pick failed.
+ */
+async function recoverScreenshot(jobId: string, url: string): Promise<RecoveredScreenshot | null> {
+  const t0 = Date.now();
+  try {
+    const { capture, shows, chosen } = await takeLiveScreenshot(url);
+    perf('extract.screenshot-live', 'ok', Date.now() - t0, { jobId, frames: capture.frames.length, picked: chosen?.frame ?? 0 });
+    return {
+      frameCount: capture.frames.length,
+      shows,
+      gates: describeGates(capture.gates),
+      ...(chosen
+        ? {
+            chosen: {
+              ...chosen,
+              url: null,
+              measured: capture.measured,
+              html: capture.html,
+              pageText: replacedThePage(capture.gates) ? capture.text : null,
+            },
+          }
+        : {}),
+    };
+  } catch (err) {
+    const tookMs = Date.now() - t0;
+    perf('extract.screenshot-live', 'err', tookMs, { jobId, error: safeGenerationErrorDetail(err) });
+    // Only a quick failure (no session available) leaves time for the scrape.
+    if (tookMs > LIVE_FALLBACK_WITHIN_MS) return null;
+  }
+  return recoverFromFrames(jobId, url);
+}
+
+async function recoverFromFrames(jobId: string, url: string): Promise<RecoveredScreenshot | null> {
   const t0 = Date.now();
   try {
     const capture = await captureFrames(url);
@@ -711,7 +798,8 @@ async function recoverScreenshot(
     return {
       frameCount: capture.frames.length,
       shows: pick.shows,
-      ...(chosen ? { chosen: { ...chosen, measured: capture.measured, html: capture.html } } : {}),
+      gates: '',
+      ...(chosen ? { chosen: { ...chosen, measured: capture.measured, html: capture.html, pageText: null } } : {}),
     };
   } catch (err) {
     perf('extract.screenshot-frames', 'err', Date.now() - t0, { jobId, error: safeGenerationErrorDetail(err) });

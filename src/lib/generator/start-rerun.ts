@@ -40,6 +40,8 @@ export async function startRerun(opts: {
   editorId: string;
   /** Editor notes threaded into extraction + authoring; not stored. */
   feedback?: string;
+  /** Take the screenshot in a live browser session (scrape-and-extract.ts). */
+  live?: boolean;
   /** QStash delay, to stagger bulk re-runs. */
   delaySeconds?: number;
   tag: string;
@@ -104,7 +106,7 @@ export async function startRerun(opts: {
   try {
     await enqueueTask(
       'scrape-and-extract',
-      { jobId: job.id, feedback: opts.feedback },
+      { jobId: job.id, feedback: opts.feedback, ...(opts.live ? { live: true } : {}) },
       opts.delaySeconds ? { delaySeconds: opts.delaySeconds } : undefined,
     );
   } catch (err) {

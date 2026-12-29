@@ -32,13 +32,17 @@ export const SETTLE_QUIET_MS = 1_200;
 /** Shortest 'settle' wait, so a page is never caught before its loader starts. */
 export const SETTLE_MIN_MS = 2_000;
 
+/** The waits Re-capture offers. Its live browser takes several frames, so
+ *  'settle' adds nothing there. */
+export const RECAPTURE_WAITS = ['standard', '5', '10', '20'] as const satisfies readonly ScreenshotWait[];
+
 /** Labels for the admin picker, in display order. */
 export const SCREENSHOT_WAIT_LABELS: Record<ScreenshotWait, string> = {
-  standard: 'Standard (about 4s)',
+  standard: 'Standard wait',
   settle: 'Until the page settles (up to 15s)',
-  '5': 'Wait 5s',
-  '10': 'Wait 10s',
-  '20': 'Wait 20s',
+  '5': 'Wait 5s more',
+  '10': 'Wait 10s more',
+  '20': 'Wait 20s more',
 };
 
 /** Reads the wait from a request body; anything unknown is 'standard'. */

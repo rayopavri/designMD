@@ -24,7 +24,7 @@ import type { ActionState, Category, DetailRow, EditFormState } from "./types";
 import {
   parseScreenshotWait,
   SCREENSHOT_WAIT_LABELS,
-  SCREENSHOT_WAITS,
+  RECAPTURE_WAITS,
   type ScreenshotWait,
 } from "@/lib/ai/screenshot-wait";
 
@@ -39,6 +39,8 @@ export interface BundleEditFormProps {
   onSave: () => void | Promise<void>;
   onCancelEdit: () => void;
   onScreenshotUpdate: (url: string | null) => void;
+  /** Starts a re-run that rebuilds the files from the live page. */
+  onRefreshFiles: () => Promise<boolean>;
   onCategoryCreated: (cat: Category) => void;
 }
 
@@ -81,6 +83,7 @@ export function BundleEditForm({
   onSave,
   onCancelEdit,
   onScreenshotUpdate,
+  onRefreshFiles,
   onCategoryCreated,
 }: BundleEditFormProps) {
   const status = detail.status;
@@ -142,6 +145,9 @@ export function BundleEditForm({
   // the form dirty. Track it so the primary button can still close the editor.
   const [screenshotChanged, setScreenshotChanged] = useState(false);
   const [screenshotWait, setScreenshotWait] = useState<ScreenshotWait>("standard");
+  // The files are written from the page the screenshot shows, so a new capture
+  // rebuilds them too. Off while the form has unsaved edits, which it would lose.
+  const [refreshFiles, setRefreshFiles] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function markScreenshotSaved() {
@@ -164,6 +170,7 @@ export function BundleEditForm({
         .catch(() => ({ error: res.statusText }))) as {
         previewImageUrl?: string;
         error?: string;
+        warning?: string;
       };
       if (!res.ok) {
         setScreenshotError(body.error ?? `Error ${res.status}`);
@@ -173,6 +180,9 @@ export function BundleEditForm({
         const url = body.previewImageUrl;
         onScreenshotUpdate(url ? `${url}?v=${Date.now()}` : null);
         markScreenshotSaved();
+        // A capture that may not show the page is for the editor to judge first.
+        if (body.warning) setScreenshotError(body.warning);
+        else if (refreshFiles && !isDirty) await onRefreshFiles();
       }
     } catch (err) {
       setScreenshotError(err instanceof Error ? err.message : "Network error");
@@ -503,7 +513,7 @@ export function BundleEditForm({
           </div>
         )}
         <div
-          className="flex items-center gap-2 px-3 py-2 border-t"
+          className="flex flex-wrap items-center gap-2 px-3 py-2 border-t"
           style={{ borderColor: BORDER }}
         >
           {detail.sourceUrl && !detail.sourceUrl.startsWith("upload://") && (
@@ -516,7 +526,7 @@ export function BundleEditForm({
               className="rounded px-2 py-1.5 text-[12px] border disabled:opacity-40"
               style={{ color: INK, background: SURFACE_2, borderColor: BORDER }}
             >
-              {SCREENSHOT_WAITS.map((w) => (
+              {RECAPTURE_WAITS.map((w) => (
                 <option key={w} value={w}>
                   {SCREENSHOT_WAIT_LABELS[w]}
                 </option>
@@ -538,6 +548,25 @@ export function BundleEditForm({
               )}
               Re-capture
             </button>
+          )}
+          {detail.sourceUrl && !detail.sourceUrl.startsWith("upload://") && (
+            <label
+              className="inline-flex items-center gap-1.5 text-[12px]"
+              style={{ color: MUTED }}
+              title={
+                isDirty
+                  ? "Save or cancel your edits first: this rewrites the files"
+                  : "Rewrites DESIGN.md, the companion prompt, palette and score from the re-captured page. Manual edits to them are replaced."
+              }
+            >
+              <input
+                type="checkbox"
+                checked={refreshFiles && !isDirty}
+                disabled={!!screenshotBusy || isDirty}
+                onChange={(e) => setRefreshFiles(e.target.checked)}
+              />
+              Also refresh DESIGN.md and companion
+            </label>
           )}
           <button
             type="button"

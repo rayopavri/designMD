@@ -20,6 +20,7 @@ export const maxDuration = 300;
 const PayloadSchema = z.object({
   jobId: z.string().uuid(),
   feedback: z.string().max(2000).optional(),
+  live: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest) {

@@ -673,7 +673,7 @@ export default function AdminBundlesPage({
   // re-run panel in DetailEditor) uses this to decide whether to close + clear
   // the feedback box — on failure it keeps the panel open so typed feedback
   // survives a transient 409 / network error (the error surfaces via actionError).
-  const onRerunPipeline = async (feedback?: string): Promise<boolean> => {
+  const onRerunPipeline = async (feedback?: string, live = false): Promise<boolean> => {
     if (!detail) return false;
 
     setActionState("rerunning-pipeline");
@@ -688,7 +688,7 @@ export default function AdminBundlesPage({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ feedback: feedback?.trim() || undefined }),
+          body: JSON.stringify({ feedback: feedback?.trim() || undefined, ...(live ? { live } : {}) }),
         }
       );
       if (!res.ok) {
@@ -1019,6 +1019,13 @@ export default function AdminBundlesPage({
               onScreenshotUpdate={(url) =>
                 setDetail((prev) => (prev ? { ...prev, previewImageUrl: url } : prev))
               }
+              onRefreshFiles={async () => {
+                const started = await onRerunPipeline(undefined, true);
+                // Back to the detail view, which shows the run's progress and
+                // loads the new files when it finishes.
+                if (started) setEditing(false);
+                return started;
+              }}
               onCategoryCreated={(cat) =>
                 setCategories((prev) =>
                   [...prev, cat].sort((a, b) => a.name.localeCompare(b.name))

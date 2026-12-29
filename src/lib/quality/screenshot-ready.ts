@@ -94,11 +94,12 @@ export function describeScreenshotCheck(c: {
   frames?: number;
   pickedFrame?: number;
   shows?: string;
+  gates?: string;
   skipped?: string;
 }): string {
   const saw = KIND_WORDS[c.firstCapture ?? ''] ?? 'something other than the page';
   if (c.ready) {
-    return `Screenshot: the first capture showed ${saw}; used frame ${c.pickedFrame} of ${c.frames} from a second capture.`;
+    return `Screenshot: the first capture showed ${saw}; used frame ${c.pickedFrame} of ${c.frames} from a second capture${c.gates ? ` after clearing: ${c.gates}` : ''}.`;
   }
   const second = c.skipped
     ? ` No second try: ${c.skipped}.`

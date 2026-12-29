@@ -20,6 +20,7 @@ import { env } from '@/lib/env';
 import { extractBrandLogoUrl, pickBrandLogoUrl } from './logo-extract';
 import { MEASURE_PAGE_SCRIPT, parseMeasurement, type PageMeasurement } from '@/lib/generator/measure-page';
 import { perf } from '@/lib/generator/perf-log';
+import { liveCapture, LIVE_CAPTURE_MAX_MS, type LiveCapture } from './live-capture';
 import { SETTLE_MAX_MS, screenshotWaitMaxMs, settleScript, type ScreenshotWait } from './screenshot-wait';
 import { safeDiagnosticErrorDetail, safeDiagnosticUrl } from '@/lib/security/diagnostics';
 
@@ -901,10 +902,9 @@ export interface FrameCapture {
 }
 
 /**
- * One browser visit that takes a screenshot at each of FRAME_TIMES_S (closing
- * late popups before each), then measures the page. Used once, when the
- * first capture of a run showed a loading screen, blank screen or overlay,
- * so a model can pick the frame that shows the real page. Throws on failure.
+ * One scrape that takes a screenshot at each of FRAME_TIMES_S (closing late
+ * popups before each), then measures the page. The fallback for when a live
+ * browser session (captureLive) can't be opened. Throws on failure.
  */
 export async function captureFrames(url: string): Promise<FrameCapture> {
   const actions: ActionOption[] = [];
@@ -940,6 +940,31 @@ export async function captureFrames(url: string): Promise<FrameCapture> {
   perf('scrape.frames', frames.length ? 'ok' : 'err', Date.now() - t0, { frames: frames.length });
   if (frames.length === 0) throw new Error('Firecrawl returned no frames');
   return { frames, measured: readMeasurement(doc), html: doc.html ?? null };
+}
+
+/**
+ * One live browser session that gets past age checks, popups and stuck
+ * loaders, then takes frames and measures the page (live-capture.ts).
+ * About 2 credits. Throws on failure.
+ */
+export async function captureLive(url: string, extraWaitMs = 0): Promise<LiveCapture> {
+  const t0 = Date.now();
+  try {
+    const capture = await withClientTimeout(
+      () => liveCapture(client(), url, extraWaitMs),
+      LIVE_CAPTURE_MAX_MS + extraWaitMs,
+      `firecrawl live capture(${url})`,
+    );
+    perf('scrape.live', 'ok', Date.now() - t0, {
+      frames: capture.frames.length,
+      gates: capture.gates.map((g) => g.kind).join(','),
+      measured: Boolean(capture.measured),
+    });
+    return capture;
+  } catch (err) {
+    perf('scrape.live', 'err', Date.now() - t0, { error: safeDiagnosticErrorDetail(err) });
+    throw err;
+  }
 }
 
 /** Whether a Firecrawl key is configured, for callers that only use it as a fallback. */

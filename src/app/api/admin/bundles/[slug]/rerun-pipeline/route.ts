@@ -29,7 +29,11 @@ interface RouteContext {
   params: Promise<{ slug: string }>;
 }
 
-const Body = z.object({ feedback: z.string().trim().max(2000).optional() });
+const Body = z.object({
+  feedback: z.string().trim().max(2000).optional(),
+  /** Set after a Re-capture: screenshot the site in a live browser session. */
+  live: z.boolean().optional(),
+});
 
 export async function POST(req: NextRequest, ctx: RouteContext) {
   let editor;
@@ -47,11 +51,13 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   // persisted. Empty/blank normalizes to undefined so a blank box behaves
   // exactly like a standard re-run.
   let feedback: string | undefined;
+  let live = false;
   try {
     const parsedBody = Body.parse(await req.json().catch(() => ({})));
     feedback = parsedBody.feedback || undefined;
+    live = parsedBody.live ?? false;
   } catch {
-    return NextResponse.json({ error: 'Invalid feedback' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }
 
   const [bundle] = await db
@@ -70,7 +76,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
-  const started = await startRerun({ bundle, editorId: editor.id, feedback, tag: 'admin rerun' });
+  const started = await startRerun({ bundle, editorId: editor.id, feedback, live, tag: 'admin rerun' });
   if (!started.ok) {
     switch (started.reason) {
       case 'no_source':

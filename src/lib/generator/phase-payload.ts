@@ -58,6 +58,8 @@ export interface ScreenshotCheck {
   pickedFrame?: number;
   /** The picker's few words on the chosen frame, or on why none worked. */
   shows?: string;
+  /** Gates the live capture cleared, in words ("age check, cookie banner"). */
+  gates?: string;
   /** Why no second capture ran. */
   skipped?: string;
 }
@@ -124,6 +126,7 @@ const AuthorPhasePayloadSchema = z.object({
       frames: z.number().optional(),
       pickedFrame: z.number().optional(),
       shows: z.string().optional(),
+      gates: z.string().optional(),
       skipped: z.string().optional(),
     })
     .optional(),

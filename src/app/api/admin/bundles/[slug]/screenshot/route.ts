@@ -2,15 +2,17 @@
  * POST /api/admin/bundles/[slug]/screenshot
  *
  * Two modes, selected by Content-Type:
- *   application/json  { action: "recapture", wait? } — re-scrapes the source URL
- *                     via Firecrawl and replaces the stored screenshot. `wait`
- *                     ('standard' | 'settle' | '5' | '10' | '20') delays the
- *                     capture for pages with a loader or entrance animation.
+ *   application/json  { action: "recapture", wait? } — opens the source URL in a
+ *                     live browser session, gets past age checks and popups,
+ *                     and replaces the stored screenshot. `wait` ('standard'
+ *                     | '5' | '10' | '20') adds seconds for a long intro.
+ *                     `warning` is set when it may not show the page.
  *   multipart/form-data  file field           — accepts an uploaded image,
  *                     normalizes it to 1200×750 WebP, and stores it directly.
  *
  * Both modes always overwrite the existing screenshot (intentional replace).
- * Editor-only. maxDuration=120 to give Firecrawl enough headroom.
+ * Editor-only. maxDuration=300: live capture (≤ 112s),
+ * frame pick (≤ 20s), then the fallback scrape (≤ 75s).
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { eq } from 'drizzle-orm';
@@ -20,8 +22,9 @@ import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { env } from '@/lib/env';
 import { scrapeScreenshot } from '@/lib/ai/firecrawl';
-import { parseScreenshotWait } from '@/lib/ai/screenshot-wait';
-import { captureAndStoreScreenshot } from '@/lib/storage/screenshots';
+import { parseScreenshotWait, screenshotWaitMaxMs } from '@/lib/ai/screenshot-wait';
+import { takeLiveScreenshot } from '@/lib/generator/live-screenshot';
+import { captureAndStoreScreenshot, storeUploadedScreenshot } from '@/lib/storage/screenshots';
 import { safeDiagnosticErrorDetail } from '@/lib/security/diagnostics';
 import { readValidatedImageUpload } from '@/lib/security/image-upload';
 import {
@@ -31,7 +34,7 @@ import {
 } from '@/lib/security/request-body';
 
 export const runtime = 'nodejs';
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 interface RouteContext {
   params: Promise<{ slug: string }>;
@@ -120,25 +123,39 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     );
   }
 
-  let screenshotUrl: string;
-  try {
-    screenshotUrl = await scrapeScreenshot(bundle.sourceUrl, parseScreenshotWait(body.wait));
-  } catch (err) {
-    console.error('[admin screenshot recapture] scrape failed:', safeDiagnosticErrorDetail(err));
-    return NextResponse.json({ error: 'screenshot_recapture_failed' }, { status: 502 });
-  }
-
+  // A live browser session first: it clears age checks, popups and enter
+  // screens, and opens sites whose loader never finishes in a scrape. The
+  // plain scrape is the fallback when no session can be opened.
+  const wait = parseScreenshotWait(body.wait);
   // Use a versioned key so the new URL is never cached — overwriting the same
   // {bundleId}.webp path doesn't invalidate browser/CDN caches set as immutable.
-  const versionedKey = `${bundle.id}-${Date.now()}`;
-  const url = await captureAndStoreScreenshot({ screenshotUrl, key: versionedKey });
+  const key = `${bundle.id}-${Date.now()}`;
+  let url: string | null;
+  let warning: string | undefined;
+  try {
+    const live = await takeLiveScreenshot(bundle.sourceUrl, wait === 'settle' ? 0 : screenshotWaitMaxMs(wait));
+    const image = live.chosen?.image.bytes ?? live.capture.frames[live.capture.frames.length - 1];
+    if (!live.chosen) {
+      warning = `Saved, but this may not be the real page${live.shows ? ` (${live.shows.replace(/\.$/, '')})` : ''}. Try a longer wait or upload a screenshot.`;
+    }
+    url = await storeUploadedScreenshot({ imageBase64: Buffer.from(image).toString('base64'), key });
+  } catch (liveErr) {
+    console.error('[admin screenshot recapture] live capture failed:', safeDiagnosticErrorDetail(liveErr));
+    try {
+      url = await captureAndStoreScreenshot({ screenshotUrl: await scrapeScreenshot(bundle.sourceUrl, wait), key });
+      warning = 'Saved with the basic capture, because the live browser failed. Check that it shows the real page.';
+    } catch (err) {
+      console.error('[admin screenshot recapture] scrape failed:', safeDiagnosticErrorDetail(err));
+      return NextResponse.json({ error: 'screenshot_recapture_failed' }, { status: 502 });
+    }
+  }
   if (!url) {
     return NextResponse.json({ error: 'Failed to store screenshot' }, { status: 500 });
   }
 
   await db.update(bundles).set({ previewImageUrl: url }).where(eq(bundles.id, bundle.id));
   await revalidateBundlePages(bundle.id);
-  return NextResponse.json({ previewImageUrl: url });
+  return NextResponse.json({ previewImageUrl: url, ...(warning ? { warning } : {}) });
 }
 
 // Processes a raw image buffer: resize to 1200×750 WebP and upload to Supabase.
