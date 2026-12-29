@@ -112,6 +112,7 @@ Only Vercel is on a paid tier (Pro, for the raised function limits); everything 
 ### Upstash QStash (Free tier)
 - Durable HTTP task queue. Replaces a previous `void fetch()` fire-and-forget pattern that lost ~1 in N companion jobs.
 - **Signs every webhook delivery**; workers verify via `assertQStashSignature`. Local dev (`INLINE_TASKS=true`) bypasses signing with a shared token.
+- **Daily message quota:** a URL generation sends about 5 messages. Once the plan's quota is used, QStash refuses every dispatch until midnight UTC (2026-12-20: a bulk re-run of about 300 runs did this). Bulk re-runs therefore stop at 70% of `QSTASH_DAILY_MESSAGES` (default 1000); raise that variable in Vercel when the plan changes.
 - `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, and `QSTASH_NEXT_SIGNING_KEY` are required in production. `INLINE_TASKS` is local/test-only and production workers accept only verified QStash signatures.
 - Generation endpoints live at `/api/internal/tasks/scrape-and-extract`, `/api/internal/tasks/author-design-md`, and `/api/internal/tasks/generate-companion`. Scrape/extract dispatches authoring and companion work in parallel after persisting the shared phase payload.
 
