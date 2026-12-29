@@ -11,6 +11,9 @@
  * (/api/admin/bundles/[slug]/rerun-pipeline): same skip rules (no source URL,
  * upload-only, a live run already going), dead runs superseded, and a failed
  * enqueue marks its job failed. Safe to call again with the same slugs.
+ *
+ * Bundles past today's share of the QStash message quota are skipped as
+ * `dailyLimit` (queue/daily-budget.ts); send them again after midnight UTC.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -19,6 +22,7 @@ import { requireEditor } from '@/lib/auth/session';
 import { db } from '@/lib/db/client';
 import { bundles } from '@/lib/db/schema';
 import { startRerun } from '@/lib/generator/start-rerun';
+import { bulkRunSlotsToday } from '@/lib/queue/daily-budget';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -31,7 +35,7 @@ const BodySchema = z.object({
   slugs: z.array(z.string().min(1).max(120)).min(1).max(MAX_BATCH),
 });
 
-type SkipReason = 'noSourceUrl' | 'alreadyInFlight' | 'notFound' | 'queueFailed';
+type SkipReason = 'noSourceUrl' | 'alreadyInFlight' | 'notFound' | 'queueFailed' | 'dailyLimit';
 type Outcome =
   | { slug: string; status: 'enqueued'; jobId: string; bundleId: string; delaySeconds: number }
   | { slug: string; status: 'skipped'; reason: SkipReason };
@@ -88,8 +92,11 @@ export async function POST(req: NextRequest) {
     .where(inArray(bundles.slug, slugs));
   const found = new Set(rows.map((r) => r.slug));
 
+  const slots = await bulkRunSlotsToday();
+  const withinBudget = rows.slice(0, slots);
+
   // Stagger by position so the delays spread the work out.
-  const outcomes: Outcome[] = await runWithConcurrency(rows, ENQUEUE_CONCURRENCY, async (bundle, idx) => {
+  const outcomes: Outcome[] = await runWithConcurrency(withinBudget, ENQUEUE_CONCURRENCY, async (bundle, idx) => {
     const delaySeconds = idx * STAGGER_SECONDS;
     const started = await startRerun({ bundle, editorId: editor.id, delaySeconds, tag: 'admin bulk rerun' });
     if (started.ok) {
@@ -103,6 +110,9 @@ export async function POST(req: NextRequest) {
           : 'queueFailed';
     return { slug: bundle.slug, status: 'skipped', reason };
   });
+  for (const bundle of rows.slice(slots)) {
+    outcomes.push({ slug: bundle.slug, status: 'skipped', reason: 'dailyLimit' });
+  }
   for (const slug of slugs) {
     if (!found.has(slug)) outcomes.push({ slug, status: 'skipped', reason: 'notFound' });
   }
@@ -121,6 +131,7 @@ export async function POST(req: NextRequest) {
       alreadyInFlight: count('alreadyInFlight'),
       notFound: count('notFound'),
       queueFailed: count('queueFailed'),
+      dailyLimit: count('dailyLimit'),
     },
     jobIds,
     etaSeconds: jobIds.length > 0 ? (jobIds.length - 1) * STAGGER_SECONDS + 60 : 0,

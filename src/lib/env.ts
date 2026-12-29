@@ -87,6 +87,10 @@ const EnvSchema = z.object({
   // dispatcher lets run concurrently. Bounds downstream API pressure
   // (Firecrawl / Gemini / Anthropic) and Vercel function fan-out.
   BULK_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(3),
+  // Daily message quota of the QStash plan. Bulk re-runs stop at 70% of it so
+  // they can't block everyone else's runs (queue/daily-budget.ts). Raise it
+  // when the plan changes.
+  QSTASH_DAILY_MESSAGES: z.coerce.number().int().positive().default(1000),
 
   // Safe Browsing
   GOOGLE_SAFE_BROWSING_API_KEY: z.string().min(1).optional(),

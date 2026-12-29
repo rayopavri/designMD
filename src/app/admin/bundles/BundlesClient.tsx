@@ -751,6 +751,7 @@ export default function AdminBundlesPage({
         ok?: boolean;
         enqueued?: number;
         error?: string;
+        outcomes?: Array<{ slug: string; status: string; reason?: string }>;
       };
       if (!res.ok) {
         alert(body.error || `Bulk re-run failed (${res.status})`);
@@ -763,7 +764,20 @@ export default function AdminBundlesPage({
         setBulkRerunSince(since);
       }
       setBulkRerunCounts({ queued: enqueued, running: 0, completed: 0, failed: 0 });
-      setSelectedSlugs(new Set());
+      // Keep what didn't start selected, so it can be sent again later.
+      const notStarted = (body.outcomes ?? []).filter(
+        (o) => o.reason === "dailyLimit" || o.reason === "queueFailed"
+      );
+      setSelectedSlugs(new Set(notStarted.map((o) => o.slug)));
+      if (notStarted.length > 0) {
+        const limited = notStarted.some((o) => o.reason === "dailyLimit");
+        alert(
+          `${enqueued} started, ${notStarted.length} not started and still selected. ` +
+            (limited
+              ? "Today's bulk re-run limit is reached. It resets at midnight UTC."
+              : "The task queue refused them. Try again later.")
+        );
+      }
     } catch (err) {
       alert(err instanceof Error ? err.message : "Network error");
     } finally {
