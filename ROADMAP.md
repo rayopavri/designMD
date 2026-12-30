@@ -1,7 +1,7 @@
 # UIUXskills · Roadmap & Pending Tasks
 
 > Living document. Update as items ship.
-> Last updated: **2026-12-19** (sign-up choice before the free try, anonymous draft cleanup, letter-spacing lint fix, homepage copy)
+> Last updated: **2026-12-30** (code scanning alert fixes, CSS variable loop OOM fix, admin search fix, QStash quota guard, capture hardening)
 > Current state: **Live in production** at https://uiuxskills.com
 
 ---
@@ -256,6 +256,13 @@ The product works end-to-end. These items close gaps between what the UI *promis
 
 Most-recent first.
 
+- [x] **2026-12-30** - Fixed the open code scanning alerts: table cells escape backslashes and pipes, titles decode once, capture code escapes script-ending characters, CI token limited to read and the two cron workflows given none (da6587b)
+- [x] **2026-12-30** - Fixed a CSS variable loop that ran the worker out of memory (c67776e)
+- [x] **2026-12-30** - Fixed the admin bundles search (31a4454)
+- [x] **2026-12-30** - Stopped bulk re-runs before they spend the QStash daily quota (5e4ecee)
+- [x] **2026-12-30** - Captured sites with stuck loaders, age checks and popups in a live browser (fa8216f)
+- [x] **2026-12-30** - Named QStash quota and rate-limit errors in logs (fe14f3d)
+- [x] **2026-12-30** - Gave Firecrawl's map 10s instead of 3s (ba8d387)
 - [x] **2026-12-19** - Homepage copy rewritten in plainer, more human words (new headline and subheading, plain button labels); corrected the skill count to 250+ and the free try to one per signed-out visitor (cf5938d)
 - [x] **2026-12-19** - Generate: signed-out visitors choose "Sign up or sign in" or "Use my free try" before their first run; the warm-db cron archives anonymous drafts unclaimed after 30 days (827acc4)
 - [x] **2026-12-19** - Percentage letter spacing and line height convert to em and a multiplier before lint, so they no longer hold auto-publish runs for review (f719171)
