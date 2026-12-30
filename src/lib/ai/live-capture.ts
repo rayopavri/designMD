@@ -95,13 +95,17 @@ const clearGates = async () => {
   }
 };`;
 
+/** A string as a JavaScript literal, with characters that could end a script or a line escaped. */
+const jsString = (value: string) =>
+  JSON.stringify(value).replace(/[<>\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 const wrap = (body: string) => `await (async () => {${body}\n})();`;
 
 export function openCode(url: string, extraWaitMs: number): string {
   return wrap(`
 await page.setViewportSize({ width: 1440, height: 900 });
 let failed = '';
-await page.goto(${JSON.stringify(url)}, { waitUntil: 'load', timeout: 25000 }).catch((e) => { failed = String(e).slice(0, 200); });
+await page.goto(${jsString(url)}, { waitUntil: 'load', timeout: 25000 }).catch((e) => { failed = String(e).slice(0, 200); });
 await page.waitForTimeout(${2_000 + Math.max(0, Math.floor(extraWaitMs))});
 console.log(JSON.stringify({ url: page.url(), failed }));`);
 }

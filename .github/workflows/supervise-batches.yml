@@ -17,6 +17,9 @@ on:
     - cron: '*/5 * * * *'
   workflow_dispatch: {}
 
+# Only calls our own site, so it needs no access to the repository.
+permissions: {}
+
 jobs:
   supervise:
     runs-on: ubuntu-latest

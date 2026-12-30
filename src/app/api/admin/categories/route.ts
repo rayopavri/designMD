@@ -21,7 +21,8 @@ function toSlug(name: string): string {
   return name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    // Runs of other characters are already a single dash here.
+    .replace(/^-|-$/g, '');
 }
 
 export async function POST(req: NextRequest) {

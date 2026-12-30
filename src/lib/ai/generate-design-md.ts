@@ -645,12 +645,17 @@ export function appendWcagRows(markdown: string, derivedDonts: string[]): string
 
   const newRows = derivedDonts
     .map((dont) => {
-      const safe = dont.replace(/\|/g, '\\|');
+      const safe = escapeTableCell(dont);
       return `\n| ⚠️ WCAG: ${safe} | Verify this colour combination with a contrast checker before shipping |`;
     })
     .join('');
 
   return markdown.slice(0, insertOffset) + newRows + markdown.slice(insertOffset);
+}
+
+/** Backslashes first: otherwise text that already has `\|` would end the cell. */
+function escapeTableCell(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 }
 
 // Status color token names whose meaning is a signal. Using them decoratively
@@ -824,13 +829,12 @@ export function accessibilityLines(facts: AuthorFacts): string[] {
 export function mobileTable(facts: AuthorFacts | null): string {
   const mobile = facts?.mobile;
   if (!mobile || mobile.rows.length === 0) return '';
-  const cell = (s: string) => s.replace(/\|/g, '\\|');
   return [
     `Measured on the live page at 1440px and at ${mobile.viewport}px:`,
     '',
     `| | Desktop (1440px) | Phone (${mobile.viewport}px) |`,
     '| --- | --- | --- |',
-    ...mobile.rows.map((r) => `| ${cell(r.aspect)} | ${cell(r.desktop)} | ${cell(r.mobile)} |`),
+    ...mobile.rows.map((r) => `| ${escapeTableCell(r.aspect)} | ${escapeTableCell(r.desktop)} | ${escapeTableCell(r.mobile)} |`),
   ].join('\n');
 }
 

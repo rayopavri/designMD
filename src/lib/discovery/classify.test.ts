@@ -65,3 +65,7 @@ describe('discovery classifier', () => {
     assert.match(msg, /Allowed categories: productivity-saas/);
   });
 });
+
+it('parsePageMetadata decodes entities once', () => {
+  assert.equal(parsePageMetadata('<title>Use &amp;lt;b&amp;gt; &amp; more</title>').title, 'Use &lt;b&gt; & more');
+});

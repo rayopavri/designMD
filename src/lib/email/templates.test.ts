@@ -10,7 +10,8 @@ describe('transactional email templates', () => {
       reason: 'Too close to "Acme" & <script>',
       accountUrl: 'https://uiuxskills.com/account/bundles',
     });
-    assert.doesNotMatch(email.html, /<img src=x|<script>/);
+    assert.ok(!email.html.includes('<img src=x'));
+    assert.ok(!email.html.toLowerCase().includes('<script'));
     assert.match(email.html, /&lt;img src=x onerror=alert\(1\)&gt;/);
     assert.match(email.html, /Too close to &quot;Acme&quot; &amp; &lt;script&gt;/);
     // Plaintext keeps the raw words.

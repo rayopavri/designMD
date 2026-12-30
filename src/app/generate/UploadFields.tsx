@@ -88,7 +88,7 @@ export function UploadFields(props: {
           <div className="flex items-center gap-4 w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={props.preview}
+              src={encodeURI(props.preview)}
               alt={props.file.name}
               className="rounded-md border"
               style={{ borderColor: BORDER, maxHeight: 96, maxWidth: 160, objectFit: "cover" }}

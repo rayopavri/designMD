@@ -69,3 +69,10 @@ describe('live capture', () => {
     assert.equal(describeGates([g('age'), g('consent'), g('age')]), 'age check, cookie banner');
   });
 });
+
+it('openCode keeps the address intact and escapes script-ending characters', () => {
+  const url = 'https://a.com/?q=</script>\u2028"x';
+  const code = openCode(url, 0);
+  assert.ok(!code.includes('</script>'));
+  assert.equal(JSON.parse(/page\.goto\((".*?"), \{ waitUntil/.exec(code)![1]), url);
+});

@@ -61,6 +61,10 @@ function brand(overrides: Partial<ExtractedBrand> = {}): ExtractedBrand {
 }
 
 describe('appendWcagRows', () => {
+  it('escapes backslashes as well as pipes, so the text stays in its cell', () => {
+    assert.ok(appendWcagRows(BODY, ['a\\|b']).includes('WCAG: a\\\\\\|b |'));
+  });
+
   it('adds rows inside the table, before the next section', () => {
     const out = appendWcagRows(BODY, ['white on #FFFF00 fails WCAG AA']);
     const section = dosSection(out);
