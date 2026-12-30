@@ -16,6 +16,26 @@ test('resolveCssVariable follows chains and fallbacks', () => {
   assert.match(resolveCssVariable(vars.e, vars), /var\(/);
 });
 
+// elevenlabs.io (2026-12-29) ran the server out of memory here.
+test('resolveCssVariable does not blow up on circular or fanning-out variables', () => {
+  const eight = (ref: string) => Array(8).fill(`var(--${ref})`).join(' ');
+  const circular = { a: eight('a'), b: eight('c'), c: eight('b'), ok: '#ff5900' };
+  assert.equal(resolveCssVariable(circular.a, circular), circular.a);
+  assert.match(resolveCssVariable(circular.b, circular), /var\(/);
+  assert.ok(resolveCssVariable(circular.b, circular).length < 2_000);
+  assert.deepEqual(selectCssVariables(circular), { ok: '#ff5900' });
+
+  // Not circular, but every step multiplies the length by eight.
+  const fan: Record<string, string> = { v0: '1px' };
+  for (let i = 1; i <= 30; i += 1) fan[`v${i}`] = eight(`v${i - 1}`);
+  assert.ok(resolveCssVariable(fan.v30, fan).length <= 2_000);
+});
+
+test('an inline style without a final semicolon does not run into the next one', () => {
+  const html = '<p style="--marker: #fdfcfc"></p><p style="background: var(--marker)"></p><p style="color: var(--marker)"></p>';
+  assert.deepEqual(extractComputedStyles(html).cssVariables, { marker: '#fdfcfc' });
+});
+
 test('selectCssVariables keeps resolved design values and drops plumbing', () => {
   const out = selectCssVariables({
     'color-brand': '#FF5900',

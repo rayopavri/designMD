@@ -48,7 +48,9 @@ export function extractComputedStyles(html: string): ComputedStyleSnapshot {
 
   // 1. Concatenate every CSS source we can see (style blocks + inline).
   const styleBlocks = root.querySelectorAll('style').map((s) => s.textContent);
-  const inlineStyles = root.querySelectorAll('[style]').map((el: HTMLElement) => el.getAttribute('style') ?? '');
+  // The last declaration in a style attribute often has no semicolon. Close it,
+  // or its value runs on into the next element's styles.
+  const inlineStyles = root.querySelectorAll('[style]').map((el: HTMLElement) => `${el.getAttribute('style') ?? ''};`);
   const allCss = [...styleBlocks, ...inlineStyles].join('\n');
 
   // 2. CSS custom properties (--*), resolved and reduced to design values.
@@ -169,18 +171,58 @@ function isDesignValue(name: string, value: string): boolean {
   return false;
 }
 
+const VAR_REFERENCE = /var\(\s*--([a-zA-Z0-9_-]+)\s*(?:,\s*([^()]*))?\)/g;
+/** Longest chain of variables, and of nested fallbacks, that is followed. */
+const MAX_VAR_DEPTH = 32;
+/** No design value is near this long; past it a value is only growing. */
+const MAX_RESOLVED_LENGTH = 2_000;
+
 /**
- * Follows var(--x, fallback) references through `vars`. Leaves the value as
- * is when a reference is missing or circular, so it is filtered out after.
+ * Follows var(--x, fallback) references through `vars`. Leaves a reference as
+ * is when it is missing or circular, so the value is filtered out after.
+ *
+ * Page CSS is untrusted input. Variables that refer to themselves or each
+ * other several times (elevenlabs.io, 2026-12-29) used to be substituted into
+ * themselves until the server ran out of memory, which also killed the other
+ * runs on it. So each variable is resolved once (`cache`), a reference back to
+ * one still being resolved (`active`) is never expanded, and length is capped.
  */
-export function resolveCssVariable(value: string, vars: Record<string, string>, depth = 0): string {
-  if (depth > 8 || !value.includes('var(')) return value;
-  const replaced = value.replace(/var\(\s*--([a-zA-Z0-9_-]+)\s*(?:,\s*([^()]*))?\)/g, (whole, ref: string, fallback?: string) => {
-    const target = vars[ref];
-    if (target !== undefined) return resolveCssVariable(target, vars, depth + 1);
-    return fallback?.trim() ? fallback.trim() : whole;
-  });
-  return replaced === value ? value : resolveCssVariable(replaced, vars, depth + 1);
+export function resolveCssVariable(
+  value: string,
+  vars: Record<string, string>,
+  cache: Map<string, string | null> = new Map(),
+  active: Set<string> = new Set(),
+): string {
+  let current = value;
+  // More than one pass only for nested fallbacks: var(--a, var(--b)).
+  for (let pass = 0; pass < MAX_VAR_DEPTH && current.includes('var('); pass += 1) {
+    const next = current.replace(VAR_REFERENCE, (whole, ref: string, fallback?: string) => {
+      if (vars[ref] === undefined) return fallback?.trim() ? fallback.trim() : whole;
+      return resolveReference(ref, vars, cache, active) ?? whole;
+    });
+    if (next === current) break;
+    if (next.length > MAX_RESOLVED_LENGTH) return value;
+    current = next;
+  }
+  return current;
+}
+
+/** The variable's final value, or null when it can't be fully resolved. */
+function resolveReference(
+  ref: string,
+  vars: Record<string, string>,
+  cache: Map<string, string | null>,
+  active: Set<string>,
+): string | null {
+  const cached = cache.get(ref);
+  if (cached !== undefined) return cached;
+  if (active.has(ref) || active.size >= MAX_VAR_DEPTH) return null;
+  active.add(ref);
+  const resolved = resolveCssVariable(vars[ref], vars, cache, active);
+  active.delete(ref);
+  const result = resolved.includes('var(') ? null : resolved;
+  cache.set(ref, result);
+  return result;
 }
 
 /**
@@ -194,9 +236,10 @@ export function selectCssVariables(
 ): Record<string, string> {
   const semantic: Array<[string, string]> = [];
   const other: Array<[string, string]> = [];
+  const cache = new Map<string, string | null>();
   for (const [name, value] of Object.entries(raw)) {
     if (INTERNAL_VARIABLE.test(name)) continue;
-    const resolved = resolveCssVariable(value, raw).replace(/\s+/g, ' ').trim();
+    const resolved = resolveCssVariable(value, raw, cache).replace(/\s+/g, ' ').trim();
     if (!resolved || !isDesignValue(name, resolved)) continue;
     (SEMANTIC_NAME.test(name) ? semantic : other).push([name, resolved]);
   }
